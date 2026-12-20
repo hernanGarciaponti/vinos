@@ -30,6 +30,13 @@ function gimg(w) {
   const q = w.n + (norm(w.n).includes(norm(w.b)) ? '' : ' ' + w.b) + ' botella vino';
   return 'https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(q);
 }
+const svgi = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const IC = {
+  search: svgi('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
+  paste: svgi('<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4.5V3h6v1.5M9 10h6M9 14h4"/>'),
+  cam: svgi('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
+  del: svgi('<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>'),
+};
 function bottle(w, cls) {
   const c = ['T', 'B', 'R'].includes(w.c) ? w.c : 'T', cap = { T: '#150a0d', B: '#c4a14a', R: '#d9d4cc' }[c];
   const lines = wrap(w.n, 11), fz = lines.some(x => x.length > 9) ? 8.6 : 9.6, y0 = 214 - (lines.length - 1) * fz * 0.55;
@@ -216,9 +223,13 @@ function openSheet(id, draft) {
   const d = draft || { s: mine?.s ?? 7, note: mine?.note || '', y: mine?.y || '' };
   st.draft = d; prDirty = false;
   $('#sheetIn').innerHTML =
-    `<div class="shh"><div class="hd"><span id="shpic">${pic(w, 'big')}</span><div><h2>${esc(w.n)}</h2><p>${esc(w.b)} · ${esc(w.r)} · ${COL[w.c] || ''}</p>
+    `<div class="hero"><button class="x" data-close aria-label="Cerrar">×</button>
+      <div class="stage"><span id="shpic">${pic(w, 'lg')}</span></div>
+      <div class="ht"><span class="eyebrow">${esc(COL[w.c] || '')} · ${esc(w.r)}</span><h2>${esc(w.n)}</h2><p>${esc(w.b)}</p></div>
+      <div class="hsc">${pill(w.id, 'hernan')}${pill(w.id, 'baron')}</div>
       <input type="file" id="bf" class="vh" accept="image/*" tabindex="-1" aria-hidden="true">
-      <div class="bta"><a class="ghost sm" id="gimg" href="${esc(gimg(w))}" target="_blank" rel="noopener">Buscar foto</a><button class="ghost sm" id="bfpaste">Pegar foto</button><button class="ghost sm" id="bfbtn">${TH[w.id] ? 'Cambiar foto' : 'Poner foto'}</button>${TH[w.id] ? '<button class="ghost sm" id="bfdel">Quitar</button>' : ''}</div></div></div><button class="x" data-close aria-label="Cerrar">×</button></div>
+      <div class="bta"><a class="ic" id="gimg" href="${esc(gimg(w))}" target="_blank" rel="noopener">${IC.search}<span>Buscar foto</span></a><button class="ic" id="bfpaste">${IC.paste}<span>Pegar foto</span></button><button class="ic" id="bfbtn">${IC.cam}<span>${TH[w.id] ? 'Cambiar foto' : 'Poner foto'}</span></button>${TH[w.id] ? `<button class="ic" id="bfdel">${IC.del}<span>Quitar</span></button>` : ''}</div>
+    </div>
     <div class="box ${K[me]}"><label for="rng">Tu nota · ${P[me]}</label>
       <div class="big"><button type="button" id="mn" aria-label="Bajar medio punto">−</button><output id="out">${num(d.s)}</output><button type="button" id="pl" aria-label="Subir medio punto">+</button></div>
       <input type="range" id="rng" min="0" max="10" step="0.5" value="${Number(d.s)}">
@@ -240,8 +251,8 @@ function openSheet(id, draft) {
     </div>
     ${w.u ? `<button class="rmw" id="rmw">Borrar este vino de la lista</button>` : ''}`;
   $('#txt').value = d.note; $('#yr').value = d.y;
-  renderOther(); markDirty(); fillPrice();
-  const sync = () => { st.draft = { s: Number($('#rng').value), note: $('#txt').value, y: $('#yr').value }; $('#out').textContent = num(st.draft.s); markDirty() };
+  renderOther(); markDirty(); fillPrice(); fillRange();
+  const sync = () => { st.draft = { s: Number($('#rng').value), note: $('#txt').value, y: $('#yr').value }; $('#out').textContent = num(st.draft.s); fillRange(); markDirty() };
   $('#rng').addEventListener('input', sync); $('#txt').addEventListener('input', sync); $('#yr').addEventListener('input', sync);
   const step = v => { const r = $('#rng'); r.value = Math.min(10, Math.max(0, Number(r.value) + v)); sync() };
   $('#mn').addEventListener('click', () => step(-.5)); $('#pl').addEventListener('click', () => step(.5));
@@ -377,7 +388,7 @@ document.addEventListener('paste', e => {
   const f = [...(e.clipboardData?.files || [])].find(x => x.type.startsWith('image/'));
   if (f) { e.preventDefault(); bottlePhoto(f) }
 });
-function refreshPic() { const w = byId(st.open), e = $('#shpic'); if (w && e) e.innerHTML = pic(w, 'big') }
+function refreshPic() { const w = byId(st.open), e = $('#shpic'); if (w && e) e.innerHTML = pic(w, 'lg') }
 function openPhoto(i) {
   const p = ph[i]; if (!p) return;
   pv = p;
@@ -405,6 +416,7 @@ $('#pvdel').addEventListener('click', async () => {
   refreshPic(); toast('Foto borrada');
 });
 
+function fillRange() { const r = $('#rng'); if (r) r.style.setProperty('--p', (r.value * 10) + '%') }
 function markDirty() {
   const m = rt(st.open, me), d = st.draft, e = $('#uns'); if (!e || !d) return;
   const dirty = !m || m.s !== d.s || (m.note || '') !== d.note || String(m.y || '') !== String(d.y);
@@ -413,6 +425,7 @@ function markDirty() {
 function renderOther() {
   const e = $('#oth'); if (!e || !st.open) return;
   const o = other(me), r = rt(st.open, o);
+  const hs = $('.hsc'); if (hs) hs.innerHTML = pill(st.open, 'hernan') + pill(st.open, 'baron');
   e.innerHTML = r ? `<label>${P[o]}</label><div class="v">${num(r.s)}</div>${r.note ? `<p>${esc(r.note)}</p>` : ''}<small>${r.y ? 'Añada ' + esc(r.y) + ' · ' : ''}${esc(day(r.t))}</small>` : `<label>${P[o]}</label><small>Todavía no lo ha puntuado.</small>`;
 }
 const rref = (id, who) => api.doc(fs, 'ratings', `${id}__${who}`);
@@ -541,7 +554,7 @@ async function start() {
 }
 start();
 
-const VERSION = 'v12';
+const VERSION = 'v13';
 $('#ver').textContent = `Versión ${VERSION}`;
 // Buscar actualizaciones al abrir la app y cada vez que vuelve a primer plano; si hay una nueva, recargar solo.
 if ('serviceWorker' in navigator) addEventListener('load', async () => {

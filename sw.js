@@ -1,6 +1,6 @@
 // Service worker: permite abrir la app sin conexión.
 // Sube la versión cuando cambien los archivos para limpiar la caché vieja.
-const V = 'vinos-v12';
+const V = 'vinos-v13';
 const SHELL = ['./', 'index.html', 'app.js', 'config.js', 'wines.json', 'manifest.webmanifest',
   'vendor/firebase.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
