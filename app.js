@@ -218,7 +218,7 @@ function openSheet(id, draft) {
   $('#sheetIn').innerHTML =
     `<div class="shh"><div class="hd"><span id="shpic">${pic(w, 'big')}</span><div><h2>${esc(w.n)}</h2><p>${esc(w.b)} · ${esc(w.r)} · ${COL[w.c] || ''}</p>
       <input type="file" id="bf" class="vh" accept="image/*" tabindex="-1" aria-hidden="true">
-      <div class="bta"><a class="ghost sm" id="gimg" href="${esc(gimg(w))}" target="_blank" rel="noopener">Buscar foto</a><button class="ghost sm" id="bfbtn">${TH[w.id] ? 'Cambiar foto' : 'Poner foto'}</button>${TH[w.id] ? '<button class="ghost sm" id="bfdel">Quitar</button>' : ''}</div></div></div><button class="x" data-close aria-label="Cerrar">×</button></div>
+      <div class="bta"><a class="ghost sm" id="gimg" href="${esc(gimg(w))}" target="_blank" rel="noopener">Buscar foto</a><button class="ghost sm" id="bfpaste">Pegar foto</button><button class="ghost sm" id="bfbtn">${TH[w.id] ? 'Cambiar foto' : 'Poner foto'}</button>${TH[w.id] ? '<button class="ghost sm" id="bfdel">Quitar</button>' : ''}</div></div></div><button class="x" data-close aria-label="Cerrar">×</button></div>
     <div class="box ${K[me]}"><label for="rng">Tu nota · ${P[me]}</label>
       <div class="big"><button type="button" id="mn" aria-label="Bajar medio punto">−</button><output id="out">${num(d.s)}</output><button type="button" id="pl" aria-label="Subir medio punto">+</button></div>
       <input type="range" id="rng" min="0" max="10" step="0.5" value="${Number(d.s)}">
@@ -252,6 +252,7 @@ function openSheet(id, draft) {
   for (const i of ['#pc', '#pb']) $(i).addEventListener('input', () => { prDirty = true });
   $('#pfbtn').addEventListener('click', () => $('#pf').click());
   $('#bfbtn').addEventListener('click', () => $('#bf').click());
+  $('#bfpaste').addEventListener('click', pasteBottle);
   $('#bf').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) bottlePhoto(f) });
   $('#bfdel')?.addEventListener('click', () => { if (!fs) return; api.deleteDoc(api.doc(fs, 'thumbs', id)).catch(fail); delete TH[id]; delete THm[id]; openSheet(id, st.draft); scheduleRefresh(); toast('Vuelve a salir la botella dibujada') });
   $('#pf').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addPhotos(f) });
@@ -359,6 +360,23 @@ async function bottlePhoto(file) {
     scheduleRefresh(); toast('Foto de la botella puesta');
   } catch (e) { console.error(e); toast('No se pudo leer la foto') }
 }
+// Pegar una foto copiada (mantener pulsado → Copiar) sin guardarla en el carrete
+async function pasteBottle() {
+  if (!navigator.clipboard?.read) { toast('Este navegador no deja pegar fotos. Usa «Poner foto».'); return }
+  try {
+    for (const it of await navigator.clipboard.read()) {
+      const t = it.types.find(x => x.startsWith('image/'));
+      if (t) return bottlePhoto(await it.getType(t));
+    }
+    toast('No hay ninguna foto copiada. Mantén pulsada la foto y toca «Copiar».');
+  } catch (e) { console.warn(e); toast('No se pudo pegar. Mantén pulsada la foto, toca «Copiar» y vuelve a probar.') }
+}
+// En ordenador también vale Ctrl+V / Cmd+V con la ficha abierta
+document.addEventListener('paste', e => {
+  if (!$('#sheet').open || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) return;
+  const f = [...(e.clipboardData?.files || [])].find(x => x.type.startsWith('image/'));
+  if (f) { e.preventDefault(); bottlePhoto(f) }
+});
 function refreshPic() { const w = byId(st.open), e = $('#shpic'); if (w && e) e.innerHTML = pic(w, 'big') }
 function openPhoto(i) {
   const p = ph[i]; if (!p) return;
