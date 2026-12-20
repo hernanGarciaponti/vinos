@@ -54,7 +54,7 @@ h1,h2,h3,.serif{font-family:"DM Serif Display",Georgia,serif;font-weight:400}
 .bar .in{max-width:900px;margin:auto;padding:0 12px}
 .tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
-.tabs a{flex:none;padding:13px 12px 11px;text-decoration:none;color:var(--mute);font-weight:600;font-size:15px;border-bottom:3px solid transparent}
+.tabs a{flex:none;padding:13px 8px 11px;text-decoration:none;color:var(--mute);font-weight:600;font-size:14.5px;border-bottom:3px solid transparent}
 .tabs a[aria-current=page]{color:var(--ink);border-color:var(--wine2)}
 main{max-width:900px;margin:auto;padding:12px calc(12px + env(safe-area-inset-right)) calc(120px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left))}
 .ctl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
@@ -73,7 +73,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .grp{margin:18px 0 4px;padding:0 4px;display:flex;align-items:baseline;gap:8px}
 .grp h2{font-size:22px;margin:0;line-height:1.15}
 .grp span{font-size:13px;color:var(--mute)}
-.row{display:grid;grid-template-columns:12px minmax(0,1fr) auto auto;gap:4px 10px;align-items:center;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);padding:11px 4px;min-height:58px}
+.row{display:grid;grid-template-columns:42px minmax(0,1fr) auto auto;gap:4px 10px;align-items:center;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);padding:11px 4px;min-height:58px}
 .row:active{background:var(--card)}
 .dot{width:12px;height:12px;border-radius:50%;background:var(--tinto)}
 .dot.B{background:var(--blanco)}.dot.R{background:var(--rosado)}
@@ -149,6 +149,24 @@ textarea{min-height:84px;resize:vertical}
 .inst p{margin:0;flex:1}
 .inst .btn{flex:none;min-height:40px;padding:0 14px}
 .inst .x{width:40px;height:40px;font-size:20px;flex:none}
+
+.ph{display:block;width:42px;height:56px;border-radius:8px;object-fit:cover;background:var(--card) center/auto 92% no-repeat;flex:none}
+.ph.T{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 60'%3E%3Cpath d='M12 1h6v14c0 3 5 6 5 12v28a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3V27c0-6 5-9 5-12z' fill='%237d1a3a'/%3E%3Crect x='9' y='34' width='12' height='14' rx='1.5' fill='%23f4ead9' opacity='.92'/%3E%3Crect x='12' y='1' width='6' height='5' fill='%232a1a1f' opacity='.55'/%3E%3C/svg%3E")}
+.ph.B{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 60'%3E%3Cpath d='M12 1h6v14c0 3 5 6 5 12v28a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3V27c0-6 5-9 5-12z' fill='%23cfae3a'/%3E%3Crect x='9' y='34' width='12' height='14' rx='1.5' fill='%23f4ead9' opacity='.92'/%3E%3Crect x='12' y='1' width='6' height='5' fill='%232a1a1f' opacity='.55'/%3E%3C/svg%3E")}
+.ph.R{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 60'%3E%3Cpath d='M12 1h6v14c0 3 5 6 5 12v28a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3V27c0-6 5-9 5-12z' fill='%23ec7fa2'/%3E%3Crect x='9' y='34' width='12' height='14' rx='1.5' fill='%23f4ead9' opacity='.92'/%3E%3Crect x='12' y='1' width='6' height='5' fill='%232a1a1f' opacity='.55'/%3E%3C/svg%3E")}
+.ph.big{width:58px;height:78px}
+.hd{display:flex;gap:12px;align-items:center}
+.box.n{background:var(--card)}
+.box.n>label{color:var(--ink)}
+.two2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.box small,.mt0{color:var(--mute);font-size:13px;display:block;margin-top:8px}
+.phs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.phs:empty{display:none}
+.pt{border:0;padding:0;background:var(--bg);border-radius:12px;aspect-ratio:1;overflow:hidden}
+.pt img{width:100%;height:100%;object-fit:cover;display:block}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+#pvimg{display:block;width:100%;max-height:60dvh;object-fit:contain;border-radius:12px;margin-top:12px;background:#000}
+.mp{color:var(--ink);font-weight:500}
 </style>
 </head>
 <body>
@@ -163,7 +181,7 @@ textarea{min-height:84px;resize:vertical}
 </div></header>
 
 <nav class="bar"><div class="in tabs" id="tabs">
-  <a href="#rioja">Rioja</a><a href="#ribera">Ribera</a><a href="#blancos">Blancos</a><a href="#todos">Todos</a><a href="#ranking">Ranking</a>
+  <a href="#rioja">Rioja</a><a href="#ribera">Ribera</a><a href="#blancos">Blancos</a><a href="#todos">Todos</a><a href="#probados">Probados</a><a href="#ranking">Ranking</a>
 </div></nav>
 
 <main>
@@ -210,6 +228,12 @@ textarea{min-height:84px;resize:vertical}
 <dialog id="who" aria-label="Quién eres"><div class="sh whoq">
   <h2>¿Quién eres?</h2><p>Tus notas se guardarán con tu nombre. Puedes cambiarlo arriba.</p>
   <div class="acts"><button class="btn" data-pick="hernan">Hernán</button><button class="btn" data-pick="baron" style="background:var(--b)">Baron</button></div>
+</div></dialog>
+
+<dialog id="pv" aria-label="Foto"><div class="sh">
+  <div class="shh"><div><p id="pvcap"></p></div><button type="button" class="x" data-close aria-label="Cerrar">×</button></div>
+  <img id="pvimg" alt="Foto del vino">
+  <div class="acts"><button class="btn" id="pvcov">Usar como foto del vino</button><button class="ghost" id="pvdel">Borrar foto</button></div>
 </div></dialog>
 
 <div class="toast" id="toast" role="status"></div>

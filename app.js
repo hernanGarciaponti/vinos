@@ -6,7 +6,7 @@ const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '
 const P = { hernan: 'Hernán', baron: 'Baron' };
 const K = { hernan: 'h', baron: 'b' };
 const COL = { T: 'Tinto', B: 'Blanco', R: 'Rosado' };
-const TABS = ['rioja', 'ribera', 'blancos', 'todos', 'ranking'];
+const TABS = ['rioja', 'ribera', 'blancos', 'todos', 'probados', 'ranking'];
 const num = v => v == null ? '–' : Number(v).toLocaleString('es-ES', { maximumFractionDigits: 1 });
 const day = t => t ? new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 const other = w => w === 'hernan' ? 'baron' : 'hernan';
@@ -16,6 +16,10 @@ const store = {
 };
 
 let base = [], custom = [], R = {}, api = null, fs = null, dbState = 'wait', pending = false;
+let TH = {}, THm = {}, PR = {}, ph = [], unPh = null, prDirty = false, pv = null;
+const validImg = s => typeof s === 'string' && s.length < 700000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s);
+const eur = v => v == null ? '' : Number(v).toLocaleString('es-ES', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' €';
+const pic = (w, cls = '') => TH[w.id] ? `<img class="ph ${cls}" src="${TH[w.id]}" alt="" loading="lazy" decoding="async">` : `<span class="ph ${esc(w.c)} ${cls}" aria-hidden="true"></span>`;
 let me = store.get('vino.who');
 if (!P[me]) me = null;
 const st = { tab: 'rioja', q: '', filt: 'all', sort: 'bodega', sub: 'all', open: null, draft: null };
@@ -73,12 +77,14 @@ document.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click'
 /* ---------- filtros ---------- */
 function inTab(w, tab) {
   if (tab === 'rioja') return w.r === 'Rioja';
-  if (tab === 'ribera') return w.r === 'Ribera del Duero';
+  if (tab === 'ribera') return w.r === 'Ribera del Duero' || w.r === 'Sardón de Duero' || (w.r === 'Castilla y León' && w.c === 'T');
   if (tab === 'blancos') return w.c === 'B';
+  if (tab === 'probados') return !!R[w.id];
   return true;
 }
 function subOptions() {
   const t = st.tab, ws = all().filter(w => inTab(w, t));
+  if (t === 'probados') return [['all', 'Todos'], ['p:both', 'Los dos'], ['p:hernan', 'Hernán'], ['p:baron', 'Baron']];
   if (t === 'blancos') {
     const c = {}; ws.forEach(w => c[w.r] = (c[w.r] || 0) + 1);
     return [['all', 'Todas las zonas']].concat(Object.keys(c).sort((a, b) => c[b] - c[a] || a.localeCompare(b, 'es')).map(z => ['z:' + z, z]));
@@ -98,6 +104,8 @@ function filtered() {
   let ws = all().filter(w => inTab(w, st.tab));
   if (st.sub.startsWith('z:')) ws = ws.filter(w => w.r === st.sub.slice(2));
   if (st.sub.startsWith('c:')) ws = ws.filter(w => w.c === st.sub.slice(2));
+  if (st.sub === 'p:both') ws = ws.filter(w => rt(w.id, 'hernan') && rt(w.id, 'baron'));
+  if (st.sub === 'p:hernan' || st.sub === 'p:baron') ws = ws.filter(w => rt(w.id, st.sub.slice(2)));
   if (q) { const p = q.split(/\s+/); ws = ws.filter(w => { const s = norm(w.n + ' ' + w.b + ' ' + w.r + ' ' + COL[w.c]); return p.every(x => s.includes(x)) }) }
   const f = st.filt;
   if (f === 'todo') ws = ws.filter(w => !rt(w.id, mo));
@@ -111,22 +119,24 @@ function filtered() {
 const pill = (id, w) => { const r = rt(id, w); return r ? `<span class="sc ${K[w]}"><i>${K[w].toUpperCase()}</i>${num(r.s)}</span>` : `<span class="sc x" aria-label="${P[w]} sin nota"><i>${K[w].toUpperCase()}</i>–</span>` };
 function row(w, showB) {
   const meta = showB ? `${w.b} · ${w.r}` : (st.tab === 'rioja' || st.tab === 'ribera' ? COL[w.c] : `${COL[w.c]} · ${w.r}`);
-  return `<button class="row" data-id="${esc(w.id)}"><span class="dot ${esc(w.c)}" aria-label="${COL[w.c] || ''}"></span><span><span class="nm">${esc(w.n)}</span><span class="mt">${esc(meta)}${w.u ? ' · añadido' : ''}</span></span>${pill(w.id, 'hernan')}${pill(w.id, 'baron')}</button>`;
+  const pr = PR[w.id], price = pr ? [pr.copa != null ? 'copa ' + eur(pr.copa) : '', pr.botella != null ? 'botella ' + eur(pr.botella) : ''].filter(Boolean).join(' · ') : '';
+  return `<button class="row" data-id="${esc(w.id)}">${pic(w)}<span><span class="nm">${esc(w.n)}</span><span class="mt">${esc(meta)}${w.u ? ' · añadido' : ''}${price ? ` · <span class="mp">${esc(price)}</span>` : ''}</span></span>${pill(w.id, 'hernan')}${pill(w.id, 'baron')}</button>`;
 }
 function renderList() {
   if (!base.length) return;
   const ws = filtered();
   const nH = ws.filter(w => rt(w.id, 'hernan')).length, nB = ws.filter(w => rt(w.id, 'baron')).length;
   $('#sum').innerHTML = `<b>${ws.length}</b> vinos · <span class="h">Hernán ${nH}</span> · <span class="b">Baron ${nB}</span> puntuados`;
-  if (!ws.length) { $('#list').innerHTML = `<p class="empty">Nada por aquí. Prueba otra búsqueda o añade el vino con el botón de abajo.</p>`; return }
+  if (!ws.length) { $('#list').innerHTML = st.tab === 'probados' && !st.q && st.sub === 'all' && st.filt === 'all' ? `<p class="empty">Aún no habéis probado ningún vino. Cuando uno de los dos ponga nota, aparecerá aquí.</p>` : `<p class="empty">Nada por aquí. Prueba otra búsqueda o añade el vino con el botón de abajo.</p>`; return }
+  const sort = st.tab === 'probados' && st.sort === 'bodega' ? 'recent' : st.sort;
   let h = '';
-  if (st.sort === 'bodega') {
+  if (sort === 'bodega') {
     const g = new Map(); ws.forEach(w => { if (!g.has(w.b)) g.set(w.b, []); g.get(w.b).push(w) });
     [...g.keys()].sort((a, b) => a.localeCompare(b, 'es')).forEach(b => { const l = g.get(b); h += `<div class="grp"><h2>${esc(b)}</h2><span>${l.length} ${l.length === 1 ? 'vino' : 'vinos'}</span></div>` + l.map(w => row(w, false)).join('') });
   } else {
-    const key = st.sort === 'avg' ? w => avg(w.id)
-      : st.sort === 'recent' ? w => Math.max(rt(w.id, 'hernan')?.t || 0, rt(w.id, 'baron')?.t || 0) || null
-      : w => rt(w.id, st.sort)?.s ?? null;
+    const key = sort === 'avg' ? w => avg(w.id)
+      : sort === 'recent' ? w => Math.max(rt(w.id, 'hernan')?.t || 0, rt(w.id, 'baron')?.t || 0) || null
+      : w => rt(w.id, sort)?.s ?? null;
     const s = ws.map(w => [w, key(w)]).sort((a, b) => (b[1] ?? -1) - (a[1] ?? -1) || a[0].n.localeCompare(b[0].n, 'es'));
     h = s.map(([w]) => row(w, true)).join('');
   }
@@ -178,21 +188,31 @@ function openSheet(id, draft) {
   if (!me) { $('#who').showModal(); return }
   const mine = rt(id, me), o = other(me);
   const d = draft || { s: mine?.s ?? 7, note: mine?.note || '', y: mine?.y || '' };
-  st.draft = d;
+  st.draft = d; prDirty = false;
   $('#sheetIn').innerHTML =
-    `<div class="shh"><div><h2>${esc(w.n)}</h2><p>${esc(w.b)} · ${esc(w.r)} · ${COL[w.c] || ''}</p></div><button class="x" data-close aria-label="Cerrar">×</button></div>
+    `<div class="shh"><div class="hd"><span id="shpic">${pic(w, 'big')}</span><div><h2>${esc(w.n)}</h2><p>${esc(w.b)} · ${esc(w.r)} · ${COL[w.c] || ''}</p></div></div><button class="x" data-close aria-label="Cerrar">×</button></div>
     <div class="box ${K[me]}"><label for="rng">Tu nota · ${P[me]}</label>
       <div class="big"><button type="button" id="mn" aria-label="Bajar medio punto">−</button><output id="out">${num(d.s)}</output><button type="button" id="pl" aria-label="Subir medio punto">+</button></div>
       <input type="range" id="rng" min="0" max="10" step="0.5" value="${Number(d.s)}">
       <div class="unsaved" id="uns"></div>
-      <div class="two"><div><label for="txt">Notas de cata</label><textarea id="txt" maxlength="1000" placeholder="Qué te pareció, con qué lo tomaste, precio…"></textarea></div>
+      <div class="two"><div><label for="txt">Notas de cata</label><textarea id="txt" maxlength="1000" placeholder="Qué te pareció, con qué lo tomaste…"></textarea></div>
       <div><label for="yr">Añada</label><input id="yr" inputmode="numeric" maxlength="4" placeholder="2019" autocomplete="off"></div></div>
       <div class="acts"><button class="btn" id="save">${mine ? 'Actualizar nota' : 'Guardar nota'}</button>${mine ? '<button class="ghost" id="del">Quitar mi nota</button>' : ''}</div>
     </div>
     <div class="box ${K[o]} oth" id="oth"></div>
+    <div class="box n"><label>Precio</label>
+      <div class="two2"><div><label class="lb" for="pc">Por copa (€)</label><input id="pc" inputmode="decimal" placeholder="4,50" autocomplete="off"></div>
+      <div><label class="lb" for="pb">La botella (€)</label><input id="pb" inputmode="decimal" placeholder="22" autocomplete="off"></div></div>
+      <div class="acts"><button class="ghost" id="prsave">Guardar precio</button></div><small id="prinfo"></small>
+    </div>
+    <div class="box n"><label>Fotos de cuando lo tomamos</label>
+      <div class="phs" id="phs"></div><small id="phinfo"></small>
+      <input type="file" id="pf" class="vh" accept="image/*" multiple tabindex="-1" aria-hidden="true">
+      <div class="acts"><button class="btn" id="pfbtn">+ Subir fotos</button></div>
+    </div>
     ${w.u ? `<button class="rmw" id="rmw">Borrar este vino de la lista</button>` : ''}`;
   $('#txt').value = d.note; $('#yr').value = d.y;
-  renderOther(); markDirty();
+  renderOther(); markDirty(); fillPrice();
   const sync = () => { st.draft = { s: Number($('#rng').value), note: $('#txt').value, y: $('#yr').value }; $('#out').textContent = num(st.draft.s); markDirty() };
   $('#rng').addEventListener('input', sync); $('#txt').addEventListener('input', sync); $('#yr').addEventListener('input', sync);
   const step = v => { const r = $('#rng'); r.value = Math.min(10, Math.max(0, Number(r.value) + v)); sync() };
@@ -200,8 +220,131 @@ function openSheet(id, draft) {
   $('#save').addEventListener('click', save);
   $('#del')?.addEventListener('click', unrate);
   $('#rmw')?.addEventListener('click', removeWine);
+  $('#prsave').addEventListener('click', savePrice);
+  for (const i of ['#pc', '#pb']) $(i).addEventListener('input', () => { prDirty = true });
+  $('#pfbtn').addEventListener('click', () => $('#pf').click());
+  $('#pf').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addPhotos(f) });
+  $('#phs').addEventListener('click', e => { const b = e.target.closest('[data-pi]'); if (b) openPhoto(Number(b.dataset.pi)) });
+  watchPhotos(id);
   if (!$('#sheet').open) $('#sheet').showModal();
 }
+
+/* ---------- precio ---------- */
+function fillPrice() {
+  if (!$('#pc') || prDirty) return;
+  const p = PR[st.open], f = v => v == null ? '' : String(v).replace('.', ',');
+  $('#pc').value = f(p?.copa); $('#pb').value = f(p?.botella);
+  $('#prinfo').textContent = p ? `Lo puso ${P[p.by] || 'alguien'}${p.t ? ' el ' + day(p.t) : ''}. Lo veis los dos.` : 'Aún sin precio. Lo que pongas lo veréis los dos.';
+}
+function parseEur(v) {
+  v = String(v || '').replace(/[\s€]/g, '').replace(',', '.');
+  if (!v) return null;
+  const n = Number(v);
+  return isFinite(n) && n >= 0 && n < 100000 ? Math.round(n * 100) / 100 : NaN;
+}
+function savePrice() {
+  if (!fs) { toast('Falta conectar la base de datos'); return }
+  const c = parseEur($('#pc').value), b = parseEur($('#pb').value);
+  if (Number.isNaN(c) || Number.isNaN(b)) { toast('Escribe solo el número, por ejemplo 4,50'); return }
+  const ref = api.doc(fs, 'prices', st.open);
+  if (c == null && b == null) api.deleteDoc(ref).catch(fail);
+  else api.setDoc(ref, { copa: c, botella: b, by: me, t: Date.now() }).catch(fail);
+  prDirty = false; toast('Precio guardado');
+}
+
+/* ---------- fotos ---------- */
+function watchPhotos(id) {
+  if (unPh) { unPh(); unPh = null }
+  ph = []; renderPhotos();
+  if (!fs) return;
+  unPh = api.onSnapshot(api.query(api.collection(fs, 'photos'), api.where('w', '==', id)), s => {
+    ph = s.docs.map(d => { const x = d.data() || {}; return validImg(x.img) && P[x.who] ? { id: d.id, w: id, who: x.who, img: x.img, t: typeof x.t === 'number' ? x.t : 0 } : null })
+      .filter(Boolean).sort((a, b) => b.t - a.t);
+    renderPhotos();
+  }, e => { console.error(e); const i = $('#phinfo'); if (i) i.textContent = 'No se pueden leer las fotos. Revisa que las reglas nuevas de Firestore estén publicadas.' });
+}
+function renderPhotos() {
+  const e = $('#phs'), i = $('#phinfo'); if (!e) return;
+  e.innerHTML = ph.map((p, n) => `<button class="pt" data-pi="${n}" aria-label="Ver foto de ${P[p.who]}"><img src="${p.img}" alt="" decoding="async"></button>`).join('');
+  if (i && !i.dataset.busy) i.textContent = ph.length ? `${ph.length} ${ph.length === 1 ? 'foto' : 'fotos'}. Toca una para verla en grande.` : 'Todavía no hay fotos de este vino.';
+}
+async function loadImg(src) {
+  if (src instanceof Blob && self.createImageBitmap) { try { return await createImageBitmap(src, { imageOrientation: 'from-image' }) } catch (e) {} }
+  return new Promise((ok, ko) => {
+    const url = src instanceof Blob ? URL.createObjectURL(src) : src, im = new Image();
+    im.onload = () => { ok(im); if (src instanceof Blob) URL.revokeObjectURL(url) };
+    im.onerror = () => ko(new Error('imagen no válida')); im.src = url;
+  });
+}
+function jpeg(img, w, h, sx, sy, sw, sh, q) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h);
+  x.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+  return c.toDataURL('image/jpeg', q);
+}
+const dims = im => [im.width || im.naturalWidth, im.height || im.naturalHeight];
+function makeThumb(im) {
+  const [W, H] = dims(im), tw = 96, th = 128, k = Math.max(tw / W, th / H), sw = tw / k, sh = th / k;
+  return jpeg(im, tw, th, (W - sw) / 2, (H - sh) / 2, sw, sh, 0.62);
+}
+async function prepPhoto(file) {
+  const im = await loadImg(file), [W, H] = dims(im);
+  let max = 1280, q = 0.72, out;
+  do {
+    const k = Math.min(1, max / Math.max(W, H));
+    out = jpeg(im, Math.round(W * k), Math.round(H * k), 0, 0, W, H, q);
+    max = Math.round(max * 0.85); q = Math.max(0.5, q - 0.06);
+  } while (out.length > 600000 && max > 400);
+  return { img: out, thumb: makeThumb(im) };
+}
+const setThumb = (w, img, p, manual) => api.setDoc(api.doc(fs, 'thumbs', w), { w, img, p, manual, t: Date.now() }).catch(fail);
+async function addPhotos(files) {
+  if (!fs) { toast('Falta conectar la base de datos'); return }
+  const id = st.open, who = me, info = $('#phinfo'), btn = $('#pfbtn');
+  btn.disabled = true; info.dataset.busy = '1';
+  let ok = 0;
+  for (const [n, f] of files.entries()) {
+    info.textContent = `Preparando foto ${n + 1} de ${files.length}…`;
+    try {
+      const { img, thumb } = await prepPhoto(f);
+      const pid = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      api.setDoc(api.doc(fs, 'photos', pid), { w: id, who, img, t: Date.now() }).catch(fail);
+      if (!THm[id]?.manual) { setThumb(id, thumb, pid, false); TH[id] = thumb; THm[id] = { p: pid, manual: false } }
+      ok++;
+    } catch (e) { console.error(e); toast('No se pudo leer una de las fotos') }
+  }
+  delete info.dataset.busy; btn.disabled = false;
+  renderPhotos(); refreshPic();
+  if (ok) toast(ok === 1 ? 'Foto subida' : `${ok} fotos subidas`);
+}
+function refreshPic() { const w = byId(st.open), e = $('#shpic'); if (w && e) e.innerHTML = pic(w, 'big') }
+function openPhoto(i) {
+  const p = ph[i]; if (!p) return;
+  pv = p;
+  $('#pvimg').src = p.img;
+  $('#pvcap').textContent = `${P[p.who]} · ${day(p.t)}`;
+  const del = $('#pvdel'); del.dataset.sure = ''; del.textContent = 'Borrar foto';
+  $('#pvcov').hidden = THm[p.w]?.p === p.id;
+  $('#pv').showModal();
+}
+$('#pvcov').addEventListener('click', async () => {
+  if (!pv || !fs) return;
+  try { const t = makeThumb(await loadImg(pv.img)); setThumb(pv.w, t, pv.id, true); TH[pv.w] = t; THm[pv.w] = { p: pv.id, manual: true }; refreshPic(); $('#pvcov').hidden = true; toast('Ahora esta foto sale junto al nombre') }
+  catch (e) { fail(e) }
+});
+$('#pvdel').addEventListener('click', async () => {
+  const b = $('#pvdel'); if (!pv || !fs) return;
+  if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Pulsa otra vez para borrarla'; return }
+  const p = pv; $('#pv').close();
+  api.deleteDoc(api.doc(fs, 'photos', p.id)).catch(fail);
+  if (THm[p.w]?.p === p.id) {
+    const rest = ph.filter(x => x.id !== p.id);
+    if (rest.length) { try { const t = makeThumb(await loadImg(rest[0].img)); setThumb(p.w, t, rest[0].id, false); TH[p.w] = t; THm[p.w] = { p: rest[0].id, manual: false } } catch (e) { fail(e) } }
+    else { api.deleteDoc(api.doc(fs, 'thumbs', p.w)).catch(fail); delete TH[p.w]; delete THm[p.w] }
+  }
+  refreshPic(); toast('Foto borrada');
+});
+
 function markDirty() {
   const m = rt(st.open, me), d = st.draft, e = $('#uns'); if (!e || !d) return;
   const dirty = !m || m.s !== d.s || (m.note || '') !== d.note || String(m.y || '') !== String(d.y);
@@ -231,15 +374,18 @@ function removeWine() {
   if (!fs) return;
   if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Pulsa otra vez para borrarlo'; return }
   api.deleteDoc(api.doc(fs, 'wines', id)).catch(fail);
+  if (PR[id]) api.deleteDoc(api.doc(fs, 'prices', id)).catch(fail);
+  if (TH[id]) api.deleteDoc(api.doc(fs, 'thumbs', id)).catch(fail);
+  for (const p of ph) api.deleteDoc(api.doc(fs, 'photos', p.id)).catch(fail);
   for (const w of ['hernan', 'baron']) if (rt(id, w)) api.deleteDoc(rref(id, w)).catch(fail);
   toast('Vino borrado'); $('#sheet').close();
 }
 function fail(e) {
   console.error(e);
-  toast(e?.code === 'permission-denied' ? 'La base de datos ha rechazado el cambio' : 'No se pudo guardar. Inténtalo otra vez.');
+  toast(e?.code === 'permission-denied' ? 'La base de datos lo ha rechazado: revisa que las reglas nuevas estén publicadas' : 'No se pudo guardar. Inténtalo otra vez.');
 }
-$('#sheet').addEventListener('close', () => { st.open = null; st.draft = null });
-for (const d of ['#sheet', '#add', '#who']) $(d).addEventListener('click', e => {
+$('#sheet').addEventListener('close', () => { st.open = null; st.draft = null; if (unPh) { unPh(); unPh = null } ph = []; scheduleRefresh() });
+for (const d of ['#sheet', '#add', '#who', '#pv']) $(d).addEventListener('click', e => {
   if (e.target === e.currentTarget && d !== '#who') e.currentTarget.close();
   if (e.target.closest('[data-close]')) e.target.closest('dialog').close();
 });
@@ -290,15 +436,27 @@ async function connect() {
       if (!P[x.who] || typeof x.w !== 'string' || typeof x.s !== 'number' || x.s < 0 || x.s > 10) return;
       (n[x.w] = n[x.w] || {})[x.who] = { s: x.s, note: typeof x.note === 'string' ? x.note : '', y: typeof x.y === 'string' ? x.y : '', t: typeof x.t === 'number' ? x.t : 0 };
     });
-    R = n; live(s.metadata); refresh();
+    R = n; live(s.metadata); scheduleRefresh();
   }, e => { console.error(e); clearTimeout(timer); setLive('err') });
   api.onSnapshot(api.collection(fs, 'wines'), s => {
     custom = s.docs.map(d => { const x = d.data() || {}; return typeof x.n === 'string' && typeof x.b === 'string' ? { id: d.id, n: x.n, b: x.b, r: typeof x.r === 'string' ? x.r : 'Otra', c: COL[x.c] ? x.c : 'T', u: 1 } : null }).filter(Boolean);
-    refresh();
+    scheduleRefresh();
+  }, e => console.error(e));
+  api.onSnapshot(api.collection(fs, 'thumbs'), s => {
+    const m = {}, mm = {};
+    s.docs.forEach(d => { const x = d.data() || {}; if (validImg(x.img)) { m[d.id] = x.img; mm[d.id] = { p: typeof x.p === 'string' ? x.p : '', manual: !!x.manual } } });
+    TH = m; THm = mm; scheduleRefresh(); refreshPic();
+  }, e => console.error(e));
+  api.onSnapshot(api.collection(fs, 'prices'), s => {
+    const m = {}, ok = v => v === null || (typeof v === 'number' && v >= 0 && v < 100000);
+    s.docs.forEach(d => { const x = d.data() || {}; if (ok(x.copa ?? null) && ok(x.botella ?? null)) m[d.id] = { copa: x.copa ?? null, botella: x.botella ?? null, by: P[x.by] ? x.by : '', t: typeof x.t === 'number' ? x.t : 0 } });
+    PR = m; scheduleRefresh(); fillPrice();
   }, e => console.error(e));
   addEventListener('offline', () => setLive('off'));
   addEventListener('online', () => { if (dbState === 'off') setLive('wait'); clearTimeout(timer); timer = setTimeout(() => { if (dbState === 'wait') setLive('off') }, 10000) });
 }
+let rq = 0;
+function scheduleRefresh() { if (!rq) rq = requestAnimationFrame(() => { rq = 0; refresh() }) }
 function refresh() {
   $('#tot').textContent = `${all().length} vinos`;
   render();

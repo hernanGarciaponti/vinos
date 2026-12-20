@@ -20,5 +20,28 @@ service cloud.firestore {
         && request.resource.data.c in ['T', 'B', 'R']
         && request.resource.data.keys().hasOnly(['n', 'b', 'r', 'c', 'by', 't']);
     }
+    // Precio por vino (copa y botella, en euros)
+    match /prices/{id} {
+      allow read, delete: if true;
+      allow create, update: if (request.resource.data.copa == null
+          || (request.resource.data.copa is number && request.resource.data.copa >= 0 && request.resource.data.copa < 100000))
+        && (request.resource.data.botella == null
+          || (request.resource.data.botella is number && request.resource.data.botella >= 0 && request.resource.data.botella < 100000))
+        && request.resource.data.keys().hasOnly(['copa', 'botella', 'by', 't']);
+    }
+    // Fotos de cuando tomamos el vino (JPEG reducido en base64)
+    match /photos/{id} {
+      allow read, delete: if true;
+      allow create: if request.resource.data.who in ['hernan', 'baron']
+        && request.resource.data.w is string
+        && request.resource.data.img is string && request.resource.data.img.size() < 700000
+        && request.resource.data.keys().hasOnly(['w', 'who', 'img', 't']);
+    }
+    // Foto pequeña que sale junto al nombre del vino en la lista
+    match /thumbs/{id} {
+      allow read, delete: if true;
+      allow create, update: if request.resource.data.img is string && request.resource.data.img.size() < 30000
+        && request.resource.data.keys().hasOnly(['w', 'img', 'p', 'manual', 't']);
+    }
   }
 }

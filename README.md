@@ -1,6 +1,6 @@
 # Notas de vino
 
-App para el móvil (iPhone y Android) donde Hernán y Baron puntúan vinos de Rioja, Ribera del Duero y blancos de España. Las notas se guardan en Firebase (Firestore) y aparecen al momento en el móvil del otro.
+App para el móvil (iPhone y Android) donde Hernán y Baron puntúan vinos de Rioja, Ribera del Duero y blancos de España, apuntan el precio por copa y por botella y suben fotos de cuando los toman. Todo se guarda en Firebase (Firestore) y aparece al momento en el móvil del otro. Las fotos se reducen en el móvil y se guardan dentro de Firestore, así que no hace falta el plan de pago de Firebase Storage.
 
 ## Cómo está hecha
 

@@ -3,5 +3,5 @@
 export { initializeApp } from 'firebase/app';
 export {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
-  collection, doc, setDoc, deleteDoc, onSnapshot
+  collection, doc, setDoc, deleteDoc, onSnapshot, query, where
 } from 'firebase/firestore';
