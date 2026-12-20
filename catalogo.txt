@@ -683,3 +683,58 @@ Rioja|T|Artuke|Artuke Finca de los Locos
 Rioja|T|Artuke|Artuke Baños de Ibero
 Rioja|T|Olivier Rivière|Rayos Uva
 Rioja|T|Olivier Rivière|Mirando al Sur
+# --- AMPLIACIÓN 3: comprobado en internet y marcas habituales ---
+Ribera del Duero|T|Emilio Moro|La Felisa
+Ribera del Duero|T|Emilio Moro|Emilio Moro Vendimia Seleccionada
+Ribera del Duero|T|Dehesa de los Canónigos|Dehesa de los Canónigos Crianza 15 Meses
+Ribera del Duero|T|Dehesa de los Canónigos|Solideo Reserva 24 Meses
+Ribera del Duero|T|Dehesa de los Canónigos|Quinta Generación
+Ribera del Duero|T|Altos de Tamarón|Altos de Tamarón Joven
+Ribera del Duero|T|Altos de Tamarón|Altos de Tamarón Roble
+Ribera del Duero|T|Altos de Tamarón|Altos de Tamarón Crianza
+Ribera del Duero|T|Altos de Tamarón|Altos de Tamarón Reserva
+Ribera del Duero|T|Rivendel|Rivendel Crianza
+Ribera del Duero|T|Valduero|Valduero 6 Años
+Ribera del Duero|T|Epifanio Rivera|Erial
+Ribera del Duero|T|Epifanio Rivera|Erial TF
+Ribera del Duero|T|Durón|Durón Roble
+Ribera del Duero|T|Durón|Durón Crianza
+Ribera del Duero|T|Durón|Durón Reserva
+Ribera del Duero|T|Viña Arnáiz|Viña Arnáiz Roble
+Ribera del Duero|T|Viña Arnáiz|Viña Arnáiz Crianza
+Ribera del Duero|T|Viña Arnáiz|Viña Arnáiz Reserva
+Ribera del Duero|T|Abadía de Acón|Acón Roble
+Ribera del Duero|T|Abadía de Acón|Acón Crianza
+Ribera del Duero|T|Abadía de Acón|Acón Reserva
+Ribera del Duero|T|Señorío de los Baldíos|Señorío de los Baldíos Roble
+Ribera del Duero|T|Señorío de los Baldíos|Señorío de los Baldíos Crianza
+Ribera del Duero|T|Monteabellón|Monteabellón 5 Meses
+Ribera del Duero|T|Monteabellón|Monteabellón 14 Meses
+Ribera del Duero|T|Montecastro|Montecastro
+Ribera del Duero|T|Montecastro|Alconte
+Ribera del Duero|T|Tr3smano|Tr3smano
+Rioja|T|Marqués de Vitoria|Marqués de Vitoria Crianza
+Rioja|T|Marqués de Vitoria|Marqués de Vitoria Reserva
+Rioja|T|Marqués de Vitoria|Marqués de Vitoria Gran Reserva
+Rioja|T|Castillo de Albai|Castillo de Albai Tempranillo
+Rioja|T|Castillo de Albai|Castillo de Albai Crianza
+Rioja|T|Castillo de Albai|Castillo de Albai Reserva
+Rioja|T|Marqués del Atrio|Marqués del Atrio Crianza
+Rioja|T|Marqués del Atrio|Marqués del Atrio Reserva
+Rioja|T|Viña Eguía|Viña Eguía Crianza
+Rioja|T|Viña Eguía|Viña Eguía Reserva
+Rioja|T|Viña Herminia|Viña Herminia Crianza
+Rioja|T|Viña Herminia|Viña Herminia Reserva
+Rioja|T|Luis Alegre|Luis Alegre Crianza
+Rioja|T|Luis Alegre|Luis Alegre Reserva
+Rioja|T|Luis Alegre|Pontac
+Rioja|T|Bodegas Corral|Don Jacobo Crianza
+Rioja|T|Bodegas Corral|Don Jacobo Reserva
+Rioja|T|Bodegas Corral|Don Jacobo Gran Reserva
+Rioja|T|Marqués de la Concordia|Marqués de la Concordia Crianza
+Rioja|T|Marqués de la Concordia|Marqués de la Concordia Reserva
+Rioja|T|Señorío de Cuzcurrita|Señorío de Cuzcurrita
+Rioja|T|Familia Martínez Bujanda|Viña Bujanda Reserva
+Rioja|T|Vallobera|Vallobera Crianza
+Rioja|T|Sonsierra|Sonsierra Crianza
+Rioja|T|Sonsierra|Sonsierra Reserva

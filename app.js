@@ -19,7 +19,27 @@ let base = [], custom = [], R = {}, api = null, fs = null, dbState = 'wait', pen
 let TH = {}, THm = {}, PR = {}, ph = [], unPh = null, prDirty = false, pv = null;
 const validImg = s => typeof s === 'string' && s.length < 700000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s);
 const eur = v => v == null ? '' : Number(v).toLocaleString('es-ES', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' €';
-const pic = (w, cls = '') => TH[w.id] ? `<img class="ph ${cls}" src="${TH[w.id]}" alt="" loading="lazy" decoding="async">` : `<span class="ph ${esc(w.c)} ${cls}" aria-hidden="true"></span>`;
+const pic = (w, cls = '') => TH[w.id] ? `<img class="ph ${cls}" src="${TH[w.id]}" alt="" loading="lazy" decoding="async">` : bottle(w, cls);
+function wrap(t, n) {
+  const out = []; let l = '';
+  for (const x of String(t).split(/\s+/)) { if ((l + ' ' + x).trim().length > n && l) { out.push(l); l = x } else l = (l + ' ' + x).trim() }
+  if (l) out.push(l);
+  return out.length > 3 ? out.slice(0, 2).concat([out.slice(2).join(' ').slice(0, n - 1) + '…']) : out;
+}
+function bottle(w, cls) {
+  const c = ['T', 'B', 'R'].includes(w.c) ? w.c : 'T', cap = { T: '#150a0d', B: '#c4a14a', R: '#d9d4cc' }[c];
+  const lines = wrap(w.n, 11), fz = lines.some(x => x.length > 9) ? 8.6 : 9.6, y0 = 214 - (lines.length - 1) * fz * 0.55;
+  return `<svg class="ph bt ${cls}" viewBox="0 0 100 300" aria-hidden="true">
+<path d="M41 10h18v82c0 18 23 27 23 52v136a10 10 0 0 1-10 10H28a10 10 0 0 1-10-10V144c0-25 23-34 23-52z" fill="url(#g${c})"/>
+<rect x="40" y="9" width="20" height="50" rx="2" fill="${cap}"/><rect x="40" y="52" width="20" height="3" fill="#000" opacity=".25"/>
+<rect x="24" y="150" width="5" height="128" rx="2.5" fill="#fff" opacity=".13"/>
+<rect x="21" y="168" width="58" height="92" rx="1.5" fill="#fbf9f5"/>
+<text x="50" y="182" font-size="6.2" fill="#b3261e" text-anchor="middle" font-family="Inter,Arial,sans-serif" letter-spacing=".3">${esc(w.r.toUpperCase().slice(0, 16))}</text>
+<path d="M27 189h46" stroke="#d8cfc6" stroke-width=".7"/>
+${lines.map((l, i) => `<text x="50" y="${(y0 + i * fz * 1.1).toFixed(1)}" font-size="${fz}" fill="#2a1b1f" text-anchor="middle" font-family="'DM Serif Display',Georgia,serif">${esc(l)}</text>`).join('')}
+<text x="50" y="252" font-size="5.2" fill="#6d5d62" text-anchor="middle" font-family="Inter,Arial,sans-serif">${esc(w.b.slice(0, 22))}</text>
+</svg>`;
+}
 let me = store.get('vino.who');
 if (!P[me]) me = null;
 const st = { tab: 'rioja', q: '', filt: 'all', sort: 'bodega', sub: 'all', open: null, draft: null };
@@ -79,12 +99,12 @@ function inTab(w, tab) {
   if (tab === 'rioja') return w.r === 'Rioja';
   if (tab === 'ribera') return w.r === 'Ribera del Duero' || w.r === 'Sardón de Duero' || (w.r === 'Castilla y León' && w.c === 'T');
   if (tab === 'blancos') return w.c === 'B';
-  if (tab === 'probados') return !!R[w.id];
+  if (tab === 'probados') return !!rt(w.id, me || 'hernan');
   return true;
 }
 function subOptions() {
   const t = st.tab, ws = all().filter(w => inTab(w, t));
-  if (t === 'probados') return [['all', 'Todos'], ['p:both', 'Los dos'], ['p:hernan', 'Hernán'], ['p:baron', 'Baron']];
+  if (t === 'probados') { const o = P[other(me || 'hernan')]; return [['all', 'Todos los míos'], ['p:both', 'También los probó ' + o], ['p:solo', 'Solo yo']] }
   if (t === 'blancos') {
     const c = {}; ws.forEach(w => c[w.r] = (c[w.r] || 0) + 1);
     return [['all', 'Todas las zonas']].concat(Object.keys(c).sort((a, b) => c[b] - c[a] || a.localeCompare(b, 'es')).map(z => ['z:' + z, z]));
@@ -104,8 +124,8 @@ function filtered() {
   let ws = all().filter(w => inTab(w, st.tab));
   if (st.sub.startsWith('z:')) ws = ws.filter(w => w.r === st.sub.slice(2));
   if (st.sub.startsWith('c:')) ws = ws.filter(w => w.c === st.sub.slice(2));
-  if (st.sub === 'p:both') ws = ws.filter(w => rt(w.id, 'hernan') && rt(w.id, 'baron'));
-  if (st.sub === 'p:hernan' || st.sub === 'p:baron') ws = ws.filter(w => rt(w.id, st.sub.slice(2)));
+  if (st.sub === 'p:both') ws = ws.filter(w => rt(w.id, ot));
+  if (st.sub === 'p:solo') ws = ws.filter(w => !rt(w.id, ot));
   if (q) { const p = q.split(/\s+/); ws = ws.filter(w => { const s = norm(w.n + ' ' + w.b + ' ' + w.r + ' ' + COL[w.c]); return p.every(x => s.includes(x)) }) }
   const f = st.filt;
   if (f === 'todo') ws = ws.filter(w => !rt(w.id, mo));
@@ -120,14 +140,14 @@ const pill = (id, w) => { const r = rt(id, w); return r ? `<span class="sc ${K[w
 function row(w, showB) {
   const meta = showB ? `${w.b} · ${w.r}` : (st.tab === 'rioja' || st.tab === 'ribera' ? COL[w.c] : `${COL[w.c]} · ${w.r}`);
   const pr = PR[w.id], price = pr ? [pr.copa != null ? 'copa ' + eur(pr.copa) : '', pr.botella != null ? 'botella ' + eur(pr.botella) : ''].filter(Boolean).join(' · ') : '';
-  return `<button class="row" data-id="${esc(w.id)}">${pic(w)}<span><span class="nm">${esc(w.n)}</span><span class="mt">${esc(meta)}${w.u ? ' · añadido' : ''}${price ? ` · <span class="mp">${esc(price)}</span>` : ''}</span></span>${pill(w.id, 'hernan')}${pill(w.id, 'baron')}</button>`;
+  return `<button class="row" data-id="${esc(w.id)}">${pic(w)}<span class="tx"><span class="nm">${esc(w.n)}</span><span class="mt">${esc(meta)}${w.u ? ' · añadido' : ''}</span>${price ? `<span class="mp">${esc(price)}</span>` : ''}</span><span class="scs">${pill(w.id, 'hernan')}${pill(w.id, 'baron')}</span></button>`;
 }
 function renderList() {
   if (!base.length) return;
   const ws = filtered();
   const nH = ws.filter(w => rt(w.id, 'hernan')).length, nB = ws.filter(w => rt(w.id, 'baron')).length;
   $('#sum').innerHTML = `<b>${ws.length}</b> vinos · <span class="h">Hernán ${nH}</span> · <span class="b">Baron ${nB}</span> puntuados`;
-  if (!ws.length) { $('#list').innerHTML = st.tab === 'probados' && !st.q && st.sub === 'all' && st.filt === 'all' ? `<p class="empty">Aún no habéis probado ningún vino. Cuando uno de los dos ponga nota, aparecerá aquí.</p>` : `<p class="empty">Nada por aquí. Prueba otra búsqueda o añade el vino con el botón de abajo.</p>`; return }
+  if (!ws.length) { $('#list').innerHTML = st.tab === 'probados' && !st.q && st.sub === 'all' && st.filt === 'all' ? `<p class="empty">Aún no has puntuado ningún vino. Cuando pongas nota a uno, aparecerá aquí.</p>` : `<p class="empty">Nada por aquí. Prueba otra búsqueda o añade el vino con el botón de abajo.</p>`; return }
   const sort = st.tab === 'probados' && st.sort === 'bodega' ? 'recent' : st.sort;
   let h = '';
   if (sort === 'bodega') {
@@ -190,7 +210,9 @@ function openSheet(id, draft) {
   const d = draft || { s: mine?.s ?? 7, note: mine?.note || '', y: mine?.y || '' };
   st.draft = d; prDirty = false;
   $('#sheetIn').innerHTML =
-    `<div class="shh"><div class="hd"><span id="shpic">${pic(w, 'big')}</span><div><h2>${esc(w.n)}</h2><p>${esc(w.b)} · ${esc(w.r)} · ${COL[w.c] || ''}</p></div></div><button class="x" data-close aria-label="Cerrar">×</button></div>
+    `<div class="shh"><div class="hd"><span id="shpic">${pic(w, 'big')}</span><div><h2>${esc(w.n)}</h2><p>${esc(w.b)} · ${esc(w.r)} · ${COL[w.c] || ''}</p>
+      <input type="file" id="bf" class="vh" accept="image/*" tabindex="-1" aria-hidden="true">
+      <div class="bta"><button class="ghost sm" id="bfbtn">${TH[w.id] ? 'Cambiar foto de la botella' : 'Poner foto de la botella'}</button>${TH[w.id] ? '<button class="ghost sm" id="bfdel">Quitar</button>' : ''}</div></div></div><button class="x" data-close aria-label="Cerrar">×</button></div>
     <div class="box ${K[me]}"><label for="rng">Tu nota · ${P[me]}</label>
       <div class="big"><button type="button" id="mn" aria-label="Bajar medio punto">−</button><output id="out">${num(d.s)}</output><button type="button" id="pl" aria-label="Subir medio punto">+</button></div>
       <input type="range" id="rng" min="0" max="10" step="0.5" value="${Number(d.s)}">
@@ -223,6 +245,9 @@ function openSheet(id, draft) {
   $('#prsave').addEventListener('click', savePrice);
   for (const i of ['#pc', '#pb']) $(i).addEventListener('input', () => { prDirty = true });
   $('#pfbtn').addEventListener('click', () => $('#pf').click());
+  $('#bfbtn').addEventListener('click', () => $('#bf').click());
+  $('#bf').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) bottlePhoto(f) });
+  $('#bfdel')?.addEventListener('click', () => { if (!fs) return; api.deleteDoc(api.doc(fs, 'thumbs', id)).catch(fail); delete TH[id]; delete THm[id]; openSheet(id, st.draft); scheduleRefresh(); toast('Vuelve a salir la botella dibujada') });
   $('#pf').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addPhotos(f) });
   $('#phs').addEventListener('click', e => { const b = e.target.closest('[data-pi]'); if (b) openPhoto(Number(b.dataset.pi)) });
   watchPhotos(id);
@@ -284,8 +309,10 @@ function jpeg(img, w, h, sx, sy, sw, sh, q) {
 }
 const dims = im => [im.width || im.naturalWidth, im.height || im.naturalHeight];
 function makeThumb(im) {
-  const [W, H] = dims(im), tw = 96, th = 128, k = Math.max(tw / W, th / H), sw = tw / k, sh = th / k;
-  return jpeg(im, tw, th, (W - sw) / 2, (H - sh) / 2, sw, sh, 0.62);
+  const [W, H] = dims(im), tw = 120, th = 260, k = Math.max(tw / W, th / H), sw = tw / k, sh = th / k;
+  let q = 0.72, out;
+  do { out = jpeg(im, tw, th, (W - sw) / 2, (H - sh) / 2, sw, sh, q); q -= 0.08 } while (out.length > 28000 && q > 0.3);
+  return out;
 }
 async function prepPhoto(file) {
   const im = await loadImg(file), [W, H] = dims(im);
@@ -309,13 +336,22 @@ async function addPhotos(files) {
       const { img, thumb } = await prepPhoto(f);
       const pid = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       api.setDoc(api.doc(fs, 'photos', pid), { w: id, who, img, t: Date.now() }).catch(fail);
-      if (!THm[id]?.manual) { setThumb(id, thumb, pid, false); TH[id] = thumb; THm[id] = { p: pid, manual: false } }
       ok++;
     } catch (e) { console.error(e); toast('No se pudo leer una de las fotos') }
   }
   delete info.dataset.busy; btn.disabled = false;
   renderPhotos(); refreshPic();
   if (ok) toast(ok === 1 ? 'Foto subida' : `${ok} fotos subidas`);
+}
+async function bottlePhoto(file) {
+  if (!fs) { toast('Falta conectar la base de datos'); return }
+  const id = st.open;
+  try {
+    const t = makeThumb(await loadImg(file));
+    setThumb(id, t, 'botella', true); TH[id] = t; THm[id] = { p: 'botella', manual: true };
+    if (st.open === id) openSheet(id, st.draft);
+    scheduleRefresh(); toast('Foto de la botella puesta');
+  } catch (e) { console.error(e); toast('No se pudo leer la foto') }
 }
 function refreshPic() { const w = byId(st.open), e = $('#shpic'); if (w && e) e.innerHTML = pic(w, 'big') }
 function openPhoto(i) {
