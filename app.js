@@ -347,10 +347,6 @@ function openSheet(id, draft) {
       <div class="stage"><span id="shpic">${pic(w, 'lg')}</span></div>
       <div class="ht"><span class="eyebrow">${esc(COL[w.c] || '')} · ${esc(w.r)}</span><h2>${esc(w.n)}</h2><p>${esc(w.b)}</p></div>
       <div class="hsc">${pill(w.id, 'hernan')}${pill(w.id, 'baron')}</div>
-      <input type="file" id="bf" class="vh" accept="image/*" tabindex="-1" aria-hidden="true">
-      <div class="bta"><a class="ic" id="gimg" href="${esc(gimg(w))}" target="_blank" rel="noopener">${IC.search}<span>Buscar foto</span></a><button class="ic" id="bfpaste">${IC.paste}<span>Pegar foto</span></button><button class="ic" id="bfbtn">${IC.cam}<span>${TH[w.id] ? 'Cambiar foto' : 'Poner foto'}</span></button>${TH[w.id] ? `<button class="ic" id="bfdel">${IC.del}<span>Quitar</span></button>` : ''}</div>
-      <input type="file" id="bgf" class="vh" accept="image/*" tabindex="-1" aria-hidden="true">
-      <div class="bgrow"><span>Fondo de ${esc(w.b)}</span><a class="ic sm" href="${esc('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent('bodega ' + w.b))}" target="_blank" rel="noopener">${IC.search}<span>Buscar</span></a><button class="ic sm" id="bgpaste">${IC.paste}<span>Pegar</span></button><button class="ic sm" id="bgbtn">${IC.cam}<span>Subir</span></button>${BG[bslug(w.b)] ? `<button class="ic sm" id="bgdel">${IC.del}<span>Quitar</span></button>` : ''}</div>
     </div>
     <div class="box ${K[me]}"><label for="rng">Tu nota · ${P[me]}</label>
       <div class="big"><button type="button" id="mn" aria-label="Bajar">−</button><input id="out" class="score" inputmode="decimal" autocomplete="off" aria-label="Tu nota, de 0 a 10" value="${num(d.s)}"><button type="button" id="pl" aria-label="Subir">+</button></div>
@@ -392,14 +388,6 @@ function openSheet(id, draft) {
   $('#prsave').addEventListener('click', savePrice);
   for (const i of ['#pc', '#pb']) $(i).addEventListener('input', () => { prDirty = true });
   $('#pfbtn').addEventListener('click', () => $('#pf').click());
-  $('#bfbtn').addEventListener('click', () => $('#bf').click());
-  $('#bfpaste').addEventListener('click', () => pasteImg(bottlePhoto));
-  $('#bgpaste').addEventListener('click', () => pasteImg(bodegaPhoto));
-  $('#bgbtn').addEventListener('click', () => $('#bgf').click());
-  $('#bgf').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) bodegaPhoto(f) });
-  $('#bgdel')?.addEventListener('click', () => { if (!fs) return; const k = bslug(w.b); api.deleteDoc(api.doc(fs, 'bodegas', k)).catch(fail); delete BG[k]; openSheet(id, st.draft); toast('Fondo quitado') });
-  $('#bf').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) bottlePhoto(f) });
-  $('#bfdel')?.addEventListener('click', () => { if (!fs) return; api.deleteDoc(api.doc(fs, 'thumbs', id)).catch(fail); delete TH[id]; delete THm[id]; openSheet(id, st.draft); scheduleRefresh(); toast('Vuelve a salir la botella dibujada') });
   $('#pf').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addPhotos(f) });
   $('#phs').addEventListener('click', e => { const b = e.target.closest('[data-pi]'); if (b) openPhoto(Number(b.dataset.pi)) });
   watchPhotos(id);
@@ -552,33 +540,32 @@ function bottleThumb(im) {
   const big = make(TB, true), small = make(TS, false);
   return { big: big.img, mask: big.mask, small: small.img, srcH: bh / k0 };
 }
-async function bottlePhoto(file) {
+async function bottlePhoto(file, id = st.open) {
   if (!fs) { toast('Falta conectar la base de datos'); return }
-  const id = st.open;
   try {
     const t = bottleThumb(await loadImg(file));
     setThumb(id, t, 'botella', true); TH[id] = t.big; THm[id] = { p: 'botella', manual: true, mask: t.mask };
     if (st.open === id) openSheet(id, st.draft);
-    scheduleRefresh();
+    scheduleRefresh(); admRender();
     toast(t.srcH < 600 ? 'Foto puesta, pero es pequeña: para que se vea perfecta, abre la foto en grande antes de copiarla' : 'Foto de la botella puesta');
   } catch (e) { console.error(e); toast('No se pudo leer la foto') }
 }
 // Foto de la bodega: sale de fondo detrás de la botella en todos sus vinos
-async function bodegaPhoto(file) {
+async function bodegaPhoto(file, bod = byId(st.open)?.b) {
   if (!fs) { toast('Falta conectar la base de datos'); return }
-  const w = byId(st.open); if (!w) return;
+  if (!bod) return;
   try {
     const im = await loadImg(file), [W, H] = dims(im), k = Math.min(1, 1100 / W), c = canvas(Math.round(W * k), Math.round(H * k));
     const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height);
-    const img = enc(c, 380000), key = bslug(w.b);
-    BG[key] = img; openSheet(w.id, st.draft);
-    api.setDoc(api.doc(fs, 'bodegas', key), { b: w.b, img, t: Date.now() }).catch(e => { if (e?.code === 'permission-denied') { delete BG[key]; openSheet(w.id, st.draft); toast('Falta actualizar las reglas de Firebase para guardar fotos de bodega') } else fail(e) });
+    const img = enc(c, 380000), key = bslug(bod);
+    BG[key] = img; admRender();
+    api.setDoc(api.doc(fs, 'bodegas', key), { b: bod, img, t: Date.now() }).catch(e => { if (e?.code === 'permission-denied') { delete BG[key]; admRender(); toast('Falta actualizar las reglas de Firebase para guardar fotos de bodega') } else fail(e) });
     toast(W < 700 ? 'Fondo puesto (la foto es pequeña; con una más grande se verá mejor)' : 'Fondo de la bodega puesto');
   } catch (e) { console.error(e); toast('No se pudo leer la foto') }
 }
 // Pegar una foto copiada (mantener pulsado → Copiar) sin guardarla en el carrete
 async function pasteImg(fn) {
-  if (!navigator.clipboard?.read) { toast('Este navegador no deja pegar fotos. Usa «Poner foto».'); return }
+  if (!navigator.clipboard?.read) { toast('Este navegador no deja pegar fotos. Usa «Subir».'); return }
   try {
     for (const it of await navigator.clipboard.read()) {
       const t = it.types.find(x => x.startsWith('image/'));
@@ -587,12 +574,58 @@ async function pasteImg(fn) {
     toast('No hay ninguna foto copiada. Mantén pulsada la foto y toca «Copiar».');
   } catch (e) { console.warn(e); toast('No se pudo pegar. Mantén pulsada la foto, toca «Copiar» y vuelve a probar.') }
 }
-// En ordenador también vale Ctrl+V / Cmd+V con la ficha abierta
-document.addEventListener('paste', e => {
-  if (!$('#sheet').open || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName)) return;
-  const f = [...(e.clipboardData?.files || [])].find(x => x.type.startsWith('image/'));
-  if (f) { e.preventDefault(); bottlePhoto(f) }
+/* ---------- área personal ---------- */
+// Solo oculta el panel de fotos: no es una protección real (la app es pública).
+const ADM_HASH = '801e3b4f8b2e5111e34033b2787126404105433a8dd86e5b93cb71ebdefb9471';
+const adm = { tab: 'bodegas', q: '', target: null };
+const isAdm = () => store.get('vino.adm') === ADM_HASH;
+async function sha(t) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('') }
+$('#admbtn').addEventListener('click', () => { if (isAdm()) openAdm(); else { $('#loginf').reset(); $('#lerr').textContent = ''; $('#login').showModal(); setTimeout(() => $('#lu').focus(), 50) } });
+$('#loginf').addEventListener('submit', async e => {
+  e.preventDefault();
+  const h = await sha($('#lu').value.trim().toLowerCase() + ':' + $('#lp').value);
+  if (h !== ADM_HASH) { $('#lerr').textContent = 'Usuario o contraseña incorrectos'; $('#lp').value = ''; return }
+  store.set('vino.adm', h); $('#login').close(); openAdm();
 });
+function openAdm() { $('#adm').showModal(); admRender() }
+$('#admout').addEventListener('click', () => { localStorage.removeItem('vino.adm'); $('#adm').close(); toast('Has salido del área personal') });
+$('#admseg').addEventListener('click', e => { const b = e.target.closest('[data-at]'); if (!b) return; adm.tab = b.dataset.at; adm.q = ''; $('#admq').value = ''; admRender(); $('#admlist').scrollTop = 0 });
+let aqt; $('#admq').addEventListener('input', e => { clearTimeout(aqt); aqt = setTimeout(() => { adm.q = e.target.value; admRender() }, 120) });
+const gq = q => 'https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(q);
+const actBtns = (kind, key, has, q) => `<a class="ic sm" href="${esc(gq(q))}" target="_blank" rel="noopener">${IC.search}<span>Buscar</span></a><button class="ic sm" data-act="paste" data-k="${kind}" data-v="${esc(key)}">${IC.paste}<span>Pegar</span></button><button class="ic sm" data-act="up" data-k="${kind}" data-v="${esc(key)}">${IC.cam}<span>Subir</span></button>${has ? `<button class="ic sm" data-act="del" data-k="${kind}" data-v="${esc(key)}">${IC.del}<span>Quitar</span></button>` : ''}`;
+function admRender() {
+  if (!$('#adm').open) return;
+  document.querySelectorAll('#admseg [data-at]').forEach(b => b.setAttribute('aria-selected', b.dataset.at === adm.tab));
+  $('#admq').placeholder = adm.tab === 'bodegas' ? 'Buscar bodega' : 'Buscar vino o bodega';
+  const q = norm(adm.q).trim().split(/\s+/).filter(Boolean), ok = t => q.every(x => norm(t).includes(x));
+  let h = '';
+  if (adm.tab === 'bodegas') {
+    const m = new Map(); all().forEach(w => m.set(w.b, (m.get(w.b) || 0) + 1));
+    const l = [...m.keys()].filter(ok).sort((a, b) => a.localeCompare(b, 'es'));
+    const done = [...m.keys()].filter(b => BG[bslug(b)] || BG0[bslug(b)]).length;
+    $('#adminfo').textContent = `${done} de ${m.size} bodegas con foto. Pega la foto una vez y sale de fondo en todos sus vinos.`;
+    h = l.map(b => { const u = BG[bslug(b)] || BG0[bslug(b)]; return `<div class="arow"><div class="athumb bg">${u ? `<img src="${u}" alt="" loading="lazy">` : ''}</div><div class="atx"><b>${esc(b)}</b><small>${m.get(b)} ${m.get(b) === 1 ? 'vino' : 'vinos'}${u ? '' : ' · sin foto'}</small><div class="aact">${actBtns('b', b, !!BG[bslug(b)], 'bodega ' + b)}</div></div></div>` }).join('');
+  } else {
+    const l = all().filter(w => ok(w.n + ' ' + w.b + ' ' + w.r)).sort((a, b) => a.b.localeCompare(b.b, 'es') || a.n.localeCompare(b.n, 'es'));
+    const done = all().filter(w => TH[w.id]).length;
+    $('#adminfo').textContent = `${done} de ${all().length} vinos con foto de botella.` + (l.length > 80 ? ` Mostrando 80 de ${l.length}: usa el buscador.` : '');
+    h = l.slice(0, 80).map(w => `<div class="arow"><div class="athumb">${pic(w, 'xs')}</div><div class="atx"><b>${esc(w.n)}</b><small>${esc(w.b)} · ${esc(w.r)}</small><div class="aact">${actBtns('w', w.id, !!TH[w.id], w.n + (norm(w.n).includes(norm(w.b)) ? '' : ' ' + w.b) + ' botella vino')}</div></div></div>`).join('');
+  }
+  $('#admlist').innerHTML = h || '<p class="empty">No hay resultados.</p>';
+}
+$('#admlist').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const k = b.dataset.k, v = b.dataset.v, set = f => k === 'b' ? bodegaPhoto(f, v) : bottlePhoto(f, v);
+  if (b.dataset.act === 'paste') pasteImg(set);
+  else if (b.dataset.act === 'up') { adm.target = set; $('#admf').click() }
+  else if (b.dataset.act === 'del' && fs) {
+    if (k === 'b') { api.deleteDoc(api.doc(fs, 'bodegas', bslug(v))).catch(fail); delete BG[bslug(v)]; toast('Fondo quitado') }
+    else { api.deleteDoc(api.doc(fs, 'thumbs', v)).catch(fail); delete TH[v]; delete THm[v]; scheduleRefresh(); toast('Vuelve a salir la botella dibujada') }
+    admRender();
+  }
+});
+$('#admf').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f && adm.target) adm.target(f) });
+
 function refreshPic() { const w = byId(st.open), e = $('#shpic'); if (w && e) e.innerHTML = pic(w, 'lg') }
 function openPhoto(i) {
   const p = ph[i]; if (!p) return;
@@ -663,7 +696,7 @@ function fail(e) {
   toast(e?.code === 'permission-denied' ? 'La base de datos lo ha rechazado: revisa que las reglas nuevas estén publicadas' : 'No se pudo guardar. Inténtalo otra vez.');
 }
 $('#sheet').addEventListener('close', () => { st.open = null; st.draft = null; if (unPh) { unPh(); unPh = null } ph = []; scheduleRefresh() });
-for (const d of ['#sheet', '#add', '#who', '#pv']) $(d).addEventListener('click', e => {
+for (const d of ['#sheet', '#add', '#who', '#pv', '#login', '#adm']) $(d).addEventListener('click', e => {
   if (e.target === e.currentTarget && d !== '#who') e.currentTarget.close();
   if (e.target.closest('[data-close]')) e.target.closest('dialog').close();
 });
@@ -723,11 +756,11 @@ async function connect() {
   api.onSnapshot(api.collection(fs, 'thumbs'), s => {
     const m = {}, mm = {};
     s.docs.forEach(d => { const x = d.data() || {}; if (validImg(x.img)) { m[d.id] = x.img; mm[d.id] = { p: typeof x.p === 'string' ? x.p : '', manual: !!x.manual, mask: validImg(x.mask) ? x.mask : null } } });
-    TH = m; THm = mm; scheduleRefresh(); refreshPic();
+    TH = m; THm = mm; scheduleRefresh(); refreshPic(); admRender();
   }, e => console.error(e));
   api.onSnapshot(api.collection(fs, 'bodegas'), s => {
     const m = {}; s.docs.forEach(d => { const x = d.data() || {}; if (validImg(x.img)) m[d.id] = x.img });
-    BG = m; const w = st.open && byId(st.open), h = $('#hero');
+    BG = m; admRender(); const w = st.open && byId(st.open), h = $('#hero');
     if (w && h && bgOf(w) !== ($('#bgimg')?.getAttribute('src') || '')) openSheet(w.id, st.draft);
   }, e => console.error(e));
   api.onSnapshot(api.collection(fs, 'prices'), s => {
@@ -764,7 +797,7 @@ async function start() {
 }
 start();
 
-const VERSION = 'v18';
+const VERSION = 'v19';
 $('#ver').textContent = `Versión ${VERSION}`;
 // Buscar actualizaciones al abrir la app y cada vez que vuelve a primer plano; si hay una nueva, recargar solo.
 if ('serviceWorker' in navigator) addEventListener('load', async () => {

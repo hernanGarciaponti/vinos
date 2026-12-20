@@ -266,6 +266,28 @@ img.ph.xs:not(.cut){object-fit:cover;padding:0}
 .rk.top1 .n,.rk.top2 .n,.rk.top3 .n{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;font-size:17px;color:#fff}
 .rk.top1 .n{background:linear-gradient(135deg,#f3d27a,#b8860b)}.rk.top2 .n{background:linear-gradient(135deg,#e3e3e3,#8e8e8e)}.rk.top3 .n{background:linear-gradient(135deg,#e7a977,#9a5b2c)}
 .rk.top1{border-color:color-mix(in srgb,#d4a72c 45%,var(--line))}
+
+/* ---- v19: área personal ---- */
+.band .in{position:relative}
+.admbtn{position:absolute;top:calc(14px + env(safe-area-inset-top));right:calc(14px + env(safe-area-inset-right));z-index:2;display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 10px 0 9px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(10,4,7,.42);color:#fff;font-size:13.5px;font-weight:600;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.admbtn svg{width:20px;height:20px;color:#e8c868}.admbtn .chev{width:15px;height:15px;color:rgba(255,255,255,.7)}
+.band .in>div:first-of-type{padding-top:40px}
+.band .glass{margin-top:40px}
+.lerr{color:var(--h);font-size:14px;min-height:20px;margin:10px 0 0}
+dialog.full{max-height:96dvh;height:96dvh}
+.admin{display:flex;flex-direction:column;height:100%;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+.admin .shh p{font-size:13.5px}
+.admin .rkseg{margin:14px 0 10px;grid-template-columns:1fr 1fr}
+.ahelp{font-size:12.5px;color:var(--mute);margin:10px 4px 8px}
+#admlist{flex:1;overflow-y:auto;margin:0 -18px;padding:0 18px;-webkit-overflow-scrolling:touch}
+.arow{display:flex;gap:12px;align-items:flex-start;padding:12px;margin-bottom:8px;background:var(--surf);border:1px solid var(--line);border-radius:18px}
+.athumb{flex:none;width:46px;display:flex;justify-content:center}
+.athumb.bg{width:84px;height:56px;border-radius:12px;overflow:hidden;background:var(--sunk)}
+.athumb.bg img{width:100%;height:100%;object-fit:cover;display:block}
+.atx{flex:1}.atx b{display:block;font-family:var(--serif);font-weight:400;font-size:18px;line-height:1.15}
+.atx small{display:block;font-size:12.5px;color:var(--mute);margin-top:2px}
+.aact{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+#admout{align-self:center;margin-top:8px}
 </style>
 </head>
 <body>
@@ -276,6 +298,7 @@ img.ph.xs:not(.cut){object-fit:cover;padding:0}
 </defs></svg>
 <div class="sb" aria-hidden="true"></div>
 <header class="band"><div class="in">
+  <button class="admbtn" id="admbtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><circle cx="12" cy="10" r="3.2"/><path d="M6.2 18.4c1.3-2.3 3.4-3.4 5.8-3.4s4.5 1.1 5.8 3.4"/></svg><span>Área personal</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
   <div><h1>Notas de vino</h1><p>La cata de Hernán y Baron · <span id="tot">Rioja, Ribera y blancos de España</span></p></div>
   <svg class="glass" viewBox="0 0 64 96" aria-hidden="true"><path d="M14 4h36c2 14 3 26-2 36-4 8-10 12-16 12s-12-4-16-12c-5-10-4-22-2-36z" fill="rgba(255,255,255,.12)" stroke="#fff" stroke-width="2.5"/><path d="M13.5 22h37c.3 7-.4 13-2.9 18-3.6 7.4-9.4 10.8-15.6 10.8s-12-3.4-15.6-10.8c-2.5-5-3.2-11-2.9-18z" class="gw"/><path d="M32 52v32M18 90h28" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg>
   <div class="me"><span>Soy</span>
@@ -341,6 +364,22 @@ img.ph.xs:not(.cut){object-fit:cover;padding:0}
   <div class="acts"><button class="btn" id="pvcov">Usar como foto del vino</button><button class="ghost" id="pvdel">Borrar foto</button></div>
 </div></dialog>
 
+<dialog id="login" aria-label="Área personal"><form class="sh" id="loginf" autocomplete="on">
+  <div class="shh"><div><h2>Área personal</h2><p>Para poner las fotos de bodegas y botellas.</p></div><button type="button" class="x" data-close aria-label="Cerrar">×</button></div>
+  <div class="fld"><label class="lb" for="lu">Usuario</label><input id="lu" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
+  <div class="fld"><label class="lb" for="lp">Contraseña</label><input id="lp" name="password" type="password" autocomplete="current-password" required></div>
+  <p class="lerr" id="lerr" role="alert"></p>
+  <div class="acts"><button class="btn" type="submit">Entrar</button></div>
+</form></dialog>
+<dialog id="adm" class="full" aria-label="Área personal"><div class="sh admin">
+  <div class="shh"><div><h2>Área personal</h2><p id="adminfo"></p></div><button type="button" class="x" data-close aria-label="Cerrar">×</button></div>
+  <div class="rkseg" id="admseg" role="tablist"><button role="tab" data-at="bodegas">Bodegas</button><button role="tab" data-at="vinos">Vinos</button></div>
+  <input type="search" id="admq" autocomplete="off" aria-label="Buscar">
+  <p class="ahelp">Toca <b>Buscar</b>, abre la foto en grande en Google, mantenla pulsada y toca <b>Copiar</b>. Vuelve aquí y toca <b>Pegar</b>.</p>
+  <input type="file" id="admf" class="vh" accept="image/*" tabindex="-1" aria-hidden="true">
+  <div id="admlist"></div>
+  <button class="rmw" id="admout" type="button">Cerrar sesión</button>
+</div></dialog>
 <div class="toast" id="toast" role="status"></div>
 
 <script type="module" src="app.js"></script>
