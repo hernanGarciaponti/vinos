@@ -1,11 +1,11 @@
 // Service worker: permite abrir la app sin conexión.
 // Sube la versión cuando cambien los archivos para limpiar la caché vieja.
-const V = 'vinos-v11';
+const V = 'vinos-v12';
 const SHELL = ['./', 'index.html', 'app.js', 'config.js', 'wines.json', 'manifest.webmanifest',
   'vendor/firebase.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -24,7 +24,7 @@ self.addEventListener('fetch', e => {
   }
   // El resto: primero la red (para recibir actualizaciones), y si no hay conexión, la caché.
   e.respondWith(
-    timeout(fetch(req), 4000)
+    timeout(fetch(req, { cache: 'no-cache' }), 4000)
       .then(res => put(req, res))
       .catch(() => caches.match(req, { ignoreSearch: true })
         .then(r => r || (req.mode === 'navigate' ? caches.match('index.html') : Response.error())))

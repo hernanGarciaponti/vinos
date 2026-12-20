@@ -541,4 +541,17 @@ async function start() {
 }
 start();
 
-if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.error(e)));
+const VERSION = 'v12';
+$('#ver').textContent = `Versión ${VERSION}`;
+// Buscar actualizaciones al abrir la app y cada vez que vuelve a primer plano; si hay una nueva, recargar solo.
+if ('serviceWorker' in navigator) addEventListener('load', async () => {
+  const had = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloaded) { reloaded = true; location.reload() } });
+  try {
+    const reg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+    const check = () => reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check() });
+    setInterval(check, 30 * 60 * 1000);
+  } catch (e) { console.error(e) }
+});
