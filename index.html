@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Notas de vino</title>
+<title>La Cava</title>
 <meta name="description" content="La cata de Hernán y Baron: puntúa vinos de Rioja, Ribera y blancos de España.">
 <meta name="theme-color" content="#3f0a1b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /* ==== Notas de vino · hoja de estilos ==== */
 :root{color-scheme:light dark;
@@ -288,6 +288,73 @@ dialog.full{max-height:96dvh;height:96dvh}
 .atx small{display:block;font-size:12.5px;color:var(--mute);margin-top:2px}
 .aact{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
 #admout{align-self:center;margin-top:8px}
+
+/* ==== v20: cabecera de autor y sumiller ==== */
+.band .in{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 16px;padding-top:calc(18px + env(safe-area-inset-top));padding-bottom:20px}
+.band .in>div:first-of-type{padding-top:44px}
+.brand .eyb{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:10.5px;font-weight:600;letter-spacing:.32em;text-transform:uppercase;color:#e9cf86}
+.brand .eyb i{width:22px;height:1px;background:linear-gradient(90deg,transparent,#e9cf86)}
+.band h1{font-size:clamp(46px,13.5vw,68px);line-height:.9;letter-spacing:-.025em;
+  background:linear-gradient(180deg,#fff 30%,#f3dfd0 100%);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 6px 18px rgba(0,0,0,.25))}
+.brand .sub{margin:12px 0 0;font:italic 500 18px/1.25 "Cormorant Garamond",Georgia,serif;letter-spacing:.01em;color:rgba(255,255,255,.78)}
+.brand .sub b{font-weight:400;margin:0 .45em;color:#e9cf86}
+.crest{width:clamp(84px,24vw,112px);height:auto;margin-top:44px;filter:drop-shadow(0 10px 22px rgba(0,0,0,.35))}
+.crest .ring{font:600 7.4px Inter,sans-serif;letter-spacing:.21em;fill:#e9cf86}
+.crest .mono{font:30px "DM Serif Display",Georgia,serif;fill:url(#gGold)}
+.crest .amp{font:italic 500 19px "Cormorant Garamond",Georgia,serif}
+.glass{display:none}
+.me{margin-top:20px;gap:10px}
+.seg{background:rgba(0,0,0,.22);border-color:rgba(233,207,134,.22);padding:4px}
+.seg button{display:inline-flex;align-items:center;gap:9px;padding:0 16px 0 5px;min-height:40px;font-size:14.5px}
+.seg .av{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;font:normal 15px "DM Serif Display",Georgia,serif;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18)}
+.seg button[aria-pressed=true] .av.h{background:var(--h);border-color:transparent;color:#fff}
+.seg button[aria-pressed=true] .av.b{background:var(--b);border-color:transparent;color:#fff}
+.seg button[aria-pressed=true]{background:linear-gradient(180deg,#fff,#f6efe9)}
+.live{display:none}.live.bad{display:inline-flex}
+.admbtn{padding:0 12px 0 9px;background:rgba(10,4,7,.32);border-color:rgba(233,207,134,.25);font-size:13px;letter-spacing:.02em}
+.admbtn svg{color:#e9cf86}
+
+/* botón redondo del sumiller */
+.fab{right:calc(88px + env(safe-area-inset-right))}
+.chatbtn{position:fixed;right:calc(18px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));z-index:7;width:58px;height:58px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;
+  background:radial-gradient(120% 120% at 30% 20%,#5a1a2c 0,#2a0a14 55%,#14050a 100%);
+  box-shadow:0 0 0 1px rgba(233,207,134,.55),0 0 0 5px rgba(20,5,10,.08),0 16px 32px -10px rgba(40,8,18,.75),inset 0 1px 0 rgba(255,255,255,.18)}
+.chatbtn svg{width:30px;height:30px;position:relative}
+.chatbtn .cb-ring{position:absolute;inset:-1px;border-radius:50%;border:1px solid rgba(233,207,134,.7);animation:cbr 3.2s var(--ease) infinite}
+@keyframes cbr{0%{transform:scale(1);opacity:.8}70%,100%{transform:scale(1.35);opacity:0}}
+.chatbtn:active{transform:scale(.94)}
+/* ventana del sumiller */
+dialog.chat{background:var(--bg)}
+.chatin{display:flex;flex-direction:column;height:100%;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+.chh{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:6px 0 14px;border-bottom:1px solid var(--line)}
+.chh h2{font-size:26px;line-height:1;margin:0}
+.chh p{margin:3px 0 0;color:var(--mute);font-size:13.5px}
+.chlogo{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(120% 120% at 30% 20%,#5a1a2c,#14050a);box-shadow:0 0 0 1px rgba(233,207,134,.5)}
+.chlogo svg{width:24px;height:24px}
+.chclr{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--surf);color:var(--mute);display:grid;place-items:center;padding:0}
+.chclr svg{width:18px;height:18px}
+.chlog{flex:1;overflow-y:auto;padding:16px 2px 10px;display:flex;flex-direction:column;gap:12px;overscroll-behavior:contain}
+.cm{max-width:88%;padding:11px 15px;border-radius:20px;font-size:15.5px;line-height:1.5;white-space:normal;word-wrap:break-word}
+.cm p{margin:0 0 8px}.cm p:last-child{margin:0}.cm ul{margin:4px 0 8px;padding-left:18px}.cm li{margin:2px 0}
+.cm.u{align-self:flex-end;background:var(--wine);color:#fff;border-bottom-right-radius:6px}
+.cm.a{align-self:flex-start;background:var(--surf);border:1px solid var(--line);border-bottom-left-radius:6px;box-shadow:var(--shadow)}
+.cm.a strong{color:var(--wine2)}
+.cm.err{border-color:color-mix(in srgb,#d9534f 40%,transparent)}
+.srcs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.srcs a{font-size:12px;color:var(--mute);text-decoration:none;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 10px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.typing{display:inline-flex;align-items:center;gap:10px;color:var(--mute);font-size:14px}
+.typing i{display:inline-flex;gap:4px}.typing i b{width:6px;height:6px;border-radius:50%;background:var(--wine2);animation:tp 1.2s infinite}
+.typing i b:nth-child(2){animation-delay:.15s}.typing i b:nth-child(3){animation-delay:.3s}
+@keyframes tp{0%,60%,100%{opacity:.25;transform:none}30%{opacity:1;transform:translateY(-3px)}}
+.chwel{margin:auto 0;text-align:center;padding:10px 6px}
+.chwel h3{font-size:24px;margin:10px 0 4px}.chwel p{color:var(--mute);margin:0 0 18px;font-size:14.5px}
+.chsug{display:grid;gap:8px}
+.chsug button{text-align:left;border:1px solid var(--line);background:var(--surf);border-radius:16px;padding:12px 14px;font-size:14.5px;display:flex;gap:10px;align-items:center}
+.chsug button span{color:var(--wine2);font-size:16px}
+.chf{display:flex;gap:8px;align-items:flex-end;padding-top:10px;border-top:1px solid var(--line)}
+.chf textarea{flex:1;resize:none;max-height:120px;min-height:48px;border:1px solid var(--line2);background:var(--surf);border-radius:24px;padding:12px 16px;font-size:16px;line-height:1.4}
+.chf button{flex:none;width:48px;height:48px;border-radius:50%;border:0;background:var(--wine);color:#fff;display:grid;place-items:center;padding:0}
+.chf button svg{width:22px;height:22px}.chf button:disabled{opacity:.45}
 </style>
 </head>
 <body>
@@ -295,14 +362,27 @@ dialog.full{max-height:96dvh;height:96dvh}
 <linearGradient id="gT" x1="0" x2="1"><stop offset="0" stop-color="#0b0405"/><stop offset=".3" stop-color="#4b1a27"/><stop offset=".5" stop-color="#1d0a10"/><stop offset="1" stop-color="#060203"/></linearGradient>
 <linearGradient id="gB" x1="0" x2="1"><stop offset="0" stop-color="#3b461c"/><stop offset=".3" stop-color="#a4b06a"/><stop offset=".5" stop-color="#5d6b2e"/><stop offset="1" stop-color="#2a3313"/></linearGradient>
 <linearGradient id="gR" x1="0" x2="1"><stop offset="0" stop-color="#c9708b"/><stop offset=".3" stop-color="#f8d3dd"/><stop offset=".5" stop-color="#e99bb2"/><stop offset="1" stop-color="#b25a74"/></linearGradient>
+<linearGradient id="gGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6e3a8"/><stop offset=".45" stop-color="#d3a94e"/><stop offset=".7" stop-color="#f3d98c"/><stop offset="1" stop-color="#a87b2a"/></linearGradient>
 </defs></svg>
 <div class="sb" aria-hidden="true"></div>
 <header class="band"><div class="in">
-  <button class="admbtn" id="admbtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><circle cx="12" cy="10" r="3.2"/><path d="M6.2 18.4c1.3-2.3 3.4-3.4 5.8-3.4s4.5 1.1 5.8 3.4"/></svg><span>Área personal</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
-  <div><h1>Notas de vino</h1><p>La cata de Hernán y Baron · <span id="tot">Rioja, Ribera y blancos de España</span></p></div>
-  <svg class="glass" viewBox="0 0 64 96" aria-hidden="true"><path d="M14 4h36c2 14 3 26-2 36-4 8-10 12-16 12s-12-4-16-12c-5-10-4-22-2-36z" fill="rgba(255,255,255,.12)" stroke="#fff" stroke-width="2.5"/><path d="M13.5 22h37c.3 7-.4 13-2.9 18-3.6 7.4-9.4 10.8-15.6 10.8s-12-3.4-15.6-10.8c-2.5-5-3.2-11-2.9-18z" class="gw"/><path d="M32 52v32M18 90h28" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg>
-  <div class="me"><span>Soy</span>
-    <div class="seg" role="group" aria-label="Quién soy"><button data-me="hernan" aria-pressed="false">Hernán</button><button data-me="baron" aria-pressed="false">Baron</button></div>
+  <button class="admbtn" id="admbtn" type="button" aria-label="Área personal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><circle cx="12" cy="10" r="3.2"/><path d="M6.2 18.4c1.3-2.3 3.4-3.4 5.8-3.4s4.5 1.1 5.8 3.4"/></svg><span>Área personal</span></button>
+  <div class="brand">
+    <p class="eyb"><i></i>Colección privada</p>
+    <h1>La Cava</h1>
+    <p class="sub"><span id="tot">725 vinos</span><b>·</b>Rioja, Ribera y blancos</p>
+  </div>
+  <svg class="crest" viewBox="0 0 120 120" aria-hidden="true">
+    <defs><path id="ring" d="M60 60m-44 0a44 44 0 1 1 88 0a44 44 0 1 1-88 0"/></defs>
+    <circle cx="60" cy="60" r="57" fill="none" stroke="url(#gGold)" stroke-width="1.2"/>
+    <circle cx="60" cy="60" r="53.5" fill="rgba(0,0,0,.18)" stroke="url(#gGold)" stroke-width=".6" stroke-opacity=".7"/>
+    <circle cx="60" cy="60" r="35" fill="none" stroke="url(#gGold)" stroke-width=".8"/>
+    <text class="ring"><textPath href="#ring" startOffset="0">HERNÁN · BARON · CUADERNO DE CATA · MMXXVI ·</textPath></text>
+    <text x="60" y="66.5" text-anchor="middle" class="mono">H<tspan class="amp" dx="1" dy="-2">&amp;</tspan><tspan dx="1" dy="2">B</tspan></text>
+    <path d="M47 79h26" stroke="url(#gGold)" stroke-width=".8"/><circle cx="60" cy="79" r="1.6" fill="url(#gGold)"/>
+  </svg>
+  <div class="me">
+    <div class="seg" role="group" aria-label="Perfil"><button data-me="hernan" aria-pressed="false"><i class="av h">H</i>Hernán</button><button data-me="baron" aria-pressed="false"><i class="av b">B</i>Baron</button></div>
     <span class="live" id="live"><i></i><span>Conectando…</span></span>
   </div>
 </div></header>
@@ -341,6 +421,7 @@ dialog.full{max-height:96dvh;height:96dvh}
 </main>
 
 <button class="fab" id="addbtn">+ Añadir vino</button>
+<button class="chatbtn" id="chatbtn" type="button" aria-label="Abrir el sumiller"><span class="cb-ring"></span><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10 5h12c.7 5 .9 9.3-.8 12.4C19.8 20 18 21.2 16 21.2s-3.8-1.2-5.2-3.8C9.1 14.3 9.3 10 10 5z" fill="none" stroke="url(#gGold)" stroke-width="1.6"/><path d="M10.3 11h11.4c.1 2.6-.2 4.6-1.1 6.2-1.1 2.2-2.8 3.2-4.6 3.2s-3.5-1-4.6-3.2c-.9-1.6-1.2-3.6-1.1-6.2z" fill="url(#gGold)" opacity=".9"/><path d="M16 21.2V27m-4 .2h8" stroke="url(#gGold)" stroke-width="1.6" stroke-linecap="round"/><path d="M25.5 4.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" fill="#f6e3a8"/></svg></button>
 
 <dialog id="sheet" aria-label="Vino"><div class="sh" id="sheetIn"></div></dialog>
 
@@ -380,6 +461,17 @@ dialog.full{max-height:96dvh;height:96dvh}
   <div id="admlist"></div>
   <button class="rmw" id="admout" type="button">Cerrar sesión</button>
 </div></dialog>
+<dialog id="chat" class="full chat" aria-label="Sumiller"><div class="sh chatin">
+  <div class="chh">
+    <span class="chlogo"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10 5h12c.7 5 .9 9.3-.8 12.4C19.8 20 18 21.2 16 21.2s-3.8-1.2-5.2-3.8C9.1 14.3 9.3 10 10 5z" fill="none" stroke="url(#gGold)" stroke-width="1.6"/><path d="M10.3 11h11.4c.1 2.6-.2 4.6-1.1 6.2-1.1 2.2-2.8 3.2-4.6 3.2s-3.5-1-4.6-3.2c-.9-1.6-1.2-3.6-1.1-6.2z" fill="url(#gGold)"/><path d="M16 21.2V27m-4 .2h8" stroke="url(#gGold)" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+    <div><h2>Sumiller</h2><p>Compara, marida y busca reseñas en internet</p></div>
+    <button class="chclr" id="chclr" type="button" aria-label="Borrar conversación"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M9 7V4.8h6V7m-8.5 0 .8 12.2h9.4l.8-12.2"/></svg></button>
+    <button class="x" type="button" id="chx" aria-label="Cerrar">×</button>
+  </div>
+  <div class="chlog" id="chlog" aria-live="polite"></div>
+  <form class="chf" id="chf"><textarea id="chq" rows="1" placeholder="Pregunta por un vino…" aria-label="Tu pregunta" enterkeyhint="send"></textarea><button type="submit" id="chsend" aria-label="Enviar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button></form>
+</div></dialog>
+
 <div class="toast" id="toast" role="status"></div>
 
 <script type="module" src="app.js"></script>
