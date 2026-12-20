@@ -37,11 +37,12 @@ service cloud.firestore {
         && request.resource.data.img is string && request.resource.data.img.size() < 700000
         && request.resource.data.keys().hasOnly(['w', 'who', 'img', 't']);
     }
-    // Foto pequeña que sale junto al nombre del vino en la lista
+    // Foto de la botella que sale junto al nombre del vino, y su silueta (mask) para recortarla
     match /thumbs/{id} {
       allow read, delete: if true;
-      allow create, update: if request.resource.data.img is string && request.resource.data.img.size() < 30000
-        && request.resource.data.keys().hasOnly(['w', 'img', 'p', 'manual', 't']);
+      allow create, update: if request.resource.data.img is string && request.resource.data.img.size() < 160000
+        && (!('mask' in request.resource.data) || (request.resource.data.mask is string && request.resource.data.mask.size() < 80000))
+        && request.resource.data.keys().hasOnly(['w', 'img', 'mask', 'p', 'manual', 't']);
     }
   }
 }
