@@ -195,9 +195,9 @@ $('#rank').addEventListener('click', e => { const b = e.target.closest('[data-id
 /* ---------- vista ---------- */
 function render() {
   document.documentElement.dataset.tab = st.tab;
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', st.tab === 'blancos' ? '#4d380b' : '#3f0a1b');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', st.tab === 'blancos' ? '#4d380b' : ['ranking', 'todos', 'probados'].includes(st.tab) ? '#4c1a15' : '#3f0a1b');
   const rk = st.tab === 'ranking';
-  document.querySelectorAll('#tabs a').forEach(a => { if (a.getAttribute('href') === '#' + st.tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current') });
+  document.querySelectorAll('#tabs a').forEach(a => { if (a.getAttribute('href') === '#' + st.tab) { a.setAttribute('aria-current', 'page'); const t = $('#tabs'); t.scrollTo({ left: a.offsetLeft - (t.clientWidth - a.offsetWidth) / 2, behavior: 'smooth' }) } else a.removeAttribute('aria-current') });
   $('#browse').hidden = rk; $('#rank').hidden = !rk;
   if (rk) renderRank(); else { renderChips(); renderList() }
 }
