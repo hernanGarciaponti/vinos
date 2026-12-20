@@ -19,7 +19,61 @@ let base = [], custom = [], R = {}, api = null, fs = null, dbState = 'wait', pen
 let TH = {}, THm = {}, PR = {}, ph = [], unPh = null, prDirty = false, pv = null;
 const validImg = s => typeof s === 'string' && s.length < 700000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s);
 const eur = v => v == null ? '' : Number(v).toLocaleString('es-ES', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' €';
-const pic = (w, cls = '') => TH[w.id] ? `<img class="ph ${cls}" src="${TH[w.id]}" alt="" loading="lazy" decoding="async">` : bottle(w, cls);
+const pic = (w, cls = '') => {
+  const t = TH[w.id]; if (!t) return bottle(w, cls);
+  const u = CUT.get(t); if (u === undefined) cutBg(t);
+  return `<img class="ph ${cls}${u ? ' cut' : ''}" data-th="${esc(w.id)}" src="${u || t}" alt="" decoding="async">`;
+};
+// Quitar el fondo liso (blanco o claro) de las fotos de botella, para que solo quede la botella.
+// Se hace en el móvil al mostrar la foto; en la base de datos se guarda la foto normal.
+const CUT = new Map();
+function cutBg(src) {
+  if (CUT.has(src)) return;
+  CUT.set(src, null);
+  loadImg(src).then(im => {
+    const W = im.width || im.naturalWidth, H = im.height || im.naturalHeight;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
+    const img = x.getImageData(0, 0, W, H), p = img.data, N = W * H;
+    // Color de fondo: el más claro de las cuatro esquinas
+    const at = (i, j) => (j * W + i) * 4;
+    const bg = [at(1, 1), at(W - 2, 1), at(1, H - 2), at(W - 2, H - 2)].map(k => [p[k], p[k + 1], p[k + 2]]).sort((a, b) => (b[0] + b[1] + b[2]) - (a[0] + a[1] + a[2]))[0];
+    if (bg[0] + bg[1] + bg[2] < 540) { CUT.set(src, ''); return }
+    const T1 = 22, T2 = 64, dist = k => Math.hypot(p[k] - bg[0], p[k + 1] - bg[1], p[k + 2] - bg[2]);
+    const seen = new Uint8Array(N), q = new Int32Array(N); let qh = 0, qt = 0;
+    const push = n => { if (!seen[n] && dist(n * 4) < T2) { seen[n] = 1; q[qt++] = n } };
+    for (let i = 0; i < W; i++) { push(i); push((H - 1) * W + i) }
+    for (let j = 0; j < H; j++) { push(j * W); push(j * W + W - 1) }
+    while (qh < qt) { const n = q[qh++], i = n % W; if (i > 0) push(n - 1); if (i < W - 1) push(n + 1); if (n >= W) push(n - W); if (n < N - W) push(n + W) }
+    const frac = qt / N;
+    if (frac < 0.12 || frac > 0.9) { CUT.set(src, ''); return }
+    for (let n = 0; n < N; n++) {
+      if (!seen[n]) continue;
+      const k = n * 4, d = dist(k), a = d <= T1 ? 0 : (d - T1) / (T2 - T1);
+      if (a <= 0) { p[k + 3] = 0; continue }
+      // quitar el halo claro del borde
+      for (let ch = 0; ch < 3; ch++) p[k + ch] = Math.max(0, Math.min(255, (p[k + ch] - bg[ch] * (1 - a)) / a));
+      p[k + 3] = Math.round(255 * a);
+    }
+    // suavizar el borde de la botella
+    for (let n = W; n < N - W; n++) {
+      const k = n * 4; if (p[k + 3] !== 255) continue;
+      if (p[k - 1] === 0 || p[k + 7] === 0 || p[k - W * 4 + 3] === 0 || p[k + W * 4 + 3] === 0) p[k + 3] = 170;
+    }
+    // recortar a la botella
+    let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (p[(j * W + i) * 4 + 3] > 60) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j }
+    if (x1 < 0) { CUT.set(src, ''); return }
+    x.putImageData(img, 0, 0);
+    const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1;
+    o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+    o.toBlob(b => {
+      if (!b) { CUT.set(src, ''); return }
+      const u = URL.createObjectURL(b); CUT.set(src, u);
+      document.querySelectorAll('img[data-th]').forEach(e => { if (TH[e.dataset.th] === src) { e.src = u; e.classList.add('cut') } });
+    }, 'image/png');
+  }).catch(() => CUT.set(src, ''));
+}
 function wrap(t, n) {
   const out = []; let l = '';
   for (const x of String(t).split(/\s+/)) { if ((l + ' ' + x).trim().length > n && l) { out.push(l); l = x } else l = (l + ' ' + x).trim() }
@@ -326,6 +380,19 @@ function jpeg(img, w, h, sx, sy, sw, sh, q) {
   return c.toDataURL('image/jpeg', q);
 }
 const dims = im => [im.width || im.naturalWidth, im.height || im.naturalHeight];
+// Foto de botella: entera (sin recortar), con margen del color del fondo de la propia foto
+function fitThumb(im) {
+  const [W, H] = dims(im), tw = 120, th = 260, k = Math.min((tw - 8) / W, (th - 8) / H), w = Math.round(W * k), h = Math.round(H * k);
+  const c = document.createElement('canvas'); c.width = tw; c.height = th;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(im, 0, 0, W, H, 0, 0, w, h);
+  const [r, g, b] = x.getImageData(1, 1, 1, 1).data;
+  x.fillStyle = `rgb(${r},${g},${b})`; x.fillRect(0, 0, tw, th);
+  x.drawImage(im, 0, 0, W, H, (tw - w) / 2, (th - h) / 2, w, h);
+  let q = 0.8, out;
+  do { out = c.toDataURL('image/jpeg', q); q -= 0.08 } while (out.length > 28000 && q > 0.3);
+  return out;
+}
 function makeThumb(im) {
   const [W, H] = dims(im), tw = 120, th = 260, k = Math.max(tw / W, th / H), sw = tw / k, sh = th / k;
   let q = 0.72, out;
@@ -365,7 +432,7 @@ async function bottlePhoto(file) {
   if (!fs) { toast('Falta conectar la base de datos'); return }
   const id = st.open;
   try {
-    const t = makeThumb(await loadImg(file));
+    const t = fitThumb(await loadImg(file));
     setThumb(id, t, 'botella', true); TH[id] = t; THm[id] = { p: 'botella', manual: true };
     if (st.open === id) openSheet(id, st.draft);
     scheduleRefresh(); toast('Foto de la botella puesta');
@@ -554,7 +621,7 @@ async function start() {
 }
 start();
 
-const VERSION = 'v13';
+const VERSION = 'v14';
 $('#ver').textContent = `Versión ${VERSION}`;
 // Buscar actualizaciones al abrir la app y cada vez que vuelve a primer plano; si hay una nueva, recargar solo.
 if ('serviceWorker' in navigator) addEventListener('load', async () => {
