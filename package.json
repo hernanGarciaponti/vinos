@@ -1,0 +1,13 @@
+{
+  "name": "notas-de-vino",
+  "private": true,
+  "description": "App para puntuar vinos entre Hernán y Baron",
+  "scripts": {
+    "build:firebase": "esbuild tools/firebase-entry.js --bundle --format=esm --minify --target=es2020 --outfile=vendor/firebase.js",
+    "build:catalogo": "python3 tools/gen.py catalogo.txt wines.json"
+  },
+  "devDependencies": {
+    "esbuild": "0.27.0",
+    "firebase": "13.4.0"
+  }
+}

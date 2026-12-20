@@ -1,0 +1,514 @@
+# Región | Color (T tinto, B blanco, R rosado) | Bodega | Vino
+# --- RIOJA ---
+Rioja|T|La Rioja Alta|Viña Alberdi Reserva
+Rioja|T|La Rioja Alta|Viña Arana Gran Reserva
+Rioja|T|La Rioja Alta|Viña Ardanza Reserva
+Rioja|T|La Rioja Alta|Gran Reserva 904
+Rioja|T|La Rioja Alta|Gran Reserva 890
+Rioja|T|Torre de Oña|Finca San Martín Crianza
+Rioja|T|Torre de Oña|Barón de Oña Reserva
+Rioja|T|CVNE|Cune Crianza
+Rioja|T|CVNE|Cune Reserva
+Rioja|T|CVNE|Cune Gran Reserva
+Rioja|R|CVNE|Cune Rosado
+Rioja|B|CVNE|Monopole
+Rioja|B|CVNE|Monopole Clásico
+Rioja|T|CVNE|Imperial Reserva
+Rioja|T|CVNE|Imperial Gran Reserva
+Rioja|T|CVNE|Real de Asúa
+Rioja|T|CVNE|Viña Real Crianza
+Rioja|T|CVNE|Viña Real Reserva
+Rioja|T|CVNE|Viña Real Gran Reserva
+Rioja|T|CVNE|Pagos de Viña Real
+Rioja|B|CVNE|Viña Real Blanco Fermentado en Barrica
+Rioja|T|Contino|Contino Reserva
+Rioja|T|Contino|Contino Graciano
+Rioja|T|Contino|Contino Viña del Olivo
+Rioja|B|Contino|Contino Blanco
+Rioja|T|Marqués de Riscal|Arienzo Crianza
+Rioja|T|Marqués de Riscal|Marqués de Riscal Reserva
+Rioja|T|Marqués de Riscal|Marqués de Riscal Gran Reserva
+Rioja|T|Marqués de Riscal|Marqués de Riscal 150 Aniversario Gran Reserva
+Rioja|T|Marqués de Riscal|Barón de Chirel
+Rioja|T|Marqués de Riscal|Finca Torrea
+Rioja|T|Marqués de Murrieta|Marqués de Murrieta Reserva
+Rioja|T|Marqués de Murrieta|Castillo Ygay Gran Reserva Especial
+Rioja|T|Marqués de Murrieta|Dalmau
+Rioja|B|Marqués de Murrieta|Capellanía
+Rioja|B|Marqués de Murrieta|Castillo Ygay Blanco Gran Reserva
+Rioja|R|Marqués de Murrieta|Primer Rosé
+Rioja|T|López de Heredia|Viña Cubillo Crianza
+Rioja|T|López de Heredia|Viña Bosconia Reserva
+Rioja|T|López de Heredia|Viña Bosconia Gran Reserva
+Rioja|T|López de Heredia|Viña Tondonia Reserva
+Rioja|T|López de Heredia|Viña Tondonia Gran Reserva
+Rioja|B|López de Heredia|Viña Gravonia Crianza
+Rioja|B|López de Heredia|Viña Tondonia Blanco Reserva
+Rioja|B|López de Heredia|Viña Tondonia Blanco Gran Reserva
+Rioja|R|López de Heredia|Viña Tondonia Rosado Gran Reserva
+Rioja|T|Muga|Muga Reserva
+Rioja|T|Muga|Muga Selección Especial
+Rioja|T|Muga|Prado Enea Gran Reserva
+Rioja|T|Muga|Torre Muga
+Rioja|T|Muga|Aro
+Rioja|B|Muga|Muga Blanco
+Rioja|B|Muga|Flor de Muga Blanco
+Rioja|R|Muga|Muga Rosado
+Rioja|R|Muga|Flor de Muga Rosado
+Rioja|T|Roda|Sela
+Rioja|T|Roda|Roda Reserva
+Rioja|T|Roda|Roda I Reserva
+Rioja|T|Roda|Cirsion
+Rioja|T|Bodegas Bilbaínas|Viña Pomal Crianza
+Rioja|T|Bodegas Bilbaínas|Viña Pomal Reserva
+Rioja|T|Bodegas Bilbaínas|Viña Pomal Gran Reserva
+Rioja|B|Bodegas Bilbaínas|Viña Pomal Blanco
+Rioja|T|Bodegas Bilbaínas|Viña Zaco
+Rioja|T|Bodegas Bilbaínas|La Vicalanda Reserva
+Rioja|T|Bodegas Bilbaínas|La Vicalanda Gran Reserva
+Rioja|T|Faustino|Faustino Crianza
+Rioja|T|Faustino|Faustino VII
+Rioja|T|Faustino|Faustino V Reserva
+Rioja|B|Faustino|Faustino V Blanco
+Rioja|T|Faustino|Faustino I Gran Reserva
+Rioja|T|Faustino|Faustino de Autor
+Rioja|T|Campo Viejo|Campo Viejo Tempranillo
+Rioja|T|Campo Viejo|Campo Viejo Crianza
+Rioja|T|Campo Viejo|Campo Viejo Reserva
+Rioja|T|Campo Viejo|Campo Viejo Gran Reserva
+Rioja|T|Azpilicueta|Azpilicueta Crianza
+Rioja|T|Azpilicueta|Azpilicueta Reserva
+Rioja|T|Ramón Bilbao|Ramón Bilbao Crianza
+Rioja|T|Ramón Bilbao|Ramón Bilbao Reserva
+Rioja|T|Ramón Bilbao|Ramón Bilbao Gran Reserva
+Rioja|T|Ramón Bilbao|Ramón Bilbao Edición Limitada
+Rioja|T|Ramón Bilbao|Mirto
+Rioja|T|Lalomba|Lalomba Finca Ladero
+Rioja|R|Lalomba|Lalomba Rosado
+Rioja|T|Bodegas LAN|LAN Crianza
+Rioja|T|Bodegas LAN|LAN Reserva
+Rioja|T|Bodegas LAN|LAN Gran Reserva
+Rioja|T|Bodegas LAN|LAN Edición Limitada
+Rioja|T|Bodegas LAN|Viña Lanciano Reserva
+Rioja|T|Bodegas LAN|Culmen Reserva
+Rioja|T|Montecillo|Montecillo Crianza
+Rioja|T|Montecillo|Montecillo Reserva
+Rioja|T|Montecillo|Montecillo Gran Reserva
+Rioja|T|Marqués de Cáceres|Marqués de Cáceres Crianza
+Rioja|T|Marqués de Cáceres|Marqués de Cáceres Reserva
+Rioja|T|Marqués de Cáceres|Marqués de Cáceres Gran Reserva
+Rioja|T|Marqués de Cáceres|MC Marqués de Cáceres
+Rioja|T|Marqués de Cáceres|Gaudium
+Rioja|T|Marqués de Cáceres|Excellens Crianza
+Rioja|B|Marqués de Cáceres|Marqués de Cáceres Blanco
+Rioja|B|Marqués de Cáceres|Satinela Semidulce
+Rioja|T|Bodegas Palacio|Glorioso Crianza
+Rioja|T|Bodegas Palacio|Glorioso Reserva
+Rioja|T|Bodegas Palacio|Glorioso Gran Reserva
+Rioja|T|Bodegas Palacio|Cosme Palacio Crianza
+Rioja|B|Bodegas Palacio|Cosme Palacio Blanco
+Rioja|T|Beronia|Beronia Crianza
+Rioja|T|Beronia|Beronia Reserva
+Rioja|T|Beronia|Beronia Gran Reserva
+Rioja|T|Beronia|Beronia III a.C.
+Rioja|B|Beronia|Beronia Viura
+Rioja|T|Olarra|Cerro Añón Crianza
+Rioja|T|Olarra|Cerro Añón Reserva
+Rioja|T|Olarra|Summa Reserva
+Rioja|T|El Coto|El Coto Crianza
+Rioja|T|El Coto|Coto de Imaz Reserva
+Rioja|T|El Coto|Coto de Imaz Gran Reserva
+Rioja|T|El Coto|Coto Real Reserva
+Rioja|B|El Coto|El Coto Blanco
+Rioja|R|El Coto|El Coto Rosado
+Rioja|T|Barón de Ley|Barón de Ley Reserva
+Rioja|T|Barón de Ley|Barón de Ley Gran Reserva
+Rioja|T|Barón de Ley|Barón de Ley Finca Monasterio
+Rioja|T|Barón de Ley|Barón de Ley 7 Viñas
+Rioja|B|Barón de Ley|Barón de Ley Blanco
+Rioja|R|Barón de Ley|Barón de Ley Rosado
+Rioja|T|Valdemar|Conde de Valdemar Crianza
+Rioja|T|Valdemar|Conde de Valdemar Reserva
+Rioja|T|Valdemar|Conde de Valdemar Gran Reserva
+Rioja|T|Valdemar|Inspiración Valdemar
+Rioja|T|Bodegas Riojanas|Puerta Vieja Crianza
+Rioja|T|Bodegas Riojanas|Monte Real Crianza
+Rioja|T|Bodegas Riojanas|Monte Real Reserva
+Rioja|T|Bodegas Riojanas|Monte Real Gran Reserva
+Rioja|T|Bodegas Riojanas|Viña Albina Reserva
+Rioja|T|Bodegas Riojanas|Viña Albina Gran Reserva
+Rioja|T|Bodegas Riojanas|Gran Albina
+Rioja|T|Franco-Españolas|Rioja Bordón Crianza
+Rioja|T|Franco-Españolas|Rioja Bordón Reserva
+Rioja|T|Franco-Españolas|Rioja Bordón Gran Reserva
+Rioja|B|Franco-Españolas|Diamante Semidulce
+Rioja|T|Sierra Cantabria|Sierra Cantabria Crianza
+Rioja|T|Sierra Cantabria|Sierra Cantabria Reserva
+Rioja|T|Sierra Cantabria|Sierra Cantabria Gran Reserva
+Rioja|T|Sierra Cantabria|Sierra Cantabria Colección Privada
+Rioja|T|Sierra Cantabria|Amancio
+Rioja|T|Sierra Cantabria|Finca El Bosque
+Rioja|B|Sierra Cantabria|Sierra Cantabria Organza
+Rioja|T|Viñedos de Páganos|El Puntido
+Rioja|T|Viñedos de Páganos|La Nieta
+Rioja|T|Señorío de San Vicente|San Vicente
+Rioja|T|Artadi|Artadi Viñas de Gain
+Rioja|T|Artadi|Artadi Pagos Viejos
+Rioja|T|Artadi|Viña El Pisón
+Rioja|T|Artadi|El Carretil
+Rioja|T|Artadi|La Poza de Ballesteros
+Rioja|T|Remírez de Ganuza|Erre Punto
+Rioja|T|Remírez de Ganuza|Fincas de Ganuza Reserva
+Rioja|T|Remírez de Ganuza|Remírez de Ganuza Reserva
+Rioja|T|Remírez de Ganuza|Trasnocho
+Rioja|B|Remírez de Ganuza|Remírez de Ganuza Blanco
+Rioja|T|Bodega Contador|Predicador
+Rioja|B|Bodega Contador|Predicador Blanco
+Rioja|T|Bodega Contador|La Cueva del Contador
+Rioja|T|Bodega Contador|La Viña de Andrés Romeo
+Rioja|T|Bodega Contador|Contador
+Rioja|B|Bodega Contador|Qué Bonito Cacareaba
+Rioja|T|Telmo Rodríguez|LZ
+Rioja|T|Telmo Rodríguez|Lanzaga
+Rioja|T|Telmo Rodríguez|Altos de Lanzaga
+Rioja|T|Finca Allende|Allende
+Rioja|T|Finca Allende|Calvario
+Rioja|T|Finca Allende|Aurus
+Rioja|B|Finca Allende|Allende Blanco
+Rioja|B|Finca Allende|Mártires
+Rioja|T|Ysios|Ysios Reserva
+Rioja|T|Baigorri|Baigorri Crianza
+Rioja|T|Baigorri|Baigorri Reserva
+Rioja|T|Baigorri|Baigorri de Garage
+Rioja|B|Baigorri|Baigorri Blanco Fermentado en Barrica
+Rioja|T|Luis Cañas|Luis Cañas Crianza
+Rioja|T|Luis Cañas|Luis Cañas Reserva
+Rioja|T|Luis Cañas|Luis Cañas Gran Reserva
+Rioja|T|Luis Cañas|Luis Cañas Reserva de la Familia
+Rioja|T|Luis Cañas|Hiru 3 Racimos
+Rioja|T|Amaren|Amaren Tempranillo Reserva
+Rioja|T|Amaren|Amaren Graciano
+Rioja|B|Amaren|Amaren Blanco
+Rioja|T|Hermanos Peciña|Señorío de P. Peciña Crianza
+Rioja|T|Hermanos Peciña|Señorío de P. Peciña Reserva
+Rioja|T|Hermanos Peciña|Señorío de P. Peciña Gran Reserva
+Rioja|T|Marqués de Vargas|Marqués de Vargas Reserva
+Rioja|T|Marqués de Vargas|Marqués de Vargas Reserva Privada
+Rioja|T|Marqués de Vargas|Hacienda Pradolagar
+Rioja|T|Izadi|Izadi Crianza
+Rioja|T|Izadi|Izadi Reserva
+Rioja|T|Izadi|Izadi El Regalo
+Rioja|B|Izadi|Izadi Blanco
+Rioja|R|Izadi|Izadi Larrosa
+Rioja|T|Martínez Lacuesta|Martínez Lacuesta Crianza
+Rioja|T|Martínez Lacuesta|Martínez Lacuesta Reserva
+Rioja|T|Gómez Cruzado|Gómez Cruzado Crianza
+Rioja|T|Gómez Cruzado|Honorable
+Rioja|T|Gómez Cruzado|Cerro Las Cuevas
+Rioja|T|Paternina|Banda Azul Crianza
+Rioja|T|Carlos Serres|Carlos Serres Crianza
+Rioja|T|Carlos Serres|Carlos Serres Reserva
+Rioja|T|Carlos Serres|Carlos Serres Gran Reserva
+Rioja|T|Bodegas Bretón|Loriñón Crianza
+Rioja|T|Bodegas Bretón|Loriñón Reserva
+Rioja|T|Bodegas Bretón|Dominio de Conte
+Rioja|T|Viña Salceda|Viña Salceda Crianza
+Rioja|T|Viña Salceda|Conde de la Salceda
+Rioja|T|Bodegas de la Marquesa|Valserrano Crianza
+Rioja|T|Bodegas de la Marquesa|Valserrano Reserva
+Rioja|T|Bodegas de la Marquesa|Valserrano Finca Monteviejo
+Rioja|T|Pujanza|Pujanza
+Rioja|T|Pujanza|Pujanza Norte
+Rioja|T|Pujanza|Pujanza Cisma
+Rioja|B|Pujanza|Pujanza Añadas Frías
+Rioja|T|Ostatu|Ostatu Crianza
+Rioja|T|Ostatu|Ostatu Reserva
+Rioja|B|Ostatu|Ostatu Blanco
+Rioja|T|Vivanco|Vivanco Crianza
+Rioja|T|Vivanco|Vivanco Reserva
+Rioja|T|Vivanco|Colección Vivanco 4 Varietales
+Rioja|B|Vivanco|Vivanco Blanco
+Rioja|T|Hacienda López de Haro|Hacienda López de Haro Crianza
+Rioja|T|Hacienda López de Haro|Hacienda López de Haro Reserva
+Rioja|T|Rioja Vega|Rioja Vega Crianza
+Rioja|T|Rioja Vega|Rioja Vega Reserva
+Rioja|T|Valenciso|Valenciso Reserva
+Rioja|B|Valenciso|Valenciso Blanco
+Rioja|T|Familia Martínez Bujanda|Viña Bujanda Crianza
+Rioja|T|Familia Martínez Bujanda|Finca Valpiedra Reserva
+Rioja|T|Murua|Murua Reserva
+Rioja|T|Macán|Macán Clásico
+Rioja|T|Macán|Macán
+Rioja|T|Abel Mendoza|Abel Mendoza Selección Personal
+Rioja|B|Abel Mendoza|Abel Mendoza Malvasía
+# --- RIBERA DEL DUERO ---
+Ribera del Duero|T|Vega Sicilia|Valbuena 5º
+Ribera del Duero|T|Vega Sicilia|Único
+Ribera del Duero|T|Vega Sicilia|Único Reserva Especial
+Ribera del Duero|T|Bodegas Alión|Alión
+Ribera del Duero|T|Dominio de Pingus|PSI
+Ribera del Duero|T|Dominio de Pingus|Flor de Pingus
+Ribera del Duero|T|Dominio de Pingus|Pingus
+Ribera del Duero|T|Aalto|Aalto
+Ribera del Duero|T|Aalto|Aalto PS
+Ribera del Duero|T|Pesquera|Tinto Pesquera Crianza
+Ribera del Duero|T|Pesquera|Tinto Pesquera Reserva
+Ribera del Duero|T|Pesquera|Tinto Pesquera Gran Reserva
+Ribera del Duero|T|Pesquera|Pesquera Millenium
+Ribera del Duero|T|Condado de Haza|Condado de Haza Crianza
+Ribera del Duero|T|Condado de Haza|Alenza
+Ribera del Duero|T|Emilio Moro|Finca Resalso
+Ribera del Duero|T|Emilio Moro|Emilio Moro
+Ribera del Duero|T|Emilio Moro|Malleolus
+Ribera del Duero|T|Emilio Moro|Malleolus de Valderramiro
+Ribera del Duero|T|Emilio Moro|Malleolus de Sanchomartín
+Ribera del Duero|T|Emilio Moro|Clon de la Familia
+Ribera del Duero|T|Cepa 21|Malabrigo
+Ribera del Duero|T|Cepa 21|Cepa 21
+Ribera del Duero|T|Cepa 21|Hito
+Ribera del Duero|T|Protos|Protos Roble
+Ribera del Duero|T|Protos|Protos Crianza
+Ribera del Duero|T|Protos|Protos Reserva
+Ribera del Duero|T|Protos|Protos Gran Reserva
+Ribera del Duero|T|Protos|Protos 27
+Ribera del Duero|T|Protos|Protos Finca El Grajo Viejo
+Ribera del Duero|R|Protos|Protos Rosado
+Ribera del Duero|T|Arzuaga|Arzuaga Crianza
+Ribera del Duero|T|Arzuaga|Arzuaga Reserva
+Ribera del Duero|T|Arzuaga|Arzuaga Reserva Especial
+Ribera del Duero|T|Arzuaga|Arzuaga Gran Reserva
+Ribera del Duero|T|Arzuaga|La Planta
+Ribera del Duero|T|Arzuaga|Amaya Arzuaga
+Ribera del Duero|T|Arzuaga|Gran Arzuaga
+Ribera del Duero|T|Pago de Carraovejas|Pago de Carraovejas
+Ribera del Duero|T|Pago de Carraovejas|Cuesta de las Liebres
+Ribera del Duero|T|Pago de Carraovejas|El Anejón
+Ribera del Duero|T|Dominio de Atauta|Dominio de Atauta
+Ribera del Duero|T|Hacienda Monasterio|Hacienda Monasterio
+Ribera del Duero|T|Hacienda Monasterio|Hacienda Monasterio Reserva
+Ribera del Duero|T|Hacienda Monasterio|Hacienda Monasterio Reserva Especial
+Ribera del Duero|T|Viña Mayor|Viña Mayor Roble
+Ribera del Duero|T|Viña Mayor|Viña Mayor Crianza
+Ribera del Duero|T|Viña Mayor|Viña Mayor Reserva
+Ribera del Duero|T|Valduero|Valduero Crianza
+Ribera del Duero|T|Valduero|Valduero Reserva
+Ribera del Duero|T|Valduero|Valduero Gran Reserva
+Ribera del Duero|T|Valduero|Valduero Una Cepa
+Ribera del Duero|T|Félix Callejo|Callejo Crianza
+Ribera del Duero|T|Félix Callejo|Majuelos de Callejo
+Ribera del Duero|T|Félix Callejo|Félix Callejo Selección
+Ribera del Duero|T|Pérez Pascuas|Viña Pedrosa Crianza
+Ribera del Duero|T|Pérez Pascuas|Viña Pedrosa Reserva
+Ribera del Duero|T|Pérez Pascuas|Viña Pedrosa Gran Reserva
+Ribera del Duero|T|Pérez Pascuas|Pérez Pascuas Gran Selección
+Ribera del Duero|T|Torremilanos|Monte Castrillo
+Ribera del Duero|T|Torremilanos|Torremilanos Crianza
+Ribera del Duero|T|Torremilanos|Torremilanos Reserva
+Ribera del Duero|T|Torremilanos|Torre Albéniz Reserva
+Ribera del Duero|T|Comenge|Comenge
+Ribera del Duero|T|Comenge|Don Miguel Comenge
+Ribera del Duero|T|Dehesa de los Canónigos|Dehesa de los Canónigos Crianza
+Ribera del Duero|T|Dehesa de los Canónigos|Dehesa de los Canónigos Reserva
+Ribera del Duero|T|Tarsus|Quinta de Tarsus
+Ribera del Duero|T|Tarsus|Tarsus Reserva
+Ribera del Duero|T|Portia|Portia Crianza
+Ribera del Duero|T|Portia|Portia Prima
+Ribera del Duero|T|Portia|Triennia
+Ribera del Duero|T|Matarromera|Matarromera Crianza
+Ribera del Duero|T|Matarromera|Matarromera Reserva
+Ribera del Duero|T|Matarromera|Matarromera Gran Reserva
+Ribera del Duero|T|Matarromera|Melior de Matarromera
+Ribera del Duero|T|Emina|Emina Crianza
+Ribera del Duero|T|Áster|Áster Crianza
+Ribera del Duero|T|Áster|Áster Finca El Otero
+Ribera del Duero|T|Legaris|Legaris Roble
+Ribera del Duero|T|Legaris|Legaris Crianza
+Ribera del Duero|T|Legaris|Legaris Reserva
+Ribera del Duero|T|Pago de los Capellanes|Pago de los Capellanes Roble
+Ribera del Duero|T|Pago de los Capellanes|Pago de los Capellanes Crianza
+Ribera del Duero|T|Pago de los Capellanes|Pago de los Capellanes Reserva
+Ribera del Duero|T|Pago de los Capellanes|Parcela El Nogal
+Ribera del Duero|T|Pago de los Capellanes|Parcela El Picón
+Ribera del Duero|T|Hermanos Sastre|Viña Sastre Roble
+Ribera del Duero|T|Hermanos Sastre|Viña Sastre Crianza
+Ribera del Duero|T|Hermanos Sastre|Pago de Santa Cruz
+Ribera del Duero|T|Hermanos Sastre|Regina Vides
+Ribera del Duero|T|Hermanos Sastre|Pesus
+Ribera del Duero|T|Valdubón|Valdubón Crianza
+Ribera del Duero|T|Balbás|Balbás Crianza
+Ribera del Duero|T|Balbás|Ritus
+Ribera del Duero|T|Balbás|Alitus
+Ribera del Duero|T|Cruz de Alba|Cruz de Alba Crianza
+Ribera del Duero|T|Ismael Arroyo|Valsotillo Crianza
+Ribera del Duero|T|Ismael Arroyo|Valsotillo Reserva
+Ribera del Duero|T|Martín Berdugo|Martín Berdugo Crianza
+Ribera del Duero|T|Bodegas Reyes|Teófilo Reyes
+Ribera del Duero|T|Antídoto|Antídoto
+Ribera del Duero|T|Carmelo Rodero|Carmelo Rodero Crianza
+Ribera del Duero|T|Carmelo Rodero|Carmelo Rodero Reserva
+Ribera del Duero|T|Carmelo Rodero|Carmelo Rodero TSM
+Ribera del Duero|T|Vizcarra|Vizcarra Senda del Oro
+Ribera del Duero|T|Vizcarra|Vizcarra Torralvo
+Ribera del Duero|T|Vizcarra|Celia Vizcarra
+Ribera del Duero|T|Vizcarra|Inés Vizcarra
+Ribera del Duero|T|Pago del Cielo (Torres)|Celeste Crianza
+Ribera del Duero|T|Montebaco|Montebaco Crianza
+Ribera del Duero|T|PradoRey|PradoRey Roble
+Ribera del Duero|T|PradoRey|PradoRey Crianza
+Ribera del Duero|T|PradoRey|PradoRey Élite
+Ribera del Duero|T|Viña Vilano|Viña Vilano Roble
+Ribera del Duero|T|Viña Vilano|Viña Vilano Crianza
+Ribera del Duero|T|Finca Villacreces|Pruno
+Ribera del Duero|T|Finca Villacreces|Finca Villacreces
+Ribera del Duero|T|Bodegas La Horra|Corimbo
+Ribera del Duero|T|Bodegas La Horra|Corimbo I
+Ribera del Duero|T|Valderiz|Valderiz
+Ribera del Duero|T|Alonso del Yerro|Alonso del Yerro
+Ribera del Duero|T|Alonso del Yerro|María
+Ribera del Duero|T|Dominio del Águila|Pícaro del Águila
+Ribera del Duero|T|Dominio del Águila|Dominio del Águila Reserva
+Ribera del Duero|T|Los Astrales|Astrales
+Ribera del Duero|T|Señorío de Nava|Señorío de Nava Crianza
+Ribera del Duero|T|Valtravieso|Valtravieso Crianza
+# --- BLANCOS: RÍAS BAIXAS ---
+Rías Baixas|B|Martín Códax|Martín Códax Albariño
+Rías Baixas|B|Martín Códax|Burgáns
+Rías Baixas|B|Martín Códax|Martín Códax Lías
+Rías Baixas|B|Martín Códax|Organistrum
+Rías Baixas|B|Pazo de Señoráns|Pazo de Señoráns
+Rías Baixas|B|Pazo de Señoráns|Pazo de Señoráns Selección de Añada
+Rías Baixas|B|Pazo de Señoráns|Sol de Señoráns
+Rías Baixas|B|Mar de Frades|Mar de Frades
+Rías Baixas|B|Mar de Frades|Mar de Frades Finca Valiñas
+Rías Baixas|B|Terras Gauda|Abadía de San Campio
+Rías Baixas|B|Terras Gauda|Terras Gauda
+Rías Baixas|B|Terras Gauda|Terras Gauda Etiqueta Negra
+Rías Baixas|B|Terras Gauda|La Mar
+Rías Baixas|B|Paco & Lola|Paco & Lola
+Rías Baixas|B|Paco & Lola|Paco & Lola Prime
+Rías Baixas|B|Zárate|Zárate Albariño
+Rías Baixas|B|Zárate|Zárate El Palomar
+Rías Baixas|B|Zárate|Zárate Balado
+Rías Baixas|B|Zárate|Zárate Tras da Viña
+Rías Baixas|B|Fillaboa|Fillaboa
+Rías Baixas|B|Fillaboa|Fillaboa Finca Monte Alto
+Rías Baixas|B|Pazo Barrantes|Pazo Barrantes
+Rías Baixas|B|Pazo Barrantes|La Comtesse
+Rías Baixas|B|Condes de Albarei|Condes de Albarei
+Rías Baixas|B|Condes de Albarei|Pazo Baión
+Rías Baixas|B|Agro de Bazán|Granbazán Etiqueta Verde
+Rías Baixas|B|Agro de Bazán|Granbazán Ámbar
+Rías Baixas|B|Gerardo Méndez|Do Ferreiro
+Rías Baixas|B|Gerardo Méndez|Do Ferreiro Cepas Vellas
+Rías Baixas|B|Forjas del Salnés|Leirana
+Rías Baixas|B|Santiago Ruiz|Santiago Ruiz
+Rías Baixas|B|Lagar de Cervera|Lagar de Cervera
+Rías Baixas|B|Pazo San Mauro|Pazo San Mauro
+Rías Baixas|B|Pazo San Mauro|Sanamaro
+Rías Baixas|B|Veiga Naúm|Veiga Naúm
+Rías Baixas|B|Albamar|Albamar
+Rías Baixas|B|Lusco|Lusco
+Rías Baixas|B|Altos de Torona|Altos de Torona
+Rías Baixas|B|Marqués de Cáceres|Deusa Nai
+Rías Baixas|B|Torres|Pazo das Bruxas
+# --- BLANCOS: RUEDA ---
+Rueda|B|José Pariente|José Pariente Verdejo
+Rueda|B|José Pariente|José Pariente Sauvignon Blanc
+Rueda|B|José Pariente|José Pariente Fermentado en Barrica
+Rueda|B|José Pariente|José Pariente Cuvée Especial
+Rueda|B|Belondrade|Quinta Apolonia
+Rueda|B|Belondrade|Belondrade y Lurton
+Rueda|B|Marqués de Riscal|Riscal Verdejo
+Rueda|B|Marqués de Riscal|Marqués de Riscal Sauvignon
+Rueda|B|Marqués de Riscal|Limousin
+Rueda|B|Marqués de Riscal|Finca Montico
+Rueda|B|Shaya|Shaya
+Rueda|B|Shaya|Shaya Habis
+Rueda|B|Bodegas Naia|Naia
+Rueda|B|Bodegas Naia|Naiades
+Rueda|B|Bodegas Naia|K-Naia
+Rueda|B|Javier Sanz|Javier Sanz Verdejo
+Rueda|B|Javier Sanz|Rey Santo
+Rueda|B|Menade|Menade Verdejo
+Rueda|B|Menade|Menade Sauvignon Blanc
+Rueda|B|Palacio de Bornos|Palacio de Bornos Verdejo
+Rueda|B|Palacio de Bornos|Palacio de Bornos Fermentado en Barrica
+Rueda|B|Emina|Emina Verdejo
+Rueda|B|Protos|Protos Verdejo
+Rueda|B|Protos|Protos Verdejo Fermentado en Barrica
+Rueda|B|Cuatro Rayas|Cuatro Rayas Verdejo
+Rueda|B|Cuatro Rayas|Cuatro Rayas Viñedos Centenarios
+Rueda|B|Hermanos del Villar|Oro de Castilla Verdejo
+Rueda|B|Ángel Rodríguez|Martinsancho
+Rueda|B|Félix Lorenzo Cachazo|Carrasviñas
+Rueda|B|Hermanos Lurton|Hermanos Lurton Verdejo
+Rueda|B|Hermanos Lurton|Cuesta de Oro
+Rueda|B|De Alberto|De Alberto Verdejo
+Rueda|B|Torres|Verdeo
+Rueda|B|Castelo de Medina|Castelo de Medina Verdejo
+# --- BLANCOS: CASTILLA Y LEÓN (fuera de DO) ---
+Castilla y León|B|Ossian|Quintaluna
+Castilla y León|B|Ossian|Ossian
+Castilla y León|B|Viñedos de Nieva|Blanco Nieva Pie Franco
+# --- BLANCOS: GODELLO (VALDEORRAS / BIERZO) ---
+Valdeorras|B|Rafael Palacios|Louro do Bolo
+Valdeorras|B|Rafael Palacios|As Sortes
+Valdeorras|B|Rafael Palacios|Sorte O Soro
+Valdeorras|B|Valdesil|Montenovo Godello
+Valdeorras|B|Valdesil|Valdesil Godello sobre Lías
+Valdeorras|B|Valdesil|Pezas da Portela
+Valdeorras|B|Guitián|Guitián Godello
+Valdeorras|B|Guitián|Guitián Godello sobre Lías
+Valdeorras|B|Telmo Rodríguez|Gaba do Xil Godello
+Valdeorras|B|Godeval|Godeval
+Valdeorras|B|Godeval|Godeval Cepas Vellas
+Valdeorras|B|Joaquín Rebolledo|Joaquín Rebolledo Godello
+Valdeorras|B|A Coroa|A Coroa Godello
+Valdeorras|B|Avancia|Avancia Godello
+Bierzo|B|Emilio Moro|El Zarzal
+Bierzo|B|Emilio Moro|La Revelía
+Bierzo|B|Peique|Peique Godello
+Bierzo|B|Mengoba|Mengoba Blanco
+# --- BLANCOS: RIBEIRO ---
+Ribeiro|B|Viña Costeira|Viña Costeira
+Ribeiro|B|Emilio Rojo|Emilio Rojo
+Ribeiro|B|Viña Meín|Viña Meín
+Ribeiro|B|Casal de Armán|Casal de Armán
+Ribeiro|B|Coto de Gomariz|Coto de Gomariz Blanco
+# --- BLANCOS: TXAKOLI ---
+Txakoli|B|Txomin Etxaniz|Txomin Etxaniz
+Txakoli|B|Ameztoi|Ameztoi
+Txakoli|B|Talai Berri|Talai Berri
+Txakoli|B|Gaintza|Gaintza
+Txakoli|B|Itsasmendi|Itsasmendi
+Txakoli|B|Itsasmendi|Itsasmendi nº 7
+Txakoli|B|Gorka Izagirre|Gorka Izagirre G22
+Txakoli|B|Gorka Izagirre|42 by Eneko Atxa
+Txakoli|B|Doniene Gorrondona|Doniene
+Txakoli|B|K5|K5
+Txakoli|B|Rezabal|Rezabal
+Txakoli|B|Hiruzta|Hiruzta
+Txakoli|B|Xarmant|Xarmant
+# --- BLANCOS: CATALUÑA ---
+Catalunya|B|Torres|Viña Sol
+Catalunya|B|Torres|Viña Esmeralda
+Catalunya|B|Torres|Gran Viña Sol
+Catalunya|B|Torres|Fransola
+Catalunya|B|Torres|Milmanda
+Catalunya|B|Jean Leon|Jean Leon 3055 Chardonnay
+Catalunya|B|Jean Leon|Jean Leon Vinya Gigi Chardonnay
+Catalunya|B|Gramona|Gramona Gessamí
+Catalunya|B|Parxet|Marqués de Alella Clásico
+# --- BLANCOS: ARAGÓN / NAVARRA ---
+Somontano|B|Enate|Enate Chardonnay 234
+Somontano|B|Enate|Enate Chardonnay Fermentado en Barrica
+Somontano|B|Viñas del Vero|Viñas del Vero Chardonnay
+Navarra|B|Chivite|Chivite Colección 125 Chardonnay
+# --- BLANCOS: SUR, LEVANTE E ISLAS ---
+Cádiz|B|Barbadillo|Castillo de San Diego
+Valencia|B|Mustiguillo|Finca Calvestra
+Alicante|B|Bocopa|Marina Alta
+Madrid|B|Bodega Marañones|Picarana
+Lanzarote|B|El Grifo|El Grifo Malvasía Seco
+Lanzarote|B|Los Bermejos|Los Bermejos Malvasía Seco
+Tenerife|B|Suertes del Marqués|Trenzado

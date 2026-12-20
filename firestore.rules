@@ -1,0 +1,24 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Notas: una por vino y persona (id = <vino>__<persona>)
+    match /ratings/{id} {
+      allow read, delete: if true;
+      allow create, update: if request.resource.data.who in ['hernan', 'baron']
+        && id == request.resource.data.w + '__' + request.resource.data.who
+        && request.resource.data.s is number
+        && request.resource.data.s >= 0 && request.resource.data.s <= 10
+        && request.resource.data.note is string && request.resource.data.note.size() <= 1000
+        && request.resource.data.keys().hasOnly(['w', 'who', 's', 'note', 'y', 't']);
+    }
+    // Vinos añadidos a mano
+    match /wines/{id} {
+      allow read, delete: if true;
+      allow create, update: if request.resource.data.n is string && request.resource.data.n.size() <= 120
+        && request.resource.data.b is string && request.resource.data.b.size() <= 80
+        && request.resource.data.r is string && request.resource.data.r.size() <= 60
+        && request.resource.data.c in ['T', 'B', 'R']
+        && request.resource.data.keys().hasOnly(['n', 'b', 'r', 'c', 'by', 't']);
+    }
+  }
+}

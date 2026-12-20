@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Notas de vino</title>
+<meta name="description" content="La cata de Hernán y Baron: puntúa vinos de Rioja, Ribera y blancos de España.">
+<meta name="theme-color" content="#5c1128">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vinos">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#140a0e);--ink:light-dark(#22141a,#f3e8eb);--mute:light-dark(#76616a,#b8a2ab);
+--line:light-dark(#efe4e7,#2d1c23);--card:light-dark(#faf4f5,#1d1016);--field:light-dark(#fff,#24141b);
+--wine:#5c1128;--wine2:light-dark(#7d1a3a,#c2456d);
+--h:light-dark(#a3123f,#ff86a8);--hs:light-dark(#fbe3ea,#3b1422);
+--b:light-dark(#17647f,#72c9e8);--bs:light-dark(#dff0f6,#0f2a35);
+--tinto:light-dark(#8e1b3e,#d0466f);--blanco:#e2c45a;--rosado:#f19ab2}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{background:var(--wine)}
+body{margin:0;min-height:100dvh;-webkit-text-size-adjust:100%;overscroll-behavior-y:none;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--wine2);outline-offset:2px}
+h1,h2,h3,.serif{font-family:"DM Serif Display",Georgia,serif;font-weight:400}
+
+/* banda superior */
+.band{background:radial-gradient(120% 160% at 90% -30%,#a8284f 0,transparent 60%),var(--wine);color:#fff}
+.band .in{max-width:900px;margin:auto;padding:calc(18px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) 18px calc(18px + env(safe-area-inset-left));display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:end}
+.band h1{font-size:clamp(34px,9vw,48px);line-height:1.02;margin:0}
+.band p{margin:4px 0 0;color:#f2d6de;font-size:15px}
+.glass{width:64px;height:96px;grid-row:span 2;align-self:center}
+.me{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.me>span{font-size:14px;color:#f2d6de}
+.seg{display:inline-flex;background:rgba(255,255,255,.14);border-radius:999px;padding:4px}
+.seg button{border:0;background:none;color:#fff;min-height:40px;padding:0 18px;border-radius:999px;font-weight:600;font-size:15px}
+.seg button[aria-pressed=true]{background:#fff;color:var(--wine)}
+.live{margin-left:auto;font-size:13px;color:#f2d6de;display:inline-flex;align-items:center;gap:6px}
+.live i{width:9px;height:9px;border-radius:50%;background:#e0b4c0}
+.live.on i{background:#7ee0a0}.live.bad i{background:#ffb347}
+
+/* pestañas y controles */
+.sb{position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top);background:var(--wine);z-index:9}
+.bar{position:sticky;top:env(safe-area-inset-top);z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar .in{max-width:900px;margin:auto;padding:0 12px}
+.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs a{flex:none;padding:13px 12px 11px;text-decoration:none;color:var(--mute);font-weight:600;font-size:15px;border-bottom:3px solid transparent}
+.tabs a[aria-current=page]{color:var(--ink);border-color:var(--wine2)}
+main{max-width:900px;margin:auto;padding:12px calc(12px + env(safe-area-inset-right)) calc(120px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left))}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.ctl input[type=search]{grid-column:1/-1}
+input,select,textarea{font-size:16px;background:var(--field);border:1px solid var(--line);border-radius:12px;min-height:46px;padding:10px 12px;width:100%}
+select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--mute) 50%),linear-gradient(135deg,var(--mute) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:30px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:999px;min-height:38px;padding:0 14px;font-size:14px;font-weight:500}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.sum{font-size:14px;color:var(--mute);margin:10px 2px 4px}
+.sum b{font-weight:600}.sum .h{color:var(--h)}.sum .b{color:var(--b)}
+.note{background:var(--hs);border-radius:12px;padding:12px 14px;font-size:14px;margin:10px 0}
+
+/* lista */
+.grp{margin:18px 0 4px;padding:0 4px;display:flex;align-items:baseline;gap:8px}
+.grp h2{font-size:22px;margin:0;line-height:1.15}
+.grp span{font-size:13px;color:var(--mute)}
+.row{display:grid;grid-template-columns:12px minmax(0,1fr) auto auto;gap:4px 10px;align-items:center;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);padding:11px 4px;min-height:58px}
+.row:active{background:var(--card)}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--tinto)}
+.dot.B{background:var(--blanco)}.dot.R{background:var(--rosado)}
+.nm{font-family:"DM Serif Display",Georgia,serif;font-size:18px;line-height:1.2;display:block}
+.mt{display:block;font-size:13px;color:var(--mute);margin-top:2px}
+.sc{display:inline-flex;align-items:baseline;justify-content:center;gap:3px;min-width:52px;padding:6px 8px;border-radius:10px;font-weight:700;font-size:16px;font-variant-numeric:tabular-nums}
+.sc i{font-style:normal;font-size:11px;font-weight:600;opacity:.8}
+.sc.h{background:var(--hs);color:var(--h)}.sc.b{background:var(--bs);color:var(--b)}
+.sc.x{background:none;color:var(--mute);font-weight:400;opacity:.6}
+.empty{text-align:center;color:var(--mute);padding:40px 16px}
+
+/* ranking */
+.stats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:8px 0 6px}.stat:last-child{grid-column:1/-1}
+.stat{border-radius:16px;padding:14px 16px;background:var(--card)}
+.stat.h{background:var(--hs)}.stat.b{background:var(--bs)}
+.stat small{display:block;font-size:13px;color:var(--mute)}
+.stat strong{display:block;font-family:"DM Serif Display",Georgia,serif;font-weight:400;font-size:38px;line-height:1.05}
+.stat.h strong{color:var(--h)}.stat.b strong{color:var(--b)}
+.stat span{font-size:13px}
+h3{font-size:24px;margin:26px 4px 8px}
+.rk{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 10px;align-items:center;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 4px}
+.rk .n{font-family:"DM Serif Display",Georgia,serif;font-size:22px;color:var(--wine2);text-align:center}
+.rk .pl{display:flex;gap:6px}
+.bars{grid-column:2/-1;display:grid;gap:3px}
+.bars div{height:6px;border-radius:3px}
+.bars .h{background:var(--h)}.bars .b{background:var(--b)}
+.zone{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:8px;padding:9px 4px;border-bottom:1px solid var(--line);font-size:15px;align-items:center}
+.zone.hd{font-size:13px;color:var(--mute);border-bottom-width:2px}
+.zone .h{color:var(--h);font-weight:600}.zone .b{color:var(--b);font-weight:600}
+.zone small{color:var(--mute);font-weight:400}
+
+/* botón añadir */
+.fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:6;border:0;background:var(--wine);color:#fff;border-radius:999px;min-height:54px;padding:0 22px;font-weight:600;font-size:16px;box-shadow:0 6px 20px rgba(60,10,25,.35)}
+
+/* hojas */
+dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:min(640px,100%);max-width:100%;max-height:92dvh;margin:auto auto 0;border-radius:20px 20px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(20,5,10,.55)}
+@media(min-width:700px){dialog{margin:auto;border-radius:20px}}
+.sh{padding:18px 18px calc(22px + env(safe-area-inset-bottom))}
+.shh{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:start}
+.shh h2{font-size:30px;line-height:1.08;margin:0}
+.shh p{margin:4px 0 0;color:var(--mute);font-size:15px}
+.x{border:0;background:var(--card);width:44px;height:44px;border-radius:50%;font-size:22px;line-height:1}
+.box{border-radius:16px;padding:14px 16px;margin-top:14px}
+.box.h{background:var(--hs)}.box.b{background:var(--bs)}
+.box label,.lb{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+.box.h label{color:var(--h)}.box.b label{color:var(--b)}
+.big{display:flex;align-items:center;justify-content:center;gap:18px}
+.big output{font-family:"DM Serif Display",Georgia,serif;font-size:60px;line-height:1;min-width:110px;text-align:center;font-variant-numeric:tabular-nums}
+.big button{width:48px;height:48px;border-radius:50%;border:0;background:var(--bg);font-size:26px;font-weight:600}
+input[type=range]{width:100%;min-height:36px;padding:0;border:0;background:none;accent-color:var(--h)}
+.box.b input[type=range]{accent-color:var(--b)}
+.unsaved{text-align:center;font-size:13px;color:var(--mute);margin:2px 0 8px;min-height:20px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:8px;margin-top:8px}
+textarea{min-height:84px;resize:vertical}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.btn{border:0;background:var(--wine);color:#fff;border-radius:12px;min-height:48px;padding:0 20px;font-weight:600;flex:1 1 160px}
+.btn:disabled{opacity:.55}
+.ghost{border:1px solid var(--line);background:var(--bg);border-radius:12px;min-height:48px;padding:0 16px;font-weight:500}
+.oth .v{font-family:"DM Serif Display",Georgia,serif;font-size:40px;line-height:1;color:var(--b)}
+.box.h.oth .v{color:var(--h)}
+.oth p{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.oth small{color:var(--mute);font-size:13px}
+.rmw{margin-top:16px;border:0;background:none;color:var(--mute);text-decoration:underline;min-height:44px;font-size:14px}
+.fld{margin-top:12px}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-size:15px;z-index:20;max-width:calc(100% - 32px);opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+.whoq{text-align:center}
+.whoq h2{font-size:32px;margin:6px 0 4px}
+.whoq .acts button{flex:1 1 120px;min-height:64px;font-size:20px;border-radius:16px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.inst{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:10px 0;font-size:14px}
+.inst p{margin:0;flex:1}
+.inst .btn{flex:none;min-height:40px;padding:0 14px}
+.inst .x{width:40px;height:40px;font-size:20px;flex:none}
+</style>
+</head>
+<body>
+<div class="sb" aria-hidden="true"></div>
+<header class="band"><div class="in">
+  <div><h1>Notas de vino</h1><p>La cata de Hernán y Baron · <span id="tot">Rioja, Ribera y blancos de España</span></p></div>
+  <svg class="glass" viewBox="0 0 64 96" aria-hidden="true"><path d="M14 4h36c2 14 3 26-2 36-4 8-10 12-16 12s-12-4-16-12c-5-10-4-22-2-36z" fill="rgba(255,255,255,.12)" stroke="#fff" stroke-width="2.5"/><path d="M13.5 22h37c.3 7-.4 13-2.9 18-3.6 7.4-9.4 10.8-15.6 10.8s-12-3.4-15.6-10.8c-2.5-5-3.2-11-2.9-18z" fill="#c8325f"/><path d="M32 52v32M18 90h28" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg>
+  <div class="me"><span>Soy</span>
+    <div class="seg" role="group" aria-label="Quién soy"><button data-me="hernan" aria-pressed="false">Hernán</button><button data-me="baron" aria-pressed="false">Baron</button></div>
+    <span class="live" id="live"><i></i><span>Conectando…</span></span>
+  </div>
+</div></header>
+
+<nav class="bar"><div class="in tabs" id="tabs">
+  <a href="#rioja">Rioja</a><a href="#ribera">Ribera</a><a href="#blancos">Blancos</a><a href="#todos">Todos</a><a href="#ranking">Ranking</a>
+</div></nav>
+
+<main>
+  <div id="browse">
+    <div class="ctl">
+      <input type="search" id="q" placeholder="Buscar vino, bodega o zona" autocomplete="off" aria-label="Buscar">
+      <select id="filt" aria-label="Filtrar">
+        <option value="all">Todos los vinos</option>
+        <option value="todo">Me faltan por puntuar</option>
+        <option value="mine">Puntuados por mí</option>
+        <option value="other">Puntuados por el otro</option>
+        <option value="both">Puntuados por los dos</option>
+      </select>
+      <select id="sort" aria-label="Ordenar">
+        <option value="bodega">Por bodega</option>
+        <option value="avg">Mejor media</option>
+        <option value="hernan">Nota de Hernán</option>
+        <option value="baron">Nota de Baron</option>
+        <option value="recent">Últimos puntuados</option>
+      </select>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div id="inst"></div>
+    <div id="msg"></div>
+    <div class="sum" id="sum"></div>
+    <div id="list"><p class="empty">Cargando catálogo…</p></div>
+  </div>
+  <div id="rank" hidden></div>
+</main>
+
+<button class="fab" id="addbtn">+ Añadir vino</button>
+
+<dialog id="sheet" aria-label="Vino"><div class="sh" id="sheetIn"></div></dialog>
+
+<dialog id="add" aria-label="Añadir vino"><form class="sh" id="addf" novalidate>
+  <div class="shh"><div><h2>Añadir vino</h2><p>Lo veréis los dos en la lista.</p></div><button type="button" class="x" data-close aria-label="Cerrar">×</button></div>
+  <div class="fld"><label class="lb" for="an">Nombre del vino</label><input id="an" required placeholder="Ej. Viña Ardanza Reserva" autocomplete="off"></div>
+  <div class="fld"><label class="lb" for="ab">Bodega</label><input id="ab" list="bodegas" required placeholder="Ej. La Rioja Alta" autocomplete="off"><datalist id="bodegas"></datalist></div>
+  <div class="two"><div><label class="lb" for="ar">Zona / D.O.</label><input id="ar" list="zonas" required placeholder="Ej. Rioja" autocomplete="off"><datalist id="zonas"></datalist></div>
+  <div><label class="lb" for="ac">Tipo</label><select id="ac"><option value="T">Tinto</option><option value="B">Blanco</option><option value="R">Rosado</option></select></div></div>
+  <div class="acts"><button class="btn" id="addsave">Guardar vino</button></div>
+</form></dialog>
+
+<dialog id="who" aria-label="Quién eres"><div class="sh whoq">
+  <h2>¿Quién eres?</h2><p>Tus notas se guardarán con tu nombre. Puedes cambiarlo arriba.</p>
+  <div class="acts"><button class="btn" data-pick="hernan">Hernán</button><button class="btn" data-pick="baron" style="background:var(--b)">Baron</button></div>
+</div></dialog>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
