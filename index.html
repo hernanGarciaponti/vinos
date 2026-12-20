@@ -208,8 +208,54 @@ dialog{background:var(--bg)}
 .box.n{background:var(--surf)}
 .hd{align-items:flex-start}
 .bta{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+a.ghost{display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)}
 .ghost.sm{min-height:40px;padding:0 12px;font-size:14px;background:var(--surf)}
 .fab{box-shadow:0 10px 28px rgba(92,17,40,.45)}
+
+/* ---- estética v3 ---- */
+:root{--bg:light-dark(#f3ede9,#0e0809);--surf:light-dark(#fff,#1d1216);--card:light-dark(#f6efec,#271820);--line:light-dark(#e8dcd7,#33222a);--mute:light-dark(#7a656d,#b39ea7);
+  --wine:#5c1128;--wine2:light-dark(#8a1d40,#e0708f);--acc:#c8325f;--ga:#b8335d;--gb:#6d1430;--gc:#3f0a1b;--shadow:0 1px 2px rgba(50,15,25,.06),0 8px 24px rgba(50,15,25,.07)}
+:root[data-tab=blancos]{--wine:#7a5a12;--wine2:light-dark(#8a6512,#e8c868);--acc:#e6c35c;--ga:#f0cf6a;--gb:#a37a1f;--gc:#4d380b;--hs:light-dark(#fbf1d6,#3a2d10)}
+html,.sb,.band,.tabs a,.fab,.btn{transition:background-color .35s,background .35s,color .35s}
+.gw{fill:var(--acc);transition:fill .35s}
+.band{background:radial-gradient(90% 120% at 100% 0,var(--ga) 0,transparent 55%),radial-gradient(70% 90% at 0 100%,var(--gc) 0,transparent 60%),linear-gradient(160deg,var(--gb),var(--gc));border-radius:0 0 28px 28px;position:relative;z-index:6;box-shadow:0 10px 30px rgba(40,10,20,.25)}
+.band .in{padding-bottom:22px}
+html{background:var(--bg)}
+.sb{background:var(--gb)}
+.bar{background:color-mix(in srgb,var(--bg) 88%,transparent);box-shadow:none;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.bar .tabs{padding:14px 12px 12px;gap:8px;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+.tabs a{padding:9px 16px;background:var(--surf);border:1px solid var(--line);box-shadow:none;color:var(--mute)}
+.tabs a:last-child{margin-right:28px}
+.tabs a[aria-current=page]{background:var(--wine);border-color:var(--wine);color:#fff;box-shadow:0 6px 16px color-mix(in srgb,var(--wine) 40%,transparent)}
+main{padding-top:16px}
+input[type=search]{padding-left:44px;background:var(--surf) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23998088' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") 14px 50%/20px no-repeat}
+input,select,textarea{border-color:var(--line)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--wine2);box-shadow:0 0 0 3px color-mix(in srgb,var(--wine2) 22%,transparent)}
+.chips button{border-color:var(--line);color:var(--ink)}
+.chips button[aria-pressed=true]{background:var(--wine);border-color:var(--wine);color:#fff}
+.grp{border-bottom:0;margin:26px 6px 10px;display:flex;align-items:baseline;gap:10px}
+.grp h2{font-size:25px}
+.grp span{background:var(--surf);border:1px solid var(--line);border-radius:999px;padding:1px 9px;font-size:12px}
+.row{background:var(--surf);box-shadow:var(--shadow);border:1px solid light-dark(transparent,#2a1a20);padding:14px 14px 14px 12px;border-radius:22px;gap:4px 16px}
+.ph.bt{background:radial-gradient(55% 45% at 50% 58%,light-dark(#f1e6e2,#4a3038),transparent 72%)}
+.ph{background-color:light-dark(#fff,#2a1b21)}
+.nm{font-size:19.5px;line-height:1.15}
+.mt{font-size:13.5px}
+.scs{gap:7px}
+.sc{min-width:62px;padding:5px 10px 5px 5px;box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 18%,transparent)}
+.sc.x{background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--mute);font-weight:500}
+.sc.x i{background:light-dark(#cdbfc3,#4d3a42)}
+.mp{background:color-mix(in srgb,var(--wine2) 12%,transparent);color:var(--wine2)}
+.sum{font-size:13.5px}
+.fab{background:linear-gradient(135deg,color-mix(in srgb,var(--wine) 80%,#fff),var(--wine));border-radius:18px;min-height:56px}
+.btn{background:var(--wine)}
+.inst,.note{border:1px solid var(--line);box-shadow:none}
+.box{border:1px solid light-dark(transparent,#2a1a20);border-radius:20px}
+.stat,.rk,.zone{border:1px solid light-dark(transparent,#2a1a20)}
+dialog{background:var(--bg);border-top:1px solid var(--line)}
+.shh h2{font-size:28px}
+.x{background:var(--surf);border:1px solid var(--line)}
+.big button{background:var(--surf);box-shadow:var(--shadow)}
 </style>
 </head>
 <body>
@@ -221,7 +267,7 @@ dialog{background:var(--bg)}
 <div class="sb" aria-hidden="true"></div>
 <header class="band"><div class="in">
   <div><h1>Notas de vino</h1><p>La cata de Hernán y Baron · <span id="tot">Rioja, Ribera y blancos de España</span></p></div>
-  <svg class="glass" viewBox="0 0 64 96" aria-hidden="true"><path d="M14 4h36c2 14 3 26-2 36-4 8-10 12-16 12s-12-4-16-12c-5-10-4-22-2-36z" fill="rgba(255,255,255,.12)" stroke="#fff" stroke-width="2.5"/><path d="M13.5 22h37c.3 7-.4 13-2.9 18-3.6 7.4-9.4 10.8-15.6 10.8s-12-3.4-15.6-10.8c-2.5-5-3.2-11-2.9-18z" fill="#c8325f"/><path d="M32 52v32M18 90h28" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg>
+  <svg class="glass" viewBox="0 0 64 96" aria-hidden="true"><path d="M14 4h36c2 14 3 26-2 36-4 8-10 12-16 12s-12-4-16-12c-5-10-4-22-2-36z" fill="rgba(255,255,255,.12)" stroke="#fff" stroke-width="2.5"/><path d="M13.5 22h37c.3 7-.4 13-2.9 18-3.6 7.4-9.4 10.8-15.6 10.8s-12-3.4-15.6-10.8c-2.5-5-3.2-11-2.9-18z" class="gw"/><path d="M32 52v32M18 90h28" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg>
   <div class="me"><span>Soy</span>
     <div class="seg" role="group" aria-label="Quién soy"><button data-me="hernan" aria-pressed="false">Hernán</button><button data-me="baron" aria-pressed="false">Baron</button></div>
     <span class="live" id="live"><i></i><span>Conectando…</span></span>

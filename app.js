@@ -26,6 +26,10 @@ function wrap(t, n) {
   if (l) out.push(l);
   return out.length > 3 ? out.slice(0, 2).concat([out.slice(2).join(' ').slice(0, n - 1) + '…']) : out;
 }
+function gimg(w) {
+  const q = w.n + (norm(w.n).includes(norm(w.b)) ? '' : ' ' + w.b) + ' botella vino';
+  return 'https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(q);
+}
 function bottle(w, cls) {
   const c = ['T', 'B', 'R'].includes(w.c) ? w.c : 'T', cap = { T: '#150a0d', B: '#c4a14a', R: '#d9d4cc' }[c];
   const lines = wrap(w.n, 11), fz = lines.some(x => x.length > 9) ? 8.6 : 9.6, y0 = 214 - (lines.length - 1) * fz * 0.55;
@@ -190,6 +194,8 @@ $('#rank').addEventListener('click', e => { const b = e.target.closest('[data-id
 
 /* ---------- vista ---------- */
 function render() {
+  document.documentElement.dataset.tab = st.tab;
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', st.tab === 'blancos' ? '#4d380b' : '#3f0a1b');
   const rk = st.tab === 'ranking';
   document.querySelectorAll('#tabs a').forEach(a => { if (a.getAttribute('href') === '#' + st.tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current') });
   $('#browse').hidden = rk; $('#rank').hidden = !rk;
@@ -212,7 +218,7 @@ function openSheet(id, draft) {
   $('#sheetIn').innerHTML =
     `<div class="shh"><div class="hd"><span id="shpic">${pic(w, 'big')}</span><div><h2>${esc(w.n)}</h2><p>${esc(w.b)} · ${esc(w.r)} · ${COL[w.c] || ''}</p>
       <input type="file" id="bf" class="vh" accept="image/*" tabindex="-1" aria-hidden="true">
-      <div class="bta"><button class="ghost sm" id="bfbtn">${TH[w.id] ? 'Cambiar foto de la botella' : 'Poner foto de la botella'}</button>${TH[w.id] ? '<button class="ghost sm" id="bfdel">Quitar</button>' : ''}</div></div></div><button class="x" data-close aria-label="Cerrar">×</button></div>
+      <div class="bta"><a class="ghost sm" id="gimg" href="${esc(gimg(w))}" target="_blank" rel="noopener">Buscar foto</a><button class="ghost sm" id="bfbtn">${TH[w.id] ? 'Cambiar foto' : 'Poner foto'}</button>${TH[w.id] ? '<button class="ghost sm" id="bfdel">Quitar</button>' : ''}</div></div></div><button class="x" data-close aria-label="Cerrar">×</button></div>
     <div class="box ${K[me]}"><label for="rng">Tu nota · ${P[me]}</label>
       <div class="big"><button type="button" id="mn" aria-label="Bajar medio punto">−</button><output id="out">${num(d.s)}</output><button type="button" id="pl" aria-label="Subir medio punto">+</button></div>
       <input type="range" id="rng" min="0" max="10" step="0.5" value="${Number(d.s)}">
