@@ -343,7 +343,7 @@ function openSheet(id, draft) {
   const d = draft || { s: mine?.s ?? 7, note: mine?.note || '', y: mine?.y || '' };
   st.draft = d; prDirty = false;
   $('#sheetIn').innerHTML =
-    `<div class="hero${bgOf(w) ? ' has-bg' : ''}" id="hero"${bgOf(w) ? ` style="--bgimg:url('${bgOf(w)}')"` : ''}><button class="x" data-close aria-label="Cerrar">×</button>
+    `<div class="hero${bgOf(w) ? ' has-bg' : ''}" id="hero"${bgOf(w) ? ` style="--bgimg:url('${bgOf(w)}')"` : ''}>${bgOf(w) ? `<div class="bgph" aria-hidden="true"><img id="bgimg" src="${bgOf(w)}" alt=""></div>` : ''}<button class="x" data-close aria-label="Cerrar">×</button>
       <div class="stage"><span id="shpic">${pic(w, 'lg')}</span></div>
       <div class="ht"><span class="eyebrow">${esc(COL[w.c] || '')} · ${esc(w.r)}</span><h2>${esc(w.n)}</h2><p>${esc(w.b)}</p></div>
       <div class="hsc">${pill(w.id, 'hernan')}${pill(w.id, 'baron')}</div>
@@ -728,7 +728,7 @@ async function connect() {
   api.onSnapshot(api.collection(fs, 'bodegas'), s => {
     const m = {}; s.docs.forEach(d => { const x = d.data() || {}; if (validImg(x.img)) m[d.id] = x.img });
     BG = m; const w = st.open && byId(st.open), h = $('#hero');
-    if (w && h) { const u = bgOf(w); h.classList.toggle('has-bg', !!u); h.style.setProperty('--bgimg', u ? `url('${u}')` : 'none') }
+    if (w && h && bgOf(w) !== ($('#bgimg')?.getAttribute('src') || '')) openSheet(w.id, st.draft);
   }, e => console.error(e));
   api.onSnapshot(api.collection(fs, 'prices'), s => {
     const m = {}, ok = v => v === null || (typeof v === 'number' && v >= 0 && v < 100000);
@@ -764,7 +764,7 @@ async function start() {
 }
 start();
 
-const VERSION = 'v17';
+const VERSION = 'v18';
 $('#ver').textContent = `Versión ${VERSION}`;
 // Buscar actualizaciones al abrir la app y cada vez que vuelve a primer plano; si hay una nueva, recargar solo.
 if ('serviceWorker' in navigator) addEventListener('load', async () => {

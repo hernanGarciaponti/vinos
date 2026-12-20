@@ -39,7 +39,7 @@ button,input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--wine2);outline-offset:3px}
 h1,h2,h3{font-family:var(--serif);font-weight:400;letter-spacing:-.01em}
-.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+.vh,.hero.has-bg>.vh{position:absolute;width:1px;height:1px;min-height:0;padding:0;border:0;opacity:0;overflow:hidden;pointer-events:none}
 html,.sb,.band,.tabs a,.fab,.btn,.chips button{transition:background-color .4s var(--ease),background .4s var(--ease),color .4s,border-color .4s,box-shadow .4s}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
@@ -232,10 +232,13 @@ textarea{min-height:90px;resize:vertical;line-height:1.45}
 .hint{text-align:center;font-size:12px;color:var(--mute);margin:-2px 0 2px}
 .hero.has-bg{background:var(--bg)}
 .hero.has-bg{overflow:hidden}
-.hero.has-bg::before{content:"";position:absolute;inset:-12px;background:var(--bgimg) center 30%/cover no-repeat;filter:blur(3px) saturate(1.15);transform:scale(1.04)}
-.hero.has-bg::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(55% 40% at 50% 34%,rgba(0,0,0,.05),transparent 70%),linear-gradient(180deg,rgba(10,5,7,.2) 0,rgba(10,5,7,.38) 45%,rgba(10,5,7,.9) 80%,var(--bg) 100%)}
-.hero.has-bg>*{z-index:1}
-.hero.has-bg>*{position:relative}
+.hero.has-bg::before{content:"";position:absolute;inset:-30px;background:var(--bgimg) center/cover no-repeat;filter:blur(28px) brightness(.55) saturate(1.2)}
+.bgph{position:absolute;left:0;right:0;top:0}
+.hero.has-bg>.bgph{position:absolute;z-index:0}
+.bgph img{display:block;width:100%;height:auto;max-height:380px;object-fit:cover;-webkit-mask-image:linear-gradient(#000 62%,transparent);mask-image:linear-gradient(#000 62%,transparent)}
+.hero.has-bg::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(10,5,7,.12) 0,rgba(10,5,7,0) 18%,rgba(10,5,7,.25) 42%,rgba(10,5,7,.82) 72%,var(--bg) 100%)}
+.hero.has-bg>:not(.bgph){position:relative;z-index:1}
+.hero.has-bg .stage{padding-top:clamp(60px,22vw,120px)}
 .hero.has-bg>.x{position:absolute;background:rgba(0,0,0,.35);border-color:rgba(255,255,255,.2);color:#fff;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .hero.has-bg .ht h2{color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.5)}
 .hero.has-bg .ht p{color:rgba(255,255,255,.78)}
