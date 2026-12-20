@@ -37,6 +37,13 @@ service cloud.firestore {
         && request.resource.data.img is string && request.resource.data.img.size() < 700000
         && request.resource.data.keys().hasOnly(['w', 'who', 'img', 't']);
     }
+    // Foto de la bodega (sale de fondo detrás de la botella)
+    match /bodegas/{id} {
+      allow read, delete: if true;
+      allow create, update: if request.resource.data.img is string && request.resource.data.img.size() < 400000
+        && request.resource.data.b is string && request.resource.data.b.size() <= 80
+        && request.resource.data.keys().hasOnly(['b', 'img', 't']);
+    }
     // Foto de la botella que sale junto al nombre del vino, y su silueta (mask) para recortarla
     match /thumbs/{id} {
       allow read, delete: if true;

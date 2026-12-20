@@ -7,7 +7,13 @@ const P = { hernan: 'Hernán', baron: 'Baron' };
 const K = { hernan: 'h', baron: 'b' };
 const COL = { T: 'Tinto', B: 'Blanco', R: 'Rosado' };
 const TABS = ['rioja', 'ribera', 'blancos', 'todos', 'probados', 'ranking'];
-const num = v => v == null ? '–' : Number(v).toLocaleString('es-ES', { maximumFractionDigits: 1 });
+const num = v => v == null ? '–' : Number(v).toLocaleString('es-ES', { maximumFractionDigits: 2 });
+const r2 = v => Math.round(v * 100) / 100;
+const bslug = b => norm(b).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80);
+// Fotos de bodega incluidas en la app; las que pongáis vosotros se guardan en la base de datos
+const BG0 = { 'pago-de-carraovejas': 'bodegas/pago-de-carraovejas.jpg' };
+let BG = {};
+const bgOf = w => BG[bslug(w.b)] || BG0[bslug(w.b)] || '';
 const day = t => t ? new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 const other = w => w === 'hernan' ? 'baron' : 'hernan';
 const store = {
@@ -162,7 +168,7 @@ ${lines.map((l, i) => `<text x="50" y="${(y0 + i * fz * 1.1).toFixed(1)}" font-s
 }
 let me = store.get('vino.who');
 if (!P[me]) me = null;
-const st = { tab: 'rioja', q: '', filt: 'all', sort: 'bodega', sub: 'all', open: null, draft: null };
+const st = { rk: 'both', tab: 'rioja', q: '', filt: 'all', sort: 'bodega', sub: 'all', open: null, draft: null };
 
 const all = () => base.concat(custom);
 const byId = id => all().find(w => w.id === id);
@@ -293,20 +299,25 @@ function renderRank() {
   const both = ws.filter(w => rt(w.id, 'hernan') && rt(w.id, 'baron'));
   const diff = both.map(w => [w, Math.abs(rt(w.id, 'hernan').s - rt(w.id, 'baron').s)]);
   const agree = diff.length ? Math.round(100 * diff.filter(d => d[1] <= 1).length / diff.length) : null;
-  const top = rated.map(w => [w, avg(w.id)]).sort((a, b) => b[1] - a[1] || a[0].n.localeCompare(b[0].n, 'es')).slice(0, 15);
+  const list = st.rk === 'both'
+    ? both.map(w => [w, r2(avg(w.id))]).sort((a, b) => b[1] - a[1] || a[0].n.localeCompare(b[0].n, 'es'))
+    : ws.filter(w => rt(w.id, st.rk)).map(w => [w, rt(w.id, st.rk).s]).sort((a, b) => b[1] - a[1] || a[0].n.localeCompare(b[0].n, 'es'));
   const dis = diff.filter(d => d[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 5);
   const card = (k, name, x) => `<div class="stat ${k}"><small>${name} · ${x.n} ${x.n === 1 ? 'vino' : 'vinos'}</small><strong>${num(x.a)}</strong><span>${x.top ? 'Favorito: ' + esc(x.top.n) : 'Sin notas aún'}</span></div>`;
   const bars = id => `<div class="bars">${['hernan', 'baron'].map(w => rt(id, w) ? `<div class="${K[w]}" style="width:${rt(id, w).s * 10}%"></div>` : '').join('')}</div>`;
   const zones = {}; rated.forEach(w => { const z = w.c === 'B' && w.r !== 'Rioja' ? 'Blancos (' + w.r + ')' : w.r + (w.c === 'B' ? ' blanco' : ''); (zones[z] = zones[z] || []).push(w) });
   const zavg = (l, w) => { const s = l.map(x => rt(x.id, w)?.s).filter(x => x != null); return s.length ? `${num(s.reduce((a, b) => a + b, 0) / s.length)} <small>(${s.length})</small>` : '<small>–</small>' };
   $('#rank').innerHTML =
-    `<div class="stats">${card('h', 'Hernán', H)}${card('b', 'Baron', B)}<div class="stat"><small>Probados por los dos</small><strong>${both.length}</strong><span>${agree == null ? 'Aún ninguno en común' : `Coincidís (±1 punto) en el ${agree}%`}</span></div></div>` +
-    `<h3>Mejor valorados</h3>` + top.map(([w, a], i) => `<button class="rk" data-id="${esc(w.id)}"><span class="n">${i + 1}</span><span><span class="nm">${esc(w.n)}</span><span class="mt">${esc(w.b)} · ${esc(w.r)} · media ${num(a)}</span></span><span class="pl">${pill(w.id, 'hernan')}${pill(w.id, 'baron')}</span>${bars(w.id)}</button>`).join('') +
-    (dis.length ? `<h3>Donde no estáis de acuerdo</h3>` + dis.map(([w, d]) => `<button class="rk" data-id="${esc(w.id)}"><span class="n">${num(d)}</span><span><span class="nm">${esc(w.n)}</span><span class="mt">${esc(w.b)} · ${num(d)} ${d === 1 ? 'punto' : 'puntos'} de diferencia</span></span><span class="pl">${pill(w.id, 'hernan')}${pill(w.id, 'baron')}</span></button>`).join('') : '') +
+    `<div class="rkseg" role="tablist">${[['both', 'Conjunto'], ['hernan', 'Hernán'], ['baron', 'Baron']].map(([k, t]) => `<button role="tab" data-rk="${k}" aria-selected="${st.rk === k}" class="${k === 'both' ? '' : K[k]}">${t}</button>`).join('')}</div>` +
+    `<p class="rkhelp">${st.rk === 'both' ? 'Media de los dos, solo con los vinos que habéis probado ambos.' : `Los vinos que ha puntuado ${P[st.rk]}, de mejor a peor.`}</p>` +
+    (list.length ? list.map(([w, v], i) => `<button class="rk${i < 3 ? ' top' + (i + 1) : ''}" data-id="${esc(w.id)}"><span class="n">${i + 1}</span>${pic(w, 'xs')}<span><span class="nm">${esc(w.n)}</span><span class="mt">${esc(w.b)}${st.rk === 'both' ? ` · <b class="h">${num(rt(w.id, 'hernan').s)}</b> · <b class="b">${num(rt(w.id, 'baron').s)}</b>` : ' · ' + esc(w.r)}</span></span><span class="sv ${st.rk === 'both' ? '' : K[st.rk]}">${num(v)}</span></button>`).join('')
+      : `<p class="empty">${st.rk === 'both' ? 'Aún no hay vinos que hayáis probado los dos.' : P[st.rk] + ' aún no ha puntuado ningún vino.'}</p>`) +
+    `<h3>Resumen</h3>`+`<div class="stats">${card('h', 'Hernán', H)}${card('b', 'Baron', B)}<div class="stat"><small>Probados por los dos</small><strong>${both.length}</strong><span>${agree == null ? 'Aún ninguno en común' : `Coincidís (±1 punto) en el ${agree}%`}</span></div></div>` +
+    (dis.length ? `<h3>Donde no estáis de acuerdo</h3>` + dis.map(([w, d]) => `<button class="rk" data-id="${esc(w.id)}"><span class="n">${num(d)}</span>${pic(w, 'xs')}<span><span class="nm">${esc(w.n)}</span><span class="mt">${esc(w.b)} · ${num(d)} ${d === 1 ? 'punto' : 'puntos'} de diferencia</span></span><span class="pl">${pill(w.id, 'hernan')}${pill(w.id, 'baron')}</span></button>`).join('') : '') +
     `<h3>Media por zona</h3><div class="zone hd"><span>Zona</span><span>Hernán</span><span>Baron</span></div>` +
     Object.keys(zones).sort((a, b) => zones[b].length - zones[a].length).map(z => `<div class="zone"><span>${esc(z)}</span><span class="h">${zavg(zones[z], 'hernan')}</span><span class="b">${zavg(zones[z], 'baron')}</span></div>`).join('');
 }
-$('#rank').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) openSheet(b.dataset.id) });
+$('#rank').addEventListener('click', e => { const t = e.target.closest('[data-rk]'); if (t) { st.rk = t.dataset.rk; renderRank(); return } const b = e.target.closest('[data-id]'); if (b) openSheet(b.dataset.id) });
 
 /* ---------- vista ---------- */
 function render() {
@@ -332,16 +343,19 @@ function openSheet(id, draft) {
   const d = draft || { s: mine?.s ?? 7, note: mine?.note || '', y: mine?.y || '' };
   st.draft = d; prDirty = false;
   $('#sheetIn').innerHTML =
-    `<div class="hero"><button class="x" data-close aria-label="Cerrar">×</button>
+    `<div class="hero${bgOf(w) ? ' has-bg' : ''}" id="hero"${bgOf(w) ? ` style="--bgimg:url('${bgOf(w)}')"` : ''}><button class="x" data-close aria-label="Cerrar">×</button>
       <div class="stage"><span id="shpic">${pic(w, 'lg')}</span></div>
       <div class="ht"><span class="eyebrow">${esc(COL[w.c] || '')} · ${esc(w.r)}</span><h2>${esc(w.n)}</h2><p>${esc(w.b)}</p></div>
       <div class="hsc">${pill(w.id, 'hernan')}${pill(w.id, 'baron')}</div>
       <input type="file" id="bf" class="vh" accept="image/*" tabindex="-1" aria-hidden="true">
       <div class="bta"><a class="ic" id="gimg" href="${esc(gimg(w))}" target="_blank" rel="noopener">${IC.search}<span>Buscar foto</span></a><button class="ic" id="bfpaste">${IC.paste}<span>Pegar foto</span></button><button class="ic" id="bfbtn">${IC.cam}<span>${TH[w.id] ? 'Cambiar foto' : 'Poner foto'}</span></button>${TH[w.id] ? `<button class="ic" id="bfdel">${IC.del}<span>Quitar</span></button>` : ''}</div>
+      <input type="file" id="bgf" class="vh" accept="image/*" tabindex="-1" aria-hidden="true">
+      <div class="bgrow"><span>Fondo de ${esc(w.b)}</span><a class="ic sm" href="${esc('https://www.google.com/search?tbm=isch&q=' + encodeURIComponent('bodega ' + w.b))}" target="_blank" rel="noopener">${IC.search}<span>Buscar</span></a><button class="ic sm" id="bgpaste">${IC.paste}<span>Pegar</span></button><button class="ic sm" id="bgbtn">${IC.cam}<span>Subir</span></button>${BG[bslug(w.b)] ? `<button class="ic sm" id="bgdel">${IC.del}<span>Quitar</span></button>` : ''}</div>
     </div>
     <div class="box ${K[me]}"><label for="rng">Tu nota · ${P[me]}</label>
-      <div class="big"><button type="button" id="mn" aria-label="Bajar medio punto">−</button><output id="out">${num(d.s)}</output><button type="button" id="pl" aria-label="Subir medio punto">+</button></div>
-      <input type="range" id="rng" min="0" max="10" step="0.5" value="${Number(d.s)}">
+      <div class="big"><button type="button" id="mn" aria-label="Bajar">−</button><input id="out" class="score" inputmode="decimal" autocomplete="off" aria-label="Tu nota, de 0 a 10" value="${num(d.s)}"><button type="button" id="pl" aria-label="Subir">+</button></div>
+      <input type="range" id="rng" min="0" max="10" step="any" value="${Number(d.s)}">
+      <div class="hint">Toca el número para escribir la nota exacta, por ejemplo 6,85</div>
       <div class="unsaved" id="uns"></div>
       <div class="two"><div><label for="txt">Notas de cata</label><textarea id="txt" maxlength="1000" placeholder="Qué te pareció, con qué lo tomaste…"></textarea></div>
       <div><label for="yr">Añada</label><input id="yr" inputmode="numeric" maxlength="4" placeholder="2019" autocomplete="off"></div></div>
@@ -361,10 +375,17 @@ function openSheet(id, draft) {
     ${w.u ? `<button class="rmw" id="rmw">Borrar este vino de la lista</button>` : ''}`;
   $('#txt').value = d.note; $('#yr').value = d.y;
   renderOther(); markDirty(); fillPrice(); fillRange();
-  const sync = () => { st.draft = { s: Number($('#rng').value), note: $('#txt').value, y: $('#yr').value }; $('#out').textContent = num(st.draft.s); fillRange(); markDirty() };
-  $('#rng').addEventListener('input', sync); $('#txt').addEventListener('input', sync); $('#yr').addEventListener('input', sync);
-  const step = v => { const r = $('#rng'); r.value = Math.min(10, Math.max(0, Number(r.value) + v)); sync() };
-  $('#mn').addEventListener('click', () => step(-.5)); $('#pl').addEventListener('click', () => step(.5));
+  // la nota admite hasta dos decimales (6,85); la barra va de 0,05 en 0,05
+  const setS = (v, typed) => { st.draft = { s: r2(Math.min(10, Math.max(0, v))), note: $('#txt').value, y: $('#yr').value }; $('#rng').value = st.draft.s; if (!typed) $('#out').value = num(st.draft.s); fillRange(); markDirty() };
+  const sync = () => setS(st.draft.s);
+  $('#rng').addEventListener('input', e => setS(Math.round(Number(e.target.value) * 20) / 20));
+  $('#out').addEventListener('input', e => { const v = parseFloat(e.target.value.replace(',', '.')); if (!Number.isNaN(v)) setS(v, true) });
+  $('#out').addEventListener('focus', e => e.target.select());
+  $('#out').addEventListener('blur', () => setS(st.draft.s));
+  $('#out').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur() });
+  $('#txt').addEventListener('input', sync); $('#yr').addEventListener('input', sync);
+  const step = v => setS(Math.round((st.draft.s + v) * 20) / 20);
+  $('#mn').addEventListener('click', () => step(-.05)); $('#pl').addEventListener('click', () => step(.05));
   $('#save').addEventListener('click', save);
   $('#del')?.addEventListener('click', unrate);
   $('#rmw')?.addEventListener('click', removeWine);
@@ -372,7 +393,11 @@ function openSheet(id, draft) {
   for (const i of ['#pc', '#pb']) $(i).addEventListener('input', () => { prDirty = true });
   $('#pfbtn').addEventListener('click', () => $('#pf').click());
   $('#bfbtn').addEventListener('click', () => $('#bf').click());
-  $('#bfpaste').addEventListener('click', pasteBottle);
+  $('#bfpaste').addEventListener('click', () => pasteImg(bottlePhoto));
+  $('#bgpaste').addEventListener('click', () => pasteImg(bodegaPhoto));
+  $('#bgbtn').addEventListener('click', () => $('#bgf').click());
+  $('#bgf').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) bodegaPhoto(f) });
+  $('#bgdel')?.addEventListener('click', () => { if (!fs) return; const k = bslug(w.b); api.deleteDoc(api.doc(fs, 'bodegas', k)).catch(fail); delete BG[k]; openSheet(id, st.draft); toast('Fondo quitado') });
   $('#bf').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) bottlePhoto(f) });
   $('#bfdel')?.addEventListener('click', () => { if (!fs) return; api.deleteDoc(api.doc(fs, 'thumbs', id)).catch(fail); delete TH[id]; delete THm[id]; openSheet(id, st.draft); scheduleRefresh(); toast('Vuelve a salir la botella dibujada') });
   $('#pf').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addPhotos(f) });
@@ -538,13 +563,26 @@ async function bottlePhoto(file) {
     toast(t.srcH < 600 ? 'Foto puesta, pero es pequeña: para que se vea perfecta, abre la foto en grande antes de copiarla' : 'Foto de la botella puesta');
   } catch (e) { console.error(e); toast('No se pudo leer la foto') }
 }
+// Foto de la bodega: sale de fondo detrás de la botella en todos sus vinos
+async function bodegaPhoto(file) {
+  if (!fs) { toast('Falta conectar la base de datos'); return }
+  const w = byId(st.open); if (!w) return;
+  try {
+    const im = await loadImg(file), [W, H] = dims(im), k = Math.min(1, 1100 / W), c = canvas(Math.round(W * k), Math.round(H * k));
+    const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height);
+    const img = enc(c, 380000), key = bslug(w.b);
+    BG[key] = img; openSheet(w.id, st.draft);
+    api.setDoc(api.doc(fs, 'bodegas', key), { b: w.b, img, t: Date.now() }).catch(e => { if (e?.code === 'permission-denied') { delete BG[key]; openSheet(w.id, st.draft); toast('Falta actualizar las reglas de Firebase para guardar fotos de bodega') } else fail(e) });
+    toast(W < 700 ? 'Fondo puesto (la foto es pequeña; con una más grande se verá mejor)' : 'Fondo de la bodega puesto');
+  } catch (e) { console.error(e); toast('No se pudo leer la foto') }
+}
 // Pegar una foto copiada (mantener pulsado → Copiar) sin guardarla en el carrete
-async function pasteBottle() {
+async function pasteImg(fn) {
   if (!navigator.clipboard?.read) { toast('Este navegador no deja pegar fotos. Usa «Poner foto».'); return }
   try {
     for (const it of await navigator.clipboard.read()) {
       const t = it.types.find(x => x.startsWith('image/'));
-      if (t) return bottlePhoto(await it.getType(t));
+      if (t) return fn(await it.getType(t));
     }
     toast('No hay ninguna foto copiada. Mantén pulsada la foto y toca «Copiar».');
   } catch (e) { console.warn(e); toast('No se pudo pegar. Mantén pulsada la foto, toca «Copiar» y vuelve a probar.') }
@@ -687,6 +725,11 @@ async function connect() {
     s.docs.forEach(d => { const x = d.data() || {}; if (validImg(x.img)) { m[d.id] = x.img; mm[d.id] = { p: typeof x.p === 'string' ? x.p : '', manual: !!x.manual, mask: validImg(x.mask) ? x.mask : null } } });
     TH = m; THm = mm; scheduleRefresh(); refreshPic();
   }, e => console.error(e));
+  api.onSnapshot(api.collection(fs, 'bodegas'), s => {
+    const m = {}; s.docs.forEach(d => { const x = d.data() || {}; if (validImg(x.img)) m[d.id] = x.img });
+    BG = m; const w = st.open && byId(st.open), h = $('#hero');
+    if (w && h) { const u = bgOf(w); h.classList.toggle('has-bg', !!u); h.style.setProperty('--bgimg', u ? `url('${u}')` : 'none') }
+  }, e => console.error(e));
   api.onSnapshot(api.collection(fs, 'prices'), s => {
     const m = {}, ok = v => v === null || (typeof v === 'number' && v >= 0 && v < 100000);
     s.docs.forEach(d => { const x = d.data() || {}; if (ok(x.copa ?? null) && ok(x.botella ?? null)) m[d.id] = { copa: x.copa ?? null, botella: x.botella ?? null, by: P[x.by] ? x.by : '', t: typeof x.t === 'number' ? x.t : 0 } });
@@ -721,7 +764,7 @@ async function start() {
 }
 start();
 
-const VERSION = 'v16';
+const VERSION = 'v17';
 $('#ver').textContent = `Versión ${VERSION}`;
 // Buscar actualizaciones al abrir la app y cada vez que vuelve a primer plano; si hay una nueva, recargar solo.
 if ('serviceWorker' in navigator) addEventListener('load', async () => {
