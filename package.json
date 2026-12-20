@@ -4,11 +4,9 @@
   "description": "App para puntuar vinos entre Hernán y Baron",
   "scripts": {
     "build:firebase": "esbuild tools/firebase-entry.js --bundle --format=esm --minify --target=es2020 --outfile=vendor/firebase.js",
-    "build:catalogo": "python3 tools/gen.py catalogo.txt wines.json",
-    "build:worker": "esbuild worker/chat.js --bundle --format=esm --minify --target=es2022 --platform=browser --outfile=worker/sumiller.js"
+    "build:catalogo": "python3 tools/gen.py catalogo.txt wines.json"
   },
   "devDependencies": {
-    "@anthropic-ai/sdk": "^1.23.0",
     "esbuild": "0.27.0",
     "firebase": "13.4.0"
   }

@@ -872,7 +872,7 @@ async function start() {
 }
 start();
 
-const VERSION = 'v20';
+const VERSION = 'v21';
 $('#ver').textContent = `Versión ${VERSION}`;
 // Buscar actualizaciones al abrir la app y cada vez que vuelve a primer plano; si hay una nueva, recargar solo.
 if ('serviceWorker' in navigator) addEventListener('load', async () => {

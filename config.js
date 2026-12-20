@@ -9,6 +9,6 @@ export const firebaseConfig = {
   appId: "1:393060979943:web:98bf0d8598407786cfbe42"
 };
 
-// Dirección del sumiller (Cloudflare Worker). Pega aquí la que te da Cloudflare,
+// Dirección del sumiller (Cloudflare Worker con Gemini gratis, ver worker/LEEME.md). Pega aquí la que te da Cloudflare,
 // por ejemplo "https://sumiller.tunombre.workers.dev". Vacío = sumiller desconectado.
 export const chatUrl = "";
