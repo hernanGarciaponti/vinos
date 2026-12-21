@@ -148,6 +148,41 @@ async function sendPush(env, sub, text) {
   return r.status;
 }
 
+// ---- Sugerencias de sitios (bares, restaurantes, tiendas) con Google Places ----
+// Necesita el Secret PLACES_KEY (clave de "Places API (New)" de un proyecto de Google Cloud APARTE del de Gemini).
+// Solo responde a Hernán y Baron: comprueba su sesión de Firebase leyendo Firestore con su token.
+const OK_TOKENS = new Map();
+async function signedIn(token) {
+  const now = Date.now(), t = OK_TOKENS.get(token);
+  if (t && t > now) return true;
+  const r = await fetch(FS + 'sitios?pageSize=1', { headers: { Authorization: 'Bearer ' + token } });
+  if (!r.ok) return false;
+  if (OK_TOKENS.size > 50) OK_TOKENS.clear();
+  OK_TOKENS.set(token, now + 10 * 60 * 1000);
+  return true;
+}
+async function places(env, o, body) {
+  if (!env.PLACES_KEY) return json(o, { error: 'nokey' }, 501);
+  const token = typeof body?.token === 'string' ? body.token : '';
+  const q = typeof body?.q === 'string' ? body.q.trim().slice(0, 80) : '';
+  if (!token || q.length < 2) return json(o, { error: 'Petición no válida' }, 400);
+  if (!(await signedIn(token))) return json(o, { error: 'Sin permiso' }, 403);
+  const lat = Number(body.lat), lng = Number(body.lng), here = isFinite(lat) && isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  const req = { input: q, languageCode: 'es', regionCode: 'es', includeQueryPredictions: false };
+  if (here) { req.locationBias = { circle: { center: { latitude: lat, longitude: lng }, radius: 8000 } }; req.origin = { latitude: lat, longitude: lng } }
+  if (typeof body.session === 'string' && /^[\w-]{8,60}$/.test(body.session)) req.sessionToken = body.session;
+  const r = await fetch('https://places.googleapis.com/v1/places:autocomplete', {
+    method: 'POST', headers: { 'content-type': 'application/json', 'X-Goog-Api-Key': env.PLACES_KEY }, body: JSON.stringify(req)
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) return json(o, { error: d?.error?.message || 'HTTP ' + r.status }, 502);
+  const items = (d.suggestions || []).map(x => x.placePrediction).filter(Boolean).slice(0, 6).map(p => ({
+    pid: p.placeId, name: p.structuredFormat?.mainText?.text || p.text?.text || '', dir: p.structuredFormat?.secondaryText?.text || '',
+    m: typeof p.distanceMeters === 'number' ? p.distanceMeters : null
+  })).filter(x => x.pid && x.name);
+  return json(o, { src: 'google', items });
+}
+
 async function push(env, o, body) {
   if (!env.VAPID_JWK) return json(o, { error: 'Falta VAPID_JWK' }, 500);
   const token = typeof body?.token === 'string' ? body.token : '';
@@ -185,6 +220,7 @@ export default {
     let body;
     try { body = await req.json() } catch { return json(o, { error: 'Petición no válida' }, 400) }
     if (new URL(req.url).pathname.endsWith('/push')) return push(env, o, body);
+    if (new URL(req.url).pathname.endsWith('/places')) return places(env, o, body);
     if (!env.GEMINI_API_KEY) return json(o, { error: 'Falta la clave GEMINI_API_KEY en el Worker.' }, 500);
     const input = clean(body);
     if (!input) return json(o, { error: 'Petición no válida' }, 400);

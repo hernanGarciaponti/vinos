@@ -13,3 +13,14 @@ Si se acaba el cupo de búsquedas en Google, el sumiller sigue respondiendo sin 
 
 ## Avisos (notificaciones)
 En el mismo Worker añade otro Secret: nombre `VAPID_JWK`, valor = el contenido de la clave privada de avisos (archivo aparte, no está en GitHub).
+
+## Sugerencias de sitios con Google Maps (opcional)
+Sin hacer nada, al escribir un sitio salen sugerencias de **OpenStreetMap** (gratis, sin clave), ordenadas por cercanía.
+Si quieres las de **Google Maps** (más completas):
+1. Entra en console.cloud.google.com y crea un **proyecto NUEVO**, distinto del de la clave de Gemini (si activas facturación en el de Gemini, Gemini pasa a ser de pago).
+2. En ese proyecto nuevo activa **Places API (New)**. Google pide una tarjeta para Maps aunque el uso normal entra en su cupo gratis mensual (unas 10.000 búsquedas al mes; vosotros haréis muchas menos).
+3. Por seguridad: en *APIs y servicios → Places API (New) → Cuotas*, baja el límite de peticiones por día (por ejemplo a 200), y en *Facturación → Presupuestos* crea un aviso de 1 €.
+4. *Credenciales → Crear credenciales → Clave de API*. En *Restricciones de API* deja solo **Places API (New)**.
+5. En el Worker: pega otra vez el código entero de **worker/sumiller.js** (*Edit code* → *Deploy*) y añade un Secret con nombre `PLACES_KEY` y la clave como valor.
+
+En cuanto el Worker tenga la clave, la app usa Google sola; si falla o no hay clave, vuelve a OpenStreetMap.

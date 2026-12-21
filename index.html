@@ -611,6 +611,24 @@ dialog[open]{animation:up .5s var(--spring)}
 .fb{background:var(--sunk);border-color:var(--line)}
 .sitr{border-radius:18px}
 
+/* sugerencias de sitios (bares, restaurantes, tiendas) */
+.sug[hidden],.spick[hidden],.lnk[hidden]{display:none}
+.sug{margin-top:8px;border-radius:16px;background:var(--surf);border:1px solid var(--line);box-shadow:0 18px 40px -18px rgba(30,8,14,.45);overflow:hidden;animation:fadein .2s var(--ease)}
+.sgi{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:center;width:100%;text-align:start;padding:10px 12px;background:none;border:0;color:inherit;font:inherit;min-height:56px;position:relative}
+.sgi+.sgi::before{content:"";position:absolute;top:0;left:56px;right:0;height:1px;background:var(--line)}
+.sgi:active{background:var(--sunk)}
+.sgp{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:color-mix(in srgb,var(--wine) 14%,var(--surf));color:var(--wine2)}
+.sgp svg{width:17px;height:17px}
+.sgt b{display:block;font-size:15px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sgt small{display:block;margin-top:2px;font-size:12px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sgn{padding:9px 14px 10px;font-size:11.5px;color:var(--mute);border-top:1px solid var(--line);background:var(--sunk)}
+.sgload::before{content:"";display:inline-block;width:10px;height:10px;margin-right:7px;vertical-align:-1px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .8s linear infinite}
+.spick{display:flex;gap:8px;align-items:center;margin-top:8px;padding:9px 12px;border-radius:12px;background:color-mix(in srgb,var(--wine) 9%,var(--surf));color:var(--wine2);font-size:13px}
+.spick svg{width:16px;height:16px;flex:none}
+a.sitx{display:block;color:inherit;text-decoration:none;min-width:0;-webkit-tap-highlight-color:transparent}
+a.sitx:active{opacity:.7}
+.sitw u{text-decoration:none;color:var(--wine2);font-weight:600;white-space:nowrap}
+
 /* aparición suave al cambiar de pestaña */
 .fade{animation:fadein .38s var(--ease)}
 @keyframes fadein{from{opacity:0;transform:translateY(6px)}}

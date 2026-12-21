@@ -555,22 +555,124 @@ Responde SOLO con un objeto JSON en una línea, sin texto antes ni después y si
 }
 
 /* ---------- dónde lo venden ---------- */
-const sf = { open: false, lat: null, lng: null };
-const siteMap = s => s.lat != null ? `https://www.google.com/maps/search/${encodeURIComponent(s.lugar)}/@${s.lat},${s.lng},17z` : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(s.lugar + (s.zona ? ', ' + s.zona : ''));
+const sf = { open: false, lat: null, lng: null, pick: null, sess: '' };
+// Enlace a Google Maps: con el id de Google va directo a la ficha del sitio; si no, busca nombre + dirección
+const siteMap = s => {
+  if (s.pid) return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(s.lugar) + '&query_place_id=' + encodeURIComponent(s.pid);
+  if (s.lat != null) return `https://www.google.com/maps/search/${encodeURIComponent(s.lugar + (s.dir ? ', ' + s.dir : ''))}/@${s.lat},${s.lng},17z`;
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(s.lugar + (s.dir ? ', ' + s.dir : s.zona ? ', ' + s.zona : ''));
+};
+/* sugerencias de sitios: primero los que ya habéis apuntado, luego los de alrededor (Google si el sumiller tiene la clave, si no OpenStreetMap) */
+const geo = { pos: null, asked: false, denied: false, gOff: false, cache: new Map(), seq: 0, src: '' };
+const metros = m => m == null ? '' : m < 1000 ? `a ${Math.max(10, Math.round(m / 10) * 10)} m` : `a ${num(Math.round(m / 100) / 10)} km`;
+function distM(a, b, c, d) { const R = 6371e3, r = x => x * Math.PI / 180, x = Math.sin(r(c - a) / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(r(d - b) / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)) }
+function askGeo(then) {
+  if (geo.pos || geo.asked || !navigator.geolocation) return;
+  geo.asked = true;
+  navigator.geolocation.getCurrentPosition(p => { geo.pos = { lat: Math.round(p.coords.latitude * 1e5) / 1e5, lng: Math.round(p.coords.longitude * 1e5) / 1e5 }; geo.cache.clear(); then?.() },
+    () => { geo.denied = true; then?.() }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 600000 });
+}
+const normQ = x => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+function savedSug(q) {
+  const n = normQ(q), seen = new Map();
+  for (const s of [...SITES].sort((a, b) => b.t - a.t)) {
+    const k = normQ(s.lugar); if (seen.has(k) || (n && !k.includes(n))) continue;
+    seen.set(k, { name: s.lugar, dir: s.dir || s.zona, zona: s.zona, pid: s.pid, lat: s.lat, lng: s.lng, src: 'saved' });
+  }
+  const l = [...seen.values()];
+  if (geo.pos) for (const x of l) x.m = x.lat != null ? distM(geo.pos.lat, geo.pos.lng, x.lat, x.lng) : null;
+  return l.slice(0, n ? 4 : 3);
+}
+// "Calle Mayor, 5, 28013 Madrid, España" -> zona "Madrid"
+const zonaDe = dir => { const p = dir.split(',').map(x => x.trim().replace(/^\d{5}\s*/, '')).filter(x => x && !/^(españa|spain)$/i.test(x) && !/^\d+$/.test(x)); return p.length ? p[p.length - 1] : '' };
+async function googleSug(q) {
+  const url = (CFG.chatUrl || '').trim(); if (!url || geo.gOff || !auth?.currentUser) return null;
+  try {
+    const token = await auth.currentUser.getIdToken();
+    if (!sf.sess) sf.sess = (crypto.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/[^\w-]/g, '');
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 8000);
+    const r = await fetch(url.replace(/\/+$/, '') + '/places', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: ctl.signal,
+      body: JSON.stringify({ q, token, session: sf.sess, ...(geo.pos ? { lat: geo.pos.lat, lng: geo.pos.lng } : {}) }) });
+    clearTimeout(to);
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !Array.isArray(d.items)) { geo.gOff = true; return null }
+    return d.items.filter(x => typeof x?.name === 'string' && typeof x?.pid === 'string').map(x => {
+      const dir = String(x.dir || '').replace(/,\s*(España|Spain)$/i, '');
+      return { name: x.name.slice(0, 80), dir: dir.slice(0, 120), zona: zonaDe(dir).slice(0, 60), pid: x.pid.slice(0, 300), lat: null, lng: null, m: typeof x.m === 'number' ? x.m : null, src: 'google' };
+    });
+  } catch (e) { geo.gOff = true; return null }
+}
+const POI = new Set(['amenity', 'shop', 'tourism', 'leisure', 'craft', 'club']);
+async function osmSug(q) {
+  let u = 'https://photon.komoot.io/api/?limit=15&q=' + encodeURIComponent(q);
+  u += geo.pos ? `&lat=${geo.pos.lat}&lon=${geo.pos.lng}&zoom=14&location_bias_scale=0.1` : '&countrycode=ES';
+  const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status);
+  const d = await r.json();
+  const l = (d.features || []).map(f => {
+    const p = f.properties || {}, c = f.geometry?.coordinates || [];
+    if (!p.name || typeof c[1] !== 'number') return null;
+    const calle = [p.street, p.housenumber].filter(Boolean).join(' '), barrio = p.district || p.locality || '', ciudad = p.city || p.county || '';
+    const lat = Math.round(c[1] * 1e5) / 1e5, lng = Math.round(c[0] * 1e5) / 1e5;
+    return { name: String(p.name).slice(0, 80), dir: [calle, barrio, ciudad].filter(Boolean).join(', ').slice(0, 120), zona: [barrio, ciudad].filter(Boolean).join(', ').slice(0, 60),
+      pid: '', lat, lng, m: geo.pos ? distM(geo.pos.lat, geo.pos.lng, lat, lng) : null, poi: POI.has(p.osm_key), src: 'osm' };
+  }).filter(Boolean);
+  let out = l.filter(x => x.poi); if (!out.length) out = l;
+  // si hay alguno cerca (menos de 40 km), fuera los de otras provincias
+  const cerca = out.filter(x => x.m != null && x.m < 40000); if (cerca.length) out = cerca;
+  return out.sort((a, b) => (a.m ?? 1e9) - (b.m ?? 1e9)).slice(0, 6);
+}
+async function placeSug(q) {
+  const k = q.toLowerCase(); if (geo.cache.has(k)) return geo.cache.get(k);
+  let l = await googleSug(q), src = 'google';
+  if (!l) { l = await osmSug(q); src = 'osm' }
+  const res = { l, src }; geo.cache.set(k, res); return res;
+}
+function showSug(items, note) {
+  const box = $('#sug'); if (!box) return;
+  if (!items.length && !note) { box.hidden = true; box.innerHTML = ''; return }
+  box.innerHTML = items.map((x, i) => `<button type="button" class="sgi" role="option" data-sg="${i}"><span class="sgp">${x.src === 'saved' ? IC.pin : IC.search}</span><span class="sgt"><b>${esc(x.name)}</b><small>${esc([metros(x.m), x.src === 'saved' ? 'Ya apuntado' : '', x.dir].filter(Boolean).join(' · '))}</small></span></button>`).join('')
+    + (note ? `<div class="sgn">${note}</div>` : '');
+  box.hidden = false; sf.items = items;
+}
+let sgT;
+function findSug() {
+  const inp = $('#sl'); if (!inp) return;
+  const q = inp.value.trim().replace(/\s+/g, ' '), mine = savedSug(q), seq = ++geo.seq;
+  clearTimeout(sgT);
+  if (q.length < 2) { showSug(mine, ''); return }
+  showSug(mine, '<span class="sgload">Buscando sitios cerca…</span>');
+  sgT = setTimeout(async () => {
+    try {
+      const { l, src } = await placeSug(q); if (seq !== geo.seq || !$('#sug')) return;
+      const seen = new Set(mine.map(x => normQ(x.name))), more = l.filter(x => !seen.has(normQ(x.name)));
+      const by = src === 'google' ? 'Sugerencias de Google Maps' : 'Sugerencias de © OpenStreetMap';
+      const where = geo.pos ? 'cerca de ti' : geo.denied ? 'en España (activa la ubicación para ver los de cerca)' : 'en España';
+      showSug([...mine, ...more], more.length ? `${by} · ${where}` : `No encuentro «${esc(q)}» ${where}. Puedes guardarlo igualmente con ese nombre.`);
+    } catch (e) { if (seq === geo.seq) showSug(mine, 'No se pueden buscar sitios ahora. Puedes escribirlo a mano.') }
+  }, 280);
+}
+function pickSug(x) {
+  sf.pick = x;
+  $('#sl').value = x.name; if (x.zona) $('#sz').value = x.zona;
+  if (x.lat != null) { sf.lat = x.lat; sf.lng = x.lng }
+  $('#sug').hidden = true;
+  const pk = $('#spick'); if (pk) { pk.hidden = false; pk.innerHTML = `${IC.pin}<span>${esc(x.dir || x.zona || 'Sitio elegido')}</span>` }
+  const g = $('#sgeo'); if (g) g.hidden = x.lat != null || !!x.pid;
+}
 function renderSit() {
   const box = $('#sit'), w = byId(st.open); if (!box || !w) return;
   const l = SITES.filter(s => s.w === w.id).sort((a, b) => b.t - a.t);
-  const known = [...new Set(SITES.map(s => s.lugar))].sort((a, b) => a.localeCompare(b, 'es'));
   const zonas = [...new Set(SITES.map(s => s.zona).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
   box.innerHTML = `<label>Dónde lo venden</label>
-    ${l.length ? `<div class="sits">${l.map(s => `<div class="sitr"><a class="sitm" href="${esc(siteMap(s))}" target="_blank" rel="noopener" aria-label="Ver ${esc(s.lugar)} en el mapa">${IC.pin}</a>
-      <div class="sitx"><b>${esc(s.lugar)}</b>${s.zona ? `<small>${esc(s.zona)}</small>` : ''}
+    ${l.length ? `<div class="sits">${l.map(s => `<div class="sitr"><a class="sitm" href="${esc(siteMap(s))}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">${IC.pin}</a>
+      <a class="sitx" href="${esc(siteMap(s))}" target="_blank" rel="noopener" aria-label="${esc(s.lugar)}: abrir en Google Maps"><b>${esc(s.lugar)}</b>${s.dir || s.zona ? `<small>${esc(s.dir || s.zona)}</small>` : ''}
       <div class="sitt">${s.copa ? `<span class="tg copa">Copa${s.pc != null ? ' · ' + eur(s.pc) : ''}</span>` : ''}${s.botella ? `<span class="tg bot">Botella${s.pb != null ? ' · ' + eur(s.pb) : ''}</span>` : ''}</div>
-      <small class="sitw">${esc(P[s.who] || '')} · ${day(s.t)}</small></div>
+      <small class="sitw">${esc(P[s.who] || '')} · ${day(s.t)} · <u>Ver en el mapa</u></small></a>
       <button type="button" class="sitdel" data-sdel="${esc(s.id)}" aria-label="Quitar ${esc(s.lugar)}">${IC.del}</button></div>`).join('')}</div>`
       : `<small class="mt0">Aún no habéis apuntado ningún sitio. Cuando lo veáis en un bar o una tienda, añadidlo aquí.</small>`}
     ${sf.open ? `<form class="sitf" id="sitf" novalidate>
-      <div class="fld"><label class="lb" for="sl">Sitio</label><input id="sl" list="sitlist" maxlength="80" placeholder="Ej. Bar Debla" autocomplete="off" required><datalist id="sitlist">${known.map(k => `<option value="${esc(k)}">`).join('')}</datalist></div>
+      <div class="fld sfind"><label class="lb" for="sl">Sitio</label><input id="sl" maxlength="80" placeholder="Escribe: bar, restaurante, vinoteca…" autocomplete="off" autocapitalize="sentences" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-controls="sug" required>
+        <div class="sug" id="sug" role="listbox" hidden></div><div class="spick" id="spick" hidden></div></div>
       <div class="fld"><label class="lb" for="sz">Ciudad o barrio (opcional)</label><input id="sz" list="sitz" maxlength="60" placeholder="Ej. Madrid, Chamberí" autocomplete="off"><datalist id="sitz">${zonas.map(k => `<option value="${esc(k)}">`).join('')}</datalist></div>
       <div class="sopt"><label class="tgl"><input type="checkbox" id="scopa" checked><span>En copa</span></label><input id="spc" inputmode="decimal" placeholder="€ copa" autocomplete="off" aria-label="Precio de la copa"></div>
       <div class="sopt"><label class="tgl"><input type="checkbox" id="sbot"><span>La botella</span></label><input id="spb" inputmode="decimal" placeholder="€ botella" autocomplete="off" aria-label="Precio de la botella"></div>
@@ -579,11 +681,24 @@ function renderSit() {
       <div class="acts"><button class="btn" type="submit">Guardar sitio</button><button class="ghost" type="button" id="scan">Cancelar</button></div>
     </form>` : `<div class="acts"><button class="ghost" type="button" id="sadd">+ Añadir sitio</button></div>`}`;
 }
+function sugEvents() {
+  const inp = $('#sl'); if (!inp) return;
+  inp.addEventListener('focus', () => { askGeo(() => { if (document.activeElement === inp) findSug() }); findSug() });
+  inp.addEventListener('input', () => {
+    if (sf.pick && inp.value.trim() !== sf.pick.name) { sf.pick = null; const pk = $('#spick'); if (pk) pk.hidden = true; const g = $('#sgeo'); if (g) g.hidden = false }
+    findSug();
+  });
+  inp.addEventListener('keydown', e => { if (e.key === 'Escape') $('#sug').hidden = true; if (e.key === 'Enter') { e.preventDefault(); inp.blur() } });
+  inp.addEventListener('blur', () => setTimeout(() => { const b = $('#sug'); if (b && !b.contains(document.activeElement)) b.hidden = true }, 180));
+  // que tocar una sugerencia no cierre el teclado antes de elegirla
+  $('#sug').addEventListener('pointerdown', e => e.preventDefault());
+}
 function sitEvents() {
   $('#sit').addEventListener('click', e => {
     const t = e.target.closest('button'); if (!t) return;
-    if (t.id === 'sadd') { sf.open = true; sf.lat = sf.lng = null; renderSit(); setTimeout(() => $('#sl')?.focus(), 50); return }
+    if (t.id === 'sadd') { sf.open = true; sf.lat = sf.lng = null; sf.pick = null; sf.sess = ''; renderSit(); sugEvents(); setTimeout(() => $('#sl')?.focus(), 50); return }
     if (t.id === 'scan') { sf.open = false; renderSit(); return }
+    if (t.dataset.sg != null) { const x = sf.items?.[Number(t.dataset.sg)]; if (x) pickSug(x); return }
     if (t.id === 'sgeo') {
       if (sf.lat != null) { sf.lat = sf.lng = null; t.textContent = '📍 Estoy aquí: guardar mi ubicación'; return }
       if (!navigator.geolocation) { toast('Este móvil no deja usar la ubicación'); return }
@@ -610,6 +725,10 @@ function sitEvents() {
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     const d = { w: w.id, lugar: lugar.slice(0, 80), zona: zona.slice(0, 60), copa, botella, pc: copa ? pc : null, pb: botella ? pb : null, who: me, t: Date.now() };
     if (sf.lat != null) { d.lat = sf.lat; d.lng = sf.lng }
+    const pk = sf.pick && sf.pick.name === lugar ? sf.pick : null;
+    if (pk?.pid) d.pid = pk.pid;
+    if (pk?.dir) d.dir = pk.dir.slice(0, 120);
+    sf.sess = '';
     SITES.push({ id, ...d }); sf.open = false; renderSit(); toast('Sitio guardado');
     api.setDoc(api.doc(fs, 'sitios', id), d).catch(e => { if (e?.code === 'permission-denied') toast('Falta actualizar las reglas de Firebase para guardar sitios'); else fail(e) });
   });
@@ -1086,7 +1205,7 @@ function listen() {
   }, e => console.error(e));
   api.onSnapshot(api.collection(fs, 'sitios'), s => {
     const pn = v => typeof v === 'number' && v >= 0 && v < 100000 ? v : null;
-    SITES = s.docs.map(d => { const x = d.data() || {}; return typeof x.w === 'string' && typeof x.lugar === 'string' && x.lugar ? { id: d.id, w: x.w, lugar: x.lugar, zona: typeof x.zona === 'string' ? x.zona : '', copa: !!x.copa, botella: !!x.botella, pc: pn(x.pc), pb: pn(x.pb), lat: typeof x.lat === 'number' ? x.lat : null, lng: typeof x.lng === 'number' ? x.lng : null, who: x.who, t: typeof x.t === 'number' ? x.t : 0 } : null }).filter(Boolean);
+    SITES = s.docs.map(d => { const x = d.data() || {}; return typeof x.w === 'string' && typeof x.lugar === 'string' && x.lugar ? { id: d.id, w: x.w, lugar: x.lugar, zona: typeof x.zona === 'string' ? x.zona : '', copa: !!x.copa, botella: !!x.botella, pc: pn(x.pc), pb: pn(x.pb), lat: typeof x.lat === 'number' ? x.lat : null, lng: typeof x.lng === 'number' ? x.lng : null, pid: typeof x.pid === 'string' ? x.pid : '', dir: typeof x.dir === 'string' ? x.dir : '', who: x.who, t: typeof x.t === 'number' ? x.t : 0 } : null }).filter(Boolean);
     scheduleRefresh();
   }, e => console.error(e));
   api.onSnapshot(api.collection(fs, 'prices'), s => {
@@ -1398,7 +1517,7 @@ async function start() {
 }
 start();
 
-const VERSION = 'v30';
+const VERSION = 'v31';
 $('#ver').textContent = `Versión ${VERSION}`;
 // Buscar actualizaciones al abrir la app y cada vez que vuelve a primer plano; si hay una nueva, recargar solo.
 if ('serviceWorker' in navigator) addEventListener('load', async () => {
