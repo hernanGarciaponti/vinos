@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v38';
+const APPV = 'v39';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -541,28 +541,66 @@ function localPF(w) {
   p.notas = [...sc].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([t]) => t);
   return { p, n: nb.length, from: nb.slice(0, 3).map(([x]) => x.n) };
 }
+/* Parecido "de sabor": perfil (cuerpo, tanino, dulzor, acidez y toques), precio de la botella y, un poco, zona/crianza/uva */
+const DIMS = ['cuerpo', 'tanino', 'dulce', 'acidez'];
+const profOf = w => PF[w.id] || guessPF(w);
+// precio de la botella: el que habéis puesto o, si no, el de los sitios donde lo venden
+const priceOf = w => { const p = PR[w.id]?.botella; if (p > 0) return p; const l = SITES.filter(x => x.w === w.id && x.pb > 0).map(x => x.pb).sort((a, b) => a - b); return l.length ? l[l.length >> 1] : null };
+function taste(w, x, pw) {
+  if (w.id === x.id || w.c !== x.c) return null;
+  const px = profOf(x); let d = 0, n = 0;
+  for (const k of DIMS) { const a = pw[k], b = px[k]; if (typeof a === 'number' && typeof b === 'number') { d += Math.abs(a - b); n++ } }
+  const fl = n ? 1 - Math.min(1, d / n / 30) : 0;                     // 1 = igual de cuerpo, acidez…; 0 = 30 puntos o más de diferencia de media
+  const fa = new Set((pw.notas || []).map(famOf).filter(Boolean)), fb = new Set((px.notas || []).map(famOf).filter(Boolean));
+  let fc = 0; fa.forEach(f => { if (fb.has(f)) fc++ });
+  const nt = fa.size && fb.size ? fc / Math.max(fa.size, fb.size) : 0;  // toques de la misma familia (fruta negra, madera…)
+  const pa = priceOf(w), pb = priceOf(x);
+  const pr = pa && pb ? 1 - Math.min(1, Math.abs(Math.log(pa / pb)) / Math.log(2)) : null; // 1 = mismo precio; 0 = el doble o la mitad
+  const base = Math.max(-1, Math.min(6, sim(w, x)));
+  const score = 3 * fl + 1.5 * nt + (pr == null ? (pa ? -.3 : 0) : 2 * pr) + .35 * base + (PF[x.id] ? .2 : 0);
+  return { x, score, fl, nt, pr, pb, px, real: !!PF[x.id] };
+}
 // Qué nota le pondría cada uno, según lo que ha puntuado a vinos parecidos (como el «Match for You» de Vivino)
 function predict(w, who) {
-  const mine = all().filter(x => rt(x.id, who)); if (mine.length < 3) return null;
+  const mine = all().filter(x => rt(x.id, who)); if (mine.length < 2) return null;
   const mean = mine.reduce((a, x) => a + rt(x.id, who).s, 0) / mine.length;
-  const nb = near(w, x => rt(x.id, who), 8).filter(([, s]) => s >= 2); if (nb.length < 1) return null;
-  let a = 0, ww = 1.5; for (const [x, s] of nb) { a += (rt(x.id, who).s - mean) * s; ww += s }
-  return { v: Math.max(0, Math.min(10, mean + a / ww)), n: nb.length, mean };
+  const pw = PF[w.id] || localPF(w)?.p || guessPF(w);
+  let a = 0, ww = 1, n = 0;
+  for (const x of mine) {
+    const t = taste(w, x, pw); if (!t) continue;
+    const k = Math.max(0, t.score) ** 2 / 10; if (!k) continue;           // los muy parecidos pesan mucho más
+    a += (rt(x.id, who).s - mean) * k; ww += k; if (t.score >= 3.5) n++;
+  }
+  return { v: Math.max(0, Math.min(10, mean + a / ww)), n, mean, conf: n >= 3 ? 'alta' : n >= 1 ? 'media' : 'baja' };
 }
 const pTxt = v => num(Math.round(v * 10) / 10);
 function renderAna() {
   const box = $('#ana'), w = byId(st.open); if (!box || !w) return;
   const pr = ['hernan', 'baron'].filter(k => !rt(w.id, k)).map(k => [k, predict(w, k)]).filter(([, x]) => x);
-  const sims = near(w, () => true, 14).map(([x, s]) => [x, s + (R[x.id] ? .6 : 0)]).sort((a, b) => b[1] - a[1]);
-  const pick = [], perB = {}; for (const [x] of sims) { const k = norm(x.b); if ((perB[k] = (perB[k] || 0) + 1) > 2) continue; pick.push(x); if (pick.length === 4) break }
+  // 3 vinos parecidos de sabor y precio (uno por bodega, para que sean alternativas de verdad)
+  const pw = PF[w.id] || localPF(w)?.p || guessPF(w);
+  const ts = all().map(x => taste(w, x, pw)).filter(Boolean).sort((a, b) => b.score - a.score);
+  const pick = [], seenB = new Set();
+  for (const t of ts) { const k = norm(t.x.b); if (seenB.has(k)) continue; seenB.add(k); pick.push(t); if (pick.length === 3) break }
   if (!pr.length && !pick.length) { box.hidden = true; return }
   box.hidden = false;
+  const why = t => {
+    const r = [], lb = { cuerpo: 'cuerpo', tanino: 'tanino', acidez: 'acidez', dulce: 'dulzor' };
+    const eq = DIMS.filter(k => typeof pw[k] === 'number' && typeof t.px[k] === 'number' && Math.abs(pw[k] - t.px[k]) <= 8 && (k !== 'dulce' || pw[k] > 30)).map(k => lb[k]);
+    if (eq.length) r.push((eq.length > 1 ? 'Mismo ' + eq.slice(0, -1).join(', ') + ' y ' + eq.at(-1) : 'Mismo ' + eq[0]).replace('Mismo acidez', 'Misma acidez'));
+    else if (t.fl >= .6) r.push('Sabor parecido');
+    const tq = (pw.notas || []).filter(n => (t.px.notas || []).includes(n)).slice(0, 2); if (tq.length) r.push(tq.join(' y ').toLowerCase());
+    if (t.pb) r.push(`botella ${eur(t.pb)}${t.pr != null && t.pr >= .7 ? ' (precio parecido)' : ''}`);
+    return r.join(' · ');
+  };
+  const ctxt = { alta: '', media: ' · aún pocos parecidos', baja: ' · estimación con pocos datos' };
   box.innerHTML = (pr.length ? `<label>Lo que os parecería</label><div class="pred">${pr.map(([k, x]) => {
       const d = x.v - x.mean, yo = k === me, su = yo ? 'tu' : 'su';
       const tag = d >= .6 ? `Muy de ${su} estilo` : d >= .15 ? (yo ? 'Te pega' : 'Le pega') : d <= -.6 ? `Poco de ${su} estilo` : d <= -.15 ? `Regular para ${su} gusto` : `En ${su} media`;
-      return `<div class="prd ${K[k]}"><b>≈ ${pTxt(x.v)}</b><span><strong>${yo ? 'A ti' : 'A ' + P[k]}</strong> · ${tag}</span><small>Según ${x.n} ${x.n === 1 ? 'vino parecido' : 'vinos parecidos'} que ${yo ? 'has' : 'ha'} puntuado</small></div>` }).join('')}</div>` : '')
-    + (pick.length ? `<label class="simh">Vinos parecidos</label><div class="sims">${pick.map(x => `<button type="button" class="simr" data-sim="${esc(x.id)}"><span class="tx"><span class="nm">${esc(x.n)}</span><span class="mt">${esc(x.b)} · ${esc(x.r)}</span></span><span class="scs">${R[x.id] ? pill(x.id, 'hernan') + pill(x.id, 'baron') : '<span class="sc0">Por catar</span>'}</span></button>`).join('')}</div>` : '')
-    + `<small class="anaf">Calculado en el móvil comparando bodega, zona, crianza, uva, precio y nombre.</small>`;
+      const base = x.n ? `Según ${x.n} ${x.n === 1 ? 'vino parecido' : 'vinos parecidos'} que ${yo ? 'has' : 'ha'} puntuado` : `Según ${yo ? 'tus notas' : 'sus notas'} (${yo ? 'tu' : 'su'} media es ${pTxt(x.mean)})`;
+      return `<div class="prd ${K[k]}"><b>≈ ${pTxt(x.v)}</b><span><strong>${yo ? 'A ti' : 'A ' + P[k]}</strong> · ${tag}</span><small>${base}${ctxt[x.conf]}</small></div>` }).join('')}</div>` : '')
+    + (pick.length ? `<label class="simh">Vinos parecidos</label><div class="sims">${pick.map(t => `<button type="button" class="simr" data-sim="${esc(t.x.id)}"><span class="tx"><span class="nm">${esc(t.x.n)}</span><span class="mt">${esc(t.x.b)} · ${esc(t.x.r)}</span><span class="why">${esc(why(t))}</span></span><span class="scs">${R[t.x.id] ? pill(t.x.id, 'hernan') + pill(t.x.id, 'baron') : '<span class="sc0">Por catar</span>'}</span></button>`).join('')}</div>` : '')
+    + `<small class="anaf">Calculado en el móvil con el perfil de sabor (cuerpo, tanino, acidez, dulzor y toques), el precio de la botella y vuestras notas.</small>`;
 }
 
 function renderPerf() {
