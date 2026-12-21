@@ -639,6 +639,23 @@ a.sitx:active{opacity:.7}
 .slink .lnk{margin:0;padding:0;font-size:13px;flex:none}
 .surlw[hidden],#surlw[hidden]{display:none}
 
+/* ubicación de las fotos */
+.pt{position:relative}
+.ptl{position:absolute;right:6px;bottom:6px;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.ptl svg{width:14px;height:14px}
+.phloc{margin-top:12px;font-size:14px}
+.pvloc{margin-top:12px}
+.pvl{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:center;padding:12px;border-radius:16px;background:var(--sunk);border:1px solid var(--line);color:inherit;text-decoration:none}
+.pvl>svg{width:40px;height:40px;padding:9px;border-radius:12px;background:color-mix(in srgb,var(--wine) 16%,var(--surf));color:var(--wine2)}
+.pvl b{display:block;font-size:16px;line-height:1.25}
+.pvl small{display:block;margin-top:2px;font-size:12.5px;color:var(--mute)}
+.pvl small.pvgo{color:var(--wine2);font-weight:600}
+.pvmap{margin-top:10px;height:170px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--sunk)}
+.pvmap iframe{display:block;width:100%;height:100%;border:0}
+.pvw{display:block;margin-top:8px;font-size:12.5px;color:var(--mute)}
+.pvw svg{width:14px;height:14px;vertical-align:-2px}
+.pve input{width:100%}
+
 /* aparición suave al cambiar de pestaña */
 .fade{animation:fadein .38s var(--ease)}
 @keyframes fadein{from{opacity:0;transform:translateY(6px)}}
@@ -732,6 +749,7 @@ a.sitx:active{opacity:.7}
 <dialog id="pv" aria-label="Foto"><div class="sh">
   <div class="shh"><div><p id="pvcap"></p></div><button type="button" class="x" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
   <img id="pvimg" alt="Foto del vino">
+  <div class="pvloc" id="pvloc"></div>
   <div class="acts"><button class="btn" id="pvcov">Usar como foto del vino</button><button class="ghost" id="pvdel">Borrar foto</button></div>
 </div></dialog>
 

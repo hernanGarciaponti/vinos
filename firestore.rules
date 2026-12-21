@@ -42,7 +42,22 @@ service cloud.firestore {
       allow create: if signed() && request.resource.data.who == me()
         && request.resource.data.w is string
         && request.resource.data.img is string && request.resource.data.img.size() < 700000
-        && request.resource.data.keys().hasOnly(['w', 'who', 'img', 't']);
+        && fotoSitio(request.resource.data)
+        && request.resource.data.keys().hasOnly(['w', 'who', 'img', 't', 'tk', 'lat', 'lng', 'lugar', 'dir']);
+      // cambiar o quitar dónde se hizo (la foto, el autor y la fecha no se tocan)
+      allow update: if signed()
+        && request.resource.data.w == resource.data.w && request.resource.data.who == resource.data.who
+        && request.resource.data.img == resource.data.img && request.resource.data.get('t', null) == resource.data.get('t', null)
+        && request.resource.data.get('tk', null) == resource.data.get('tk', null)
+        && fotoSitio(request.resource.data)
+        && request.resource.data.keys().hasOnly(['w', 'who', 'img', 't', 'tk', 'lat', 'lng', 'lugar', 'dir']);
+    }
+    function fotoSitio(d) {
+      return (d.get('lat', null) == null || (d.lat is number && d.lat >= -90 && d.lat <= 90))
+        && (d.get('lng', null) == null || (d.lng is number && d.lng >= -180 && d.lng <= 180))
+        && (d.get('tk', null) == null || d.tk is number)
+        && (d.get('lugar', null) == null || (d.lugar is string && d.lugar.size() <= 80))
+        && (d.get('dir', null) == null || (d.dir is string && d.dir.size() <= 120));
     }
     // Foto de la bodega (sale de fondo detrás de la botella)
     match /bodegas/{id} {

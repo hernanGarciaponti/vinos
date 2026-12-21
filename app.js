@@ -17,6 +17,7 @@ const BG0 = { 'pago-de-carraovejas': 'bodegas/pago-de-carraovejas.jpg' };
 let BG = {};
 const bgOf = w => BG[bslug(w.b)] || BG0[bslug(w.b)] || '';
 const day = t => t ? new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+const hora = t => t ? new Date(t).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '';
 const other = w => w === 'hernan' ? 'baron' : 'hernan';
 const store = {
   get: k => { try { return localStorage.getItem(k) } catch (e) { return null } },
@@ -860,6 +861,7 @@ function openSheet(id, draft) {
       <div class="phs" id="phs"></div><small id="phinfo"></small>
       <input type="file" id="pf" class="vh" accept="image/*" multiple tabindex="-1" aria-hidden="true">
       <div class="acts"><button class="btn" id="pfbtn">+ Subir fotos</button></div>
+      <label class="tgl phloc"><input type="checkbox" id="phloc"${phLocOn() ? ' checked' : ''}><span>Guardar la ubicación de la foto</span></label>
     </div>
     ${w.u ? `<button class="rmw" id="rmw">Borrar este vino de la lista</button>` : ''}`;
   $('#txt').value = d.note; $('#yr').value = d.y;
@@ -883,6 +885,7 @@ function openSheet(id, draft) {
   $('#prsave').addEventListener('click', savePrice);
   for (const i of ['#pc', '#pb']) $(i).addEventListener('input', () => { prDirty = true });
   $('#pfbtn').addEventListener('click', () => $('#pf').click());
+  $('#phloc').addEventListener('change', e => store.set('vino.phloc', e.target.checked ? '1' : '0'));
   $('#bodlink').addEventListener('click', () => { $('#sheet').close(); openBod(w.b) });
   $('#pf').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addPhotos(f) });
   $('#phs').addEventListener('click', e => { const b = e.target.closest('[data-pi]'); if (b) openPhoto(Number(b.dataset.pi)) });
@@ -919,14 +922,17 @@ function watchPhotos(id) {
   ph = []; renderPhotos();
   if (!fs) return;
   unPh = api.onSnapshot(api.query(api.collection(fs, 'photos'), api.where('w', '==', id)), s => {
-    ph = s.docs.map(d => { const x = d.data() || {}; return validImg(x.img) && P[x.who] ? { id: d.id, w: id, who: x.who, img: x.img, t: typeof x.t === 'number' ? x.t : 0 } : null })
-      .filter(Boolean).sort((a, b) => b.t - a.t);
+    ph = s.docs.map(d => { const x = d.data() || {}; if (!validImg(x.img) || !P[x.who]) return null;
+      const ok = typeof x.lat === 'number' && typeof x.lng === 'number' && Math.abs(x.lat) <= 90 && Math.abs(x.lng) <= 180;
+      return { id: d.id, w: id, who: x.who, img: x.img, t: typeof x.t === 'number' ? x.t : 0, tk: typeof x.tk === 'number' ? x.tk : null,
+        lat: ok ? x.lat : null, lng: ok ? x.lng : null, lugar: typeof x.lugar === 'string' ? x.lugar : '', dir: typeof x.dir === 'string' ? x.dir : '' } })
+      .filter(Boolean).sort((a, b) => (b.tk || b.t) - (a.tk || a.t));
     renderPhotos();
   }, e => { console.error(e); const i = $('#phinfo'); if (i) i.textContent = 'No se pueden leer las fotos. Revisa que las reglas nuevas de Firestore estén publicadas.' });
 }
 function renderPhotos() {
   const e = $('#phs'), i = $('#phinfo'); if (!e) return;
-  e.innerHTML = ph.map((p, n) => `<button class="pt" data-pi="${n}" aria-label="Ver foto de ${P[p.who]}"><img src="${p.img}" alt="" decoding="async"></button>`).join('');
+  e.innerHTML = ph.map((p, n) => `<button class="pt" data-pi="${n}" aria-label="Ver foto de ${P[p.who]}${p.lugar ? ' en ' + esc(p.lugar) : ''}"><img src="${p.img}" alt="" decoding="async">${p.lat != null ? `<span class="ptl" aria-hidden="true">${IC.pin}</span>` : ''}</button>`).join('');
   if (i && !i.dataset.busy) i.textContent = ph.length ? `${ph.length} ${ph.length === 1 ? 'foto' : 'fotos'}. Toca una para verla en grande.` : 'Todavía no hay fotos de este vino.';
 }
 async function loadImg(src) {
@@ -985,17 +991,84 @@ const setThumb = (w, t, p, manual) => {
   const no = e => e?.code === 'permission-denied';
   return put(t.big, t.mask).catch(e => { if (!no(e)) throw e; return t.mask ? put(t.big) : Promise.reject(e) })
     .catch(e => { if (!no(e)) throw e; return put(t.small) }).catch(fail);
-};async function addPhotos(files) {
+};
+/* ---------- dónde y cuándo se hizo cada foto ---------- */
+// Lee del archivo JPEG la fecha en que se hizo y, si el móvil la dejó, la posición GPS
+async function readExif(file) {
+  try {
+    const v = new DataView(await file.slice(0, 256 * 1024).arrayBuffer());
+    if (v.getUint16(0) !== 0xFFD8) return {};
+    let o = 2;
+    while (o + 4 < v.byteLength) {
+      const mk = v.getUint16(o), len = v.getUint16(o + 2);
+      if (mk === 0xFFE1 && v.getUint32(o + 4) === 0x45786966) {
+        const T = o + 10, le = v.getUint16(T) === 0x4949, u16 = x => v.getUint16(T + x, le), u32 = x => v.getUint32(T + x, le);
+        const ifd = at => { const n = u16(at), m = {}; for (let i = 0; i < n; i++) { const e = at + 2 + i * 12; m[u16(e)] = { ty: u16(e + 2), n: u32(e + 4), at: e + 8 } } return m };
+        const str = en => { const off = en.n > 4 ? u32(en.at) : en.at; let r = ''; for (let i = 0; i < en.n - 1; i++) r += String.fromCharCode(v.getUint8(T + off + i)); return r.trim() };
+        const rat = (en, i) => { const off = u32(en.at) + i * 8, d = u32(off + 4); return d ? u32(off) / d : 0 };
+        const out = {}, i0 = ifd(u32(4));
+        if (i0[0x8769]) { const ex = ifd(u32(i0[0x8769].at)), dt = ex[0x9003] || ex[0x9004]; const m = dt && str(dt).match(/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/);
+          if (m) { const t = new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime(); if (t > 946684800000 && t < Date.now() + 864e5) out.tk = t } }
+        if (i0[0x8825]) { const g = ifd(u32(i0[0x8825].at));
+          if (g[2] && g[4] && g[2].ty === 5 && g[4].ty === 5) {
+            let lat = rat(g[2], 0) + rat(g[2], 1) / 60 + rat(g[2], 2) / 3600, lng = rat(g[4], 0) + rat(g[4], 1) / 60 + rat(g[4], 2) / 3600;
+            if (g[1] && str(g[1]) === 'S') lat = -lat; if (g[3] && str(g[3]) === 'W') lng = -lng;
+            if ((lat || lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) { out.lat = Math.round(lat * 1e5) / 1e5; out.lng = Math.round(lng * 1e5) / 1e5 }
+          } }
+        return out;
+      }
+      if ((mk & 0xFF00) !== 0xFF00 || mk === 0xFFDA) break;
+      o += 2 + len;
+    }
+  } catch (e) { }
+  return {};
+}
+function herePos() {
+  return new Promise(ok => {
+    if (!navigator.geolocation) return ok(null);
+    navigator.geolocation.getCurrentPosition(p => ok({ lat: Math.round(p.coords.latitude * 1e5) / 1e5, lng: Math.round(p.coords.longitude * 1e5) / 1e5 }), () => ok(null), { enableHighAccuracy: true, timeout: 12000, maximumAge: 120000 });
+  });
+}
+// Pone nombre a unas coordenadas: primero los sitios que ya tenéis apuntados, luego OpenStreetMap (bar, tienda o calle)
+async function nameOf(lat, lng) {
+  const near = SITES.filter(x => x.lat != null).map(x => ({ x, m: distM(lat, lng, x.lat, x.lng) })).filter(x => x.m < 120).sort((a, b) => a.m - b.m)[0];
+  if (near) return { lugar: near.x.lugar, dir: near.x.dir || near.x.zona || '' };
+  try {
+    const r = await fetch(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}&limit=10&radius=0.08`); if (!r.ok) throw 0;
+    const f = ((await r.json()).features || []).map(f => ({ p: f.properties || {}, c: f.geometry?.coordinates || [] })).filter(f => typeof f.c[1] === 'number')
+      .map(f => ({ ...f, m: distM(lat, lng, f.c[1], f.c[0]) })).sort((a, b) => a.m - b.m);
+    const poi = f.find(x => x.p.name && POI.has(x.p.osm_key) && x.m < 60), any = poi || f[0];
+    if (!any) return { lugar: '', dir: '' };
+    const p = any.p, calle = [p.street || (p.osm_key === 'highway' ? p.name : ''), p.housenumber].filter(Boolean).join(' '), ciudad = p.city || p.locality || p.county || '';
+    if (poi) return { lugar: String(p.name).slice(0, 80), dir: [calle, ciudad].filter(Boolean).join(', ').slice(0, 120) };
+    return { lugar: '', dir: [calle, p.district, ciudad].filter(Boolean).join(', ').slice(0, 120) };
+  } catch (e) { return { lugar: '', dir: '' } }
+}
+const phLocOn = () => store.get('vino.phloc') !== '0';
+async function addPhotos(files) {
   if (!fs) { toast('Falta conectar la base de datos'); return }
   const id = st.open, who = me, info = $('#phinfo'), btn = $('#pfbtn');
   btn.disabled = true; info.dataset.busy = '1';
-  let ok = 0;
+  let ok = 0, here;
   for (const [n, f] of files.entries()) {
     info.textContent = `Preparando foto ${n + 1} de ${files.length}…`;
     try {
-      const { img, thumb } = await prepPhoto(f);
+      const ex = await readExif(f), { img } = await prepPhoto(f);
+      const d = { w: id, who, img, t: Date.now() };
+      if (ex.tk) d.tk = ex.tk;
+      if (phLocOn()) {
+        let pos = ex.lat != null ? { lat: ex.lat, lng: ex.lng } : null;
+        // sin GPS en la foto: si es de ahora mismo (o no sabemos cuándo se hizo), vale la ubicación del móvil
+        if (!pos && (!ex.tk || Math.abs(Date.now() - ex.tk) < 3 * 3600e3)) { info.textContent = 'Mirando dónde estás…'; if (here === undefined) here = await herePos(); pos = here }
+        if (pos) { info.textContent = 'Poniendo nombre al sitio…'; Object.assign(d, pos, await nameOf(pos.lat, pos.lng)) }
+      }
       const pid = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-      api.setDoc(api.doc(fs, 'photos', pid), { w: id, who, img, t: Date.now() }).catch(fail);
+      api.setDoc(api.doc(fs, 'photos', pid), d).catch(e => {
+        if (e?.code !== 'permission-denied' || d.lat == null && !d.tk) return fail(e);
+        // reglas antiguas: se guarda la foto sin ubicación y se avisa
+        toast('Falta actualizar las reglas de Firebase para guardar la ubicación de las fotos');
+        return api.setDoc(api.doc(fs, 'photos', pid), { w: id, who, img, t: d.t }).catch(fail);
+      });
       ok++;
     } catch (e) { console.error(e); toast('No se pudo leer una de las fotos') }
   }
@@ -1123,11 +1196,62 @@ $('#admlist').addEventListener('click', e => {
 $('#admf').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f && adm.target) adm.target(f) });
 
 function refreshPic() { const w = byId(st.open), e = $('#shpic'); if (w && e) e.innerHTML = pic(w, 'lg') }
+let pvEdit = false, pvDraft = null;
+const phMap = p => p.lugar ? `https://www.google.com/maps/search/${encodeURIComponent(p.lugar + (p.dir ? ', ' + p.dir : ''))}/@${p.lat},${p.lng},18z` : `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
+function renderPvLoc() {
+  const b = $('#pvloc'), p = pv; if (!b || !p) return;
+  const when = p.tk && Math.abs(p.tk - p.t) > 600000 ? `<small class="pvw">Hecha el ${day(p.tk)} a las ${hora(p.tk)} · subida el ${day(p.t)}</small>` : '';
+  if (pvEdit) {
+    const d = pvDraft, names = [...new Set(SITES.map(x => x.lugar))].sort((a, b) => a.localeCompare(b, 'es'));
+    b.innerHTML = `<div class="pve"><label class="lb" for="pvl">Sitio</label><input id="pvl" list="pvls" maxlength="80" autocomplete="off" placeholder="Ej. Bar Debla, casa de Baron…" value="${esc(d.lugar)}"><datalist id="pvls">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+      <small class="pvw" id="pvdi">${d.lat != null ? `${IC.pin} ${esc(d.dir || `${d.lat}, ${d.lng}`)}` : 'Sin punto en el mapa'}</small>
+      <div class="smacts"><button type="button" class="ghost sm" id="pvhere">📍 Donde estoy ahora</button><button type="button" class="ghost sm" id="pvpaste">Pegar enlace de Maps</button></div>
+      <div class="acts"><button type="button" class="btn" id="pvsave">Guardar</button><button type="button" class="ghost" id="pvcancel">Cancelar</button>${p.lat != null || p.lugar ? '<button type="button" class="ghost" id="pvrm">Quitar</button>' : ''}</div></div>`;
+    return;
+  }
+  b.innerHTML = (p.lat != null || p.lugar ? `<a class="pvl" href="${esc(p.lat != null ? phMap(p) : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(p.lugar))}" target="_blank" rel="noopener">${IC.pin}<span><b>${esc(p.lugar || p.dir || 'Ver dónde se hizo')}</b>${p.lugar && p.dir ? `<small>${esc(p.dir)}</small>` : ''}<small class="pvgo">Ver en Google Maps</small></span></a>
+      ${p.lat != null ? `<div class="pvmap"><iframe title="Mapa de dónde se hizo la foto" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=${p.lat},${p.lng}&z=16&hl=es&output=embed"></iframe></div>` : ''}`
+    : `<small class="pvw">Esta foto no tiene ubicación.</small>`) + when
+    + `<button type="button" class="lnk" id="pvedit">${p.lat != null || p.lugar ? 'Cambiar ubicación' : '📍 Añadir ubicación'}</button>`;
+}
+$('#pvloc')?.addEventListener('click', async e => {
+  const t = e.target.closest('button'); if (!t || !pv) return;
+  const p = pv;
+  if (t.id === 'pvedit') { pvDraft = { lugar: p.lugar, dir: p.dir, lat: p.lat, lng: p.lng }; pvEdit = true; renderPvLoc(); return }
+  if (t.id === 'pvcancel') { pvEdit = false; renderPvLoc(); return }
+  const keep = () => { pvDraft.lugar = $('#pvl').value.trim() };
+  if (t.id === 'pvhere') {
+    keep(); t.textContent = 'Buscando…';
+    const pos = await herePos(); if (!pos) { toast('No se ha podido saber dónde estás (revisa el permiso de ubicación)'); renderPvLoc(); return }
+    const n = await nameOf(pos.lat, pos.lng); Object.assign(pvDraft, pos, { dir: n.dir }); if (!pvDraft.lugar) pvDraft.lugar = n.lugar; renderPvLoc(); return;
+  }
+  if (t.id === 'pvpaste') {
+    keep();
+    const txt = await navigator.clipboard?.readText?.().catch(() => '') || '', x = parseMaps(txt);
+    if (!x) { toast('Copia antes el enlace en Google Maps (Compartir → Copiar)'); return }
+    if (x.name) pvDraft.lugar = x.name; if (x.dir) pvDraft.dir = x.dir;
+    if (x.lat != null) Object.assign(pvDraft, { lat: x.lat, lng: x.lng });
+    else toast('Ese enlace no trae el punto exacto: se guarda el nombre');
+    renderPvLoc(); return;
+  }
+  if (t.id === 'pvsave' || t.id === 'pvrm') {
+    let d = t.id === 'pvrm' ? { lugar: '', dir: '', lat: null, lng: null } : { ...pvDraft, lugar: $('#pvl').value.trim().replace(/\s+/g, ' ').slice(0, 80) };
+    // si ha escrito el nombre de un sitio ya apuntado, coge su punto del mapa
+    const s2 = d.lat == null && d.lugar && SITES.find(x => x.lugar === d.lugar && x.lat != null);
+    if (s2) d = { ...d, lat: s2.lat, lng: s2.lng, dir: s2.dir || s2.zona || '' };
+    Object.assign(p, d); pvEdit = false; renderPvLoc(); renderPhotos();
+    api.setDoc(api.doc(fs, 'photos', p.id), { lugar: d.lugar, dir: (d.dir || '').slice(0, 120), lat: d.lat, lng: d.lng }, { merge: true })
+      .then(() => toast(t.id === 'pvrm' ? 'Ubicación quitada' : 'Ubicación guardada'))
+      .catch(e => { if (e?.code === 'permission-denied') toast('Falta actualizar las reglas de Firebase para cambiar la ubicación'); else fail(e) });
+  }
+});
 function openPhoto(i) {
   const p = ph[i]; if (!p) return;
   pv = p;
   $('#pvimg').src = p.img;
-  $('#pvcap').textContent = `${P[p.who]} · ${day(p.t)}`;
+  const T = p.tk || p.t;
+  $('#pvcap').textContent = `${P[p.who]} · ${day(T)} · ${hora(T)}`;
+  pvEdit = false; renderPvLoc();
   const del = $('#pvdel'); del.dataset.sure = ''; del.textContent = 'Borrar foto';
   $('#pvcov').hidden = THm[p.w]?.p === p.id;
   $('#pv').showModal();
@@ -1586,7 +1710,7 @@ async function start() {
 }
 start();
 
-const VERSION = 'v32';
+const VERSION = 'v33';
 $('#ver').textContent = `Versión ${VERSION}`;
 // Buscar actualizaciones al abrir la app y cada vez que vuelve a primer plano; si hay una nueva, recargar solo.
 if ('serviceWorker' in navigator) addEventListener('load', async () => {
