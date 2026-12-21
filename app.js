@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v47';
+const APPV = 'v48';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -1234,11 +1234,20 @@ $('#backup')?.addEventListener('click', async () => {
 });
 
 /* ---------- vista ---------- */
+// La barra de pestañas solo se recoloca cuando cambia la pestaña, nunca porque lleguen datos,
+// y nunca mientras el dedo la está moviendo (antes volvía al principio al arrancar la app)
+let tabAt = '', tabTouch = 0;
+{ const t = $('#tabs'); if (t) { for (const ev of ['touchstart', 'pointerdown', 'wheel']) t.addEventListener(ev, () => { tabTouch = Date.now() }, { passive: true }); t.addEventListener('scroll', () => { if (Date.now() - tabTouch < 1500) tabTouch = Date.now() }, { passive: true }) } }
+function centerTab() {
+  const t = $('#tabs'), a = t?.querySelector('[aria-current=page]'); if (!a || tabAt === st.tab) return;
+  if (Date.now() - tabTouch < 1500) return; tabAt = st.tab;
+  t.scrollTo({ left: a.offsetLeft - (t.clientWidth - a.offsetWidth) / 2, behavior: 'smooth' });
+}
 function render() {
   document.documentElement.dataset.tab = st.tab;
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', st.tab === 'blancos' ? '#4d380b' : st.tab === 'rosados' ? '#5a1a2e' : ['ranking', 'todos', 'probados', 'bodegas', 'pendientes', 'planes', 'casa'].includes(st.tab) ? '#4c1a15' : '#3f0a1b');
   const rk = st.tab === 'ranking';
-  document.querySelectorAll('#tabs a').forEach(a => { if (a.getAttribute('href') === '#' + st.tab) { a.setAttribute('aria-current', 'page'); const t = $('#tabs'); t.scrollTo({ left: a.offsetLeft - (t.clientWidth - a.offsetWidth) / 2, behavior: 'smooth' }) } else a.removeAttribute('aria-current') });
+  document.querySelectorAll('#tabs a').forEach(a => { if (a.getAttribute('href') === '#' + st.tab) { a.setAttribute('aria-current', 'page') } else a.removeAttribute('aria-current') }); centerTab();
   const bv = st.tab === 'bodegas', pv2 = st.tab === 'pendientes', pl = st.tab === 'planes', ca = st.tab === 'casa';
   $('#browse').hidden = rk || bv || pv2 || pl || ca; $('#rank').hidden = !rk; $('#bods').hidden = !bv; if ($('#pend')) $('#pend').hidden = !pv2; if ($('#plan')) $('#plan').hidden = !pl; if ($('#casa')) $('#casa').hidden = !ca;
   if (rk) renderRank(); else if (bv) renderBods(); else if (pv2) renderPend(); else if (pl) renderPlan(); else if (ca) renderCasa(); else { renderChips(); renderList() }
@@ -2017,7 +2026,6 @@ function cmpHtml(inl) {
 function renderCmp() {
   const keep = document.activeElement?.dataset?.cxq, pos = keep != null ? document.activeElement.selectionStart : 0;
   if ($('#cmp').open) $('#cmpIn').innerHTML = cmpHtml(false);
-  else if (st.tab === 'planes' && plan.k === 'cmp') $('#plan').innerHTML = planSeg() + cmpHtml(true);
   if (keep != null) { const i = document.querySelector(`[data-cxq="${keep}"]`); if (i) { i.focus(); i.setSelectionRange(pos, pos) } }
 }
 function cmpClick(e) {
@@ -2032,9 +2040,10 @@ function cmpClick(e) {
 const cmpInput = e => { const i = e.target.dataset?.cxq; if (i == null) return; cx.q[+i] = e.target.value; renderCmp() };
 $('#cmp')?.addEventListener('click', e => { if (e.target === e.currentTarget || e.target.closest('[data-close]')) { animClose(e.currentTarget); return } cmpClick(e) });
 $('#cmp')?.addEventListener('input', cmpInput);
+$('#cmpbtn')?.addEventListener('click', () => openCmp());
 
 /* ---------- planes: «Qué abro hoy» y «Ruta de bodegas» ---------- */
-const plan = { k: ['ruta', 'cmp'].includes(store.get('vino.plan')) ? store.get('vino.plan') : 'hoy' };
+const plan = { k: store.get('vino.plan') === 'ruta' ? 'ruta' : 'hoy' };
 const jget = (k, d) => { try { return { ...d, ...JSON.parse(store.get(k) || '{}') } } catch { return { ...d } } };
 const qo = jget('vino.qo', { dish: 'carne', who: 'both', max: 0, nuevos: true, casa: false });
 const ru = jget('vino.ruta', { from: 'Palencia', lat: 42.010, lng: -4.528, h: 2, col: 'all', zona: 'all', pend: false, sel: [], dur: {}, done: {}, start: '10:00', comer: true });
@@ -2246,10 +2255,9 @@ function renderBodInfo() {
   const k = b + '|' + o.zone, g = { k, b, r: o.zone, ws: o.ws.filter(w => w.r === o.zone), town: UB?.b[k] || '' };
   box.innerHTML = `<label>Visitar la bodega</label>${biHtml(g)}`;
 }
-const planSeg = () => `<div class="rkseg rkt pseg" role="tablist">${[['hoy', '🍽️ Qué abro'], ['ruta', '🚗 Ruta'], ['cmp', '⚖️ Comparar']].map(([k, t]) => `<button role="tab" data-pk2="${k}" aria-selected="${plan.k === k}">${t}</button>`).join('')}</div>`;
+const planSeg = () => `<div class="rkseg rkt pseg" role="tablist">${[['hoy', '🍽️ Qué abro hoy'], ['ruta', '🚗 Ruta de bodegas']].map(([k, t]) => `<button role="tab" data-pk2="${k}" aria-selected="${plan.k === k}">${t}</button>`).join('')}</div>`;
 function renderPlan() {
   const box = $('#plan'); if (!box) return;
-  if (plan.k === 'cmp') { renderCmp(); return }
   const keep = document.activeElement?.id === 'ruf';
   box.innerHTML = planSeg() + (plan.k === 'ruta' ? renderRuta() : renderHoy());
   if (keep) $('#ruf')?.focus();
@@ -2268,9 +2276,7 @@ async function ruGeo(q) {
   } catch (e) { toast(e === 1 ? 'No encuentro ese sitio. Prueba con el nombre del pueblo o la ciudad.' : 'No se ha podido buscar. Revisa la conexión.') }
   ru.busy = false; renderPlan();
 }
-$('#plan')?.addEventListener('input', cmpInput);
 $('#plan')?.addEventListener('click', e => {
-  if (plan.k === 'cmp' && !e.target.closest('[data-pk2]') && cmpClick(e)) return;
   const t = e.target.closest('button,a'); if (!t || t.tagName === 'A') return;
   const d = t.dataset;
   if (d.pk2) { plan.k = d.pk2; store.set('vino.plan', plan.k); renderPlan(); return }
