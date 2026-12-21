@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v43';
+const APPV = 'v44';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -483,14 +483,16 @@ function openBod(b) {
       </a>
       <div class="acts"><a class="btn" href="${esc(mapsUrl(o))}" target="_blank" rel="noopener">Ver en Google Maps</a><a class="ghost" href="${esc(mapsUrl(o, 1))}" target="_blank" rel="noopener">Cómo llegar</a></div>
     </div>
+    <div class="box n bodinfo" id="bodinfo"></div>
     <div class="box n"><label>Sus vinos</label><div class="bws">${ws.map(w => row(w, false)).join('')}</div></div>`;
-  renderBodPend();
+  renderBodPend(); renderBodInfo(); if (!UB) loadUbic().then(renderBodInfo, () => { });
   if (!$('#bod').open) $('#bod').showModal();
   $('#bodIn').scrollTop = 0; $('#bod').scrollTop = 0;
 }
 $('#bod').addEventListener('close', () => { bodOpen = null });
 $('#bod').addEventListener('click', e => {
   if (e.target.closest('#bwant')) { penSet('b', bodOpen, !myPen('b', bodOpen)); return }
+  const gb = e.target.closest('[data-rget]'); if (gb) { const o = bodegas().find(x => x.b === bodOpen); if (o) { const k = bodOpen + '|' + o.zone; if (BIB[k] !== 'busy') biFetch({ k, b: bodOpen, r: o.zone, ws: o.ws.filter(w => w.r === o.zone), town: UB?.b[k] || '' }) } return }
   const r = e.target.closest('.row[data-id]'); if (!r) return;
   const id = r.dataset.id; $('#bod').close(); openSheet(id);
 });
@@ -1840,6 +1842,10 @@ function listen() {
       ? { id: d.id, k: x.k, ref: x.ref, who: x.who, nota: typeof x.nota === 'string' ? x.nota : '', t: typeof x.t === 'number' ? x.t : 0, hecho: typeof x.hecho === 'number' ? x.hecho : null } : null }).filter(Boolean);
     refreshPen();
   }, e => console.error(e));
+  api.onSnapshot(api.collection(fs, 'bodinfo'), s => {
+    const m = {}; s.docs.forEach(d => { const x = d.data() || {}; try { const j = JSON.parse(typeof x.j === 'string' ? x.j : 'null'); if (j?.info && typeof j.info === 'object') m[d.id] = j } catch { } });
+    BI = m; if (st.tab === 'planes') renderPlan(); if (bodOpen && $('#bod').open) renderBodInfo();
+  }, () => { });
   api.onSnapshot(api.collection(fs, 'sitios'), s => {
     const pn = v => typeof v === 'number' && v >= 0 && v < 100000 ? v : null;
     SITES = s.docs.map(d => { const x = d.data() || {}; return typeof x.w === 'string' && typeof x.lugar === 'string' && x.lugar ? { id: d.id, w: x.w, lugar: x.lugar, zona: typeof x.zona === 'string' ? x.zona : '', copa: !!x.copa, botella: !!x.botella, pc: pn(x.pc), pb: pn(x.pb), lat: typeof x.lat === 'number' ? x.lat : null, lng: typeof x.lng === 'number' ? x.lng : null, pid: typeof x.pid === 'string' ? x.pid : '', dir: typeof x.dir === 'string' ? x.dir : '', url: typeof x.url === 'string' && MAPS_OK.test(x.url) ? x.url : '', who: x.who, t: typeof x.t === 'number' ? x.t : 0 } : null }).filter(Boolean);
@@ -1865,10 +1871,10 @@ function refresh() {
 const plan = { k: store.get('vino.plan') === 'ruta' ? 'ruta' : 'hoy' };
 const jget = (k, d) => { try { return { ...d, ...JSON.parse(store.get(k) || '{}') } } catch { return { ...d } } };
 const qo = jget('vino.qo', { dish: 'carne', who: 'both', max: 0, nuevos: true });
-const ru = jget('vino.ruta', { from: 'Palencia', lat: 42.010, lng: -4.528, h: 2, col: 'all', zona: 'all', pend: false });
-ru.sel = []; ru.busy = false;
+const ru = jget('vino.ruta', { from: 'Palencia', lat: 42.010, lng: -4.528, h: 2, col: 'all', zona: 'all', pend: false, sel: [], dur: {}, done: {}, start: '10:00', comer: true });
+if (!Array.isArray(ru.sel)) ru.sel = []; if (typeof ru.dur !== 'object' || !ru.dur) ru.dur = {}; if (typeof ru.done !== 'object' || !ru.done) ru.done = {}; ru.busy = false;
 const saveQo = () => store.set('vino.qo', JSON.stringify(qo));
-const saveRu = () => { const { sel, busy, ...o } = ru; store.set('vino.ruta', JSON.stringify(o)) };
+const saveRu = () => { const { busy, ...o } = ru; store.set('vino.ruta', JSON.stringify(o)) };
 // Cada plato: qué color le va (0 a 1), cómo tiene que ser el vino (0-100) y qué toques le van bien
 const PLATOS = [
   ['carne', '🥩', 'Carne roja', { T: 1, R: .15 }, { cuerpo: 75, tanino: 65, acidez: 50 }, ['negra', 'madera', 'esp', 'tierra']],
@@ -1935,67 +1941,141 @@ function renderHoy() {
 }
 
 /* Ruta de bodegas: desde dónde salís, cuánto tiempo de coche como mucho, tipo de vino, D.O. y, si queréis, solo las de Pendientes.
-   Las bodegas tienen la ubicación aproximada de su pueblo (ubic.json) y el tiempo es una estimación por carretera. */
+   Las bodegas tienen la ubicación aproximada de su pueblo (ubic.json) y el tiempo es una estimación por carretera.
+   Las que elegís forman el «plan del día»: en vuestro orden, con horas, comida, fichas de cada bodega y marcadas según las vais haciendo. */
 let UB = null, ubP = null;
 const loadUbic = () => ubP || (ubP = fetch('ubic.json').then(r => { if (!r.ok) throw 0; return r.json() }).then(j => { UB = j; return j }).catch(e => { ubP = null; throw e }));
 const hav = (a, b) => { const r = Math.PI / 180, dl = (b[0] - a[0]) * r, dn = (b[1] - a[1]) * r, x = Math.sin(dl / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dn / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)) };
 const isl = p => p[0] < 30; // Canarias
 const drive = (a, b) => isl(a) !== isl(b) ? Infinity : Math.round(hav(a, b) * 1.25 / 75 * 60 + 8);
 const hm = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''}`;
-function ruStops() {
+const clock = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0') };
+const ruQ = o => mapQ({ b: o.b, zone: o.r });
+function ruGroups() {
   const g = new Map();
   for (const w of all()) { const k = w.b + '|' + w.r; (g.get(k) || g.set(k, { k, b: w.b, r: w.r, ws: [] }).get(k)).ws.push(w) }
+  for (const o of g.values()) { o.town = UB?.b[o.k] || ''; o.pos = o.town ? UB.t[o.town] : null }
+  return g;
+}
+function ruStops(g) {
   const pB = new Set(penBods().filter(o => !o.done).map(o => o.b)), pW = new Set(penWines().filter(o => !o.done).map(o => o.w.id));
   const o0 = [ru.lat, ru.lng], out = []; let sin = 0, lejos = 0;
   for (const o of g.values()) {
     if (ru.zona !== 'all' && o.r !== ru.zona) continue;
     const ws = o.ws.filter(w => ru.col === 'all' || w.c === ru.col); if (!ws.length) continue;
     const pb = pB.has(o.b), pv = ws.filter(w => pW.has(w.id)); if (ru.pend && !pb && !pv.length) continue;
-    const town = UB.b[o.k], pos = town && UB.t[town]; if (!pos) { sin++; continue }
-    const t = drive(o0, pos); if (ru.h && t > ru.h * 60) { lejos++; continue }
+    if (!o.pos) { sin++; continue }
+    const t = drive(o0, o.pos); if (ru.h && t > ru.h * 60) { lejos++; continue }
     const sc = ws.map(w => avg(w.id)).filter(x => x != null);
-    out.push({ ...o, ws, town, pos, t, pb, pv, sc: sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : null, ns: sc.length });
+    out.push({ ...o, ws, t, pb, pv, sc: sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : null, ns: sc.length });
   }
   out.sort((a, b) => a.t - b.t || a.b.localeCompare(b.b, 'es'));
   return { l: out, sin, lejos };
 }
-function ruOrder(l) { // vecino más cercano desde el punto de salida
-  let cur = [ru.lat, ru.lng], left = l.slice(), out = [], tot = 0;
-  while (left.length) { let bi = 0, bt = Infinity; left.forEach((o, i) => { const t = drive(cur, o.pos); if (t < bt) { bt = t; bi = i } }); const o = left.splice(bi, 1)[0]; out.push({ ...o, leg: bt }); tot += bt; cur = o.pos }
-  return { out, tot };
+function ruNearest(l) { // vecino más cercano desde el punto de salida
+  let cur = [ru.lat, ru.lng]; const left = l.slice(), out = [];
+  while (left.length) { let bi = 0, bt = Infinity; left.forEach((o, i) => { const t = drive(cur, o.pos); if (t < bt) { bt = t; bi = i } }); const o = left.splice(bi, 1)[0]; out.push(o); cur = o.pos }
+  return out;
+}
+// El día, parada a parada: llegada, visita, comida y vuelta
+function ruDay(sel) {
+  const [h0, m0] = (ru.start || '10:00').split(':').map(Number); let t = (h0 || 0) * 60 + (m0 || 0), prev = [ru.lat, ru.lng], comido = !ru.comer;
+  const steps = [];
+  for (const o of sel) {
+    const leg = drive(prev, o.pos), dur = ru.dur[o.k] || 90, ini = t + leg, fin = ini + dur;
+    steps.push({ o, leg, ini, fin, dur }); t = fin; prev = o.pos;
+    if (!comido && fin >= 13 * 60 + 15) { steps.push({ comida: true, ini: fin, fin: fin + 90, o }); t = fin + 90; comido = true }
+  }
+  if (!comido && sel.length) { const last = steps[steps.length - 1]; steps.push({ comida: true, ini: t, fin: t + 90, o: last.o }); t += 90 }
+  const back = sel.length ? drive(prev, [ru.lat, ru.lng]) : 0;
+  return { steps, back, end: t + back };
+}
+// Ficha de la visita (la busca el sumiller en internet y se guarda para los dos)
+let BI = {}; const BIB = {}, ruOpen = new Set();
+const biId = k => bslug(k.replace('|', ' ')).slice(0, 120) || 'x';
+const biGet = k => { const id = biId(k); if (BI[id]) return BI[id]; try { const j = JSON.parse(localStorage.getItem('vino.bi.' + id) || 'null'); if (j?.info) return j } catch { } return null };
+async function biFetch(o) {
+  const url = (CFG.chatUrl || '').trim(); if (!url) { toast('El sumiller no está conectado'); return }
+  BIB[o.k] = 'busy'; renderPlan(); if (bodOpen && $('#bod').open) renderBodInfo();
+  try {
+    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 70000);
+    const r = await fetch(url.replace(/\/$/, '') + '/bodinfo', { method: 'POST', signal: ctl.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ b: o.b, zona: o.r, pueblo: o.town, vinos: o.ws.slice(0, 8).map(w => w.n) }) });
+    clearTimeout(tm);
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.info) throw new Error(d.error || (r.status === 404 || r.status === 405 ? 'Hay que actualizar el código del sumiller en Cloudflare para tener las fichas.' : 'No se ha podido sacar la información.'));
+    const j = { info: d.info, sources: d.sources || [], search: !!d.search, t: Date.now() }, id = biId(o.k);
+    BI[id] = j; try { localStorage.setItem('vino.bi.' + id, JSON.stringify(j)) } catch { }
+    delete BIB[o.k];
+    if (fs && me) api.setDoc(api.doc(fs, 'bodinfo', id), { b: o.b.slice(0, 90), z: o.r.slice(0, 60), j: JSON.stringify(j).slice(0, 19000), who: me, t: j.t }).catch(e => { if (e?.code !== 'permission-denied') console.warn(e) });
+  } catch (e) { BIB[o.k] = e.name === 'AbortError' ? 'Ha tardado demasiado. Prueba otra vez.' : e.message }
+  renderPlan(); if (bodOpen && $('#bod').open) renderBodInfo();
+}
+function biHtml(o, ctxDay) {
+  const j = biGet(o.k), busy = BIB[o.k] === 'busy', err = !busy && BIB[o.k];
+  if (!j) return `<div class="bif">${busy ? '<p class="bifw"><span class="spin" aria-hidden="true"></span>Buscando información de la bodega… (tarda unos 10-20 s)</p>' : `${err ? `<p class="biferr">${esc(err)}</p>` : '<p class="bifw">Cómo es la bodega, el entorno, las visitas y cómo es tomarse algo allí. Se busca una vez en internet y queda guardado para los dos.</p>'}<button class="btn sm" data-rget="${esc(o.k)}">✨ ${err ? 'Reintentar' : 'Buscar la ficha'}</button>`}</div>`;
+  const i = j.info, sec = (ico, t, v) => v ? `<div class="bis"><b>${ico} ${t}</b><p>${esc(v)}</p></div>` : '';
+  return `<div class="bif">${i.resumen ? `<p class="bir">${esc(i.resumen)}</p>` : ''}
+    ${sec('🏛️', 'La bodega', i.bodega)}${sec('🌄', 'El entorno', i.entorno)}${sec('🍷', 'La experiencia', i.experiencia)}
+    ${i.visitas?.length ? `<div class="bis"><b>🎟️ Visitas</b><ul class="biv">${i.visitas.map(v => `<li><span>${esc(v.nombre)}</span><small>${esc([v.duracion, v.precio].filter(Boolean).join(' · '))}</small></li>`).join('')}</ul></div>` : ''}
+    ${sec('📅', 'Reserva', i.reserva)}${sec('🕙', 'Horario', i.horario)}${sec('🍽️', 'Dónde comer', i.comer)}${sec('💡', 'Consejo', i.consejo)}
+    <div class="bifoot">${i.web ? `<a href="${esc(i.web)}" target="_blank" rel="noopener">Web de la bodega</a>` : ''}${(j.sources || []).slice(0, 3).map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a>`).join('')}
+      <button class="lnk" data-rget="${esc(o.k)}">${busy ? 'Actualizando…' : 'Actualizar'}</button></div>
+    <small class="anaf">${j.search ? 'Sacado de internet' : 'Sin búsqueda en internet (puede estar desfasado)'} el ${day(j.t)}. Precios y horarios orientativos: confirmadlo al reservar.</small></div>`;
 }
 function renderRuta() {
   if (!UB) { loadUbic().then(() => { if (st.tab === 'planes' && plan.k === 'ruta') renderPlan() }, () => { const e = $('#rutab'); if (e) e.innerHTML = '<p class="empty">No se han podido cargar las ubicaciones. Revisa la conexión y vuelve a entrar.</p>' }); return '<div id="rutab"><p class="empty">Cargando bodegas…</p></div>' }
-  const zs = {}; all().forEach(w => { if (UB.b[w.b + '|' + w.r]) zs[w.r] = (zs[w.r] || 0) + 1 });
+  const g = ruGroups(), zs = {}; for (const o of g.values()) if (o.pos) zs[o.r] = (zs[o.r] || 0) + o.ws.length;
   const zl = Object.keys(zs).sort((a, b) => zs[b] - zs[a] || a.localeCompare(b, 'es'));
   if (ru.zona !== 'all' && !zs[ru.zona]) ru.zona = 'all';
-  const { l, sin, lejos } = ruStops(), keys = new Set(l.map(o => o.k));
-  ru.sel = ru.sel.filter(k => keys.has(k));
-  const sel = l.filter(o => ru.sel.includes(o.k)), rt0 = sel.length ? ruOrder(sel) : null;
+  if (g.size) ru.sel = ru.sel.filter(k => g.get(k)?.pos); // (solo cuando ya está cargada la lista de vinos)
+  const { l, sin, lejos } = ruStops(g), sel = ru.sel.map(k => g.get(k)).filter(o => o?.pos), num1 = new Map(sel.map((o, i) => [o.k, i + 1]));
   const cities = [...new Set([...Object.keys(UB.c), ...Object.keys(UB.t)])].sort((a, b) => a.localeCompare(b, 'es'));
-  const ord = new Map((rt0?.out || []).map((o, i) => [o.k, i + 1]));
-  const stop = o => { const on = ord.has(o.k);
-    return `<div class="rstop${on ? ' on' : ''}"><button class="rchk" data-rsel="${esc(o.k)}" aria-pressed="${on}" aria-label="${on ? 'Quitar de' : 'Añadir a'} la ruta: ${esc(o.b)}">${on ? ord.get(o.k) : '+'}</button>
+  const stop = o => { const on = num1.has(o.k);
+    return `<div class="rstop${on ? ' on' : ''}"><button class="rchk" data-rsel="${esc(o.k)}" aria-pressed="${on}" aria-label="${on ? 'Quitar del plan' : 'Añadir al plan'}: ${esc(o.b)}">${on ? num1.get(o.k) : '+'}</button>
       <button class="rbod" data-bod="${esc(o.b)}">${bodThumb(o.b)}<span><span class="nm">${esc(o.b)}${o.pb || o.pv.length ? ' <span class="rpen" title="En Pendientes">★</span>' : ''}</span><span class="mt">${esc(o.town)} · ${esc(o.r)} · ${o.ws.length} ${o.ws.length === 1 ? 'vino' : 'vinos'}${o.ns ? ` · media ${num(Math.round(o.sc * 10) / 10)}` : ''}</span>${o.pv.length ? `<span class="mt rpv">Por probar: ${esc(o.pv.slice(0, 2).map(w => w.n).join(', '))}</span>` : ''}</span></button>
       <span class="rt"><b>≈ ${hm(o.t)}</b><a href="${esc(mapsUrl({ b: o.b, zone: o.r }, 1))}" target="_blank" rel="noopener">Cómo llegar</a></span></div>` };
-  let link = '';
-  if (rt0) {
-    const q = o => mapQ({ b: o.b, zone: o.r }), o = rt0.out, last = o[o.length - 1];
-    link = 'https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=' + encodeURIComponent(ru.lat + ',' + ru.lng) + '&destination=' + encodeURIComponent(q(last)) + (o.length > 1 ? '&waypoints=' + encodeURIComponent(o.slice(0, -1).map(q).join('|')) : '');
+  let dayH = '';
+  if (sel.length) {
+    const D = ruDay(sel), last = sel[sel.length - 1], from = ru.lat + ',' + ru.lng;
+    const link = 'https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=' + encodeURIComponent(from) + '&destination=' + encodeURIComponent(ruQ(last)) + (sel.length > 1 ? '&waypoints=' + encodeURIComponent(sel.slice(0, -1).map(ruQ).join('|')) : '');
+    const hecho = sel.filter(o => ru.done[o.k]).length;
+    const durSel = o => `<select data-rdur="${esc(o.k)}" aria-label="Tiempo en ${esc(o.b)}">${[[60, '1 h'], [90, '1 h 30'], [120, '2 h'], [150, '2 h 30'], [180, '3 h']].map(([v, t]) => `<option value="${v}"${(ru.dur[o.k] || 90) === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
+    let prevQ = from;
+    const li = D.steps.map(s => {
+      if (s.comida) { const ci = biGet(s.o.k)?.info?.comer; return `<li class="tlc"><span class="tm">${clock(s.ini)}</span><div class="tlb"><b>🍽️ A comer</b> <small>≈ 1 h 30${ci ? ' · ' + esc(ci) : ` · cerca de ${esc(s.o.town)}`}</small></div></li>` }
+      const o = s.o, i = num1.get(o.k), dn = ru.done[o.k], op = ruOpen.has(o.k), pq = prevQ; prevQ = ruQ(o);
+      return `<li class="tls${dn ? ' done' : ''}"><span class="tm">${clock(s.ini)}</span><div class="tlb">
+        <div class="tlh"><span class="tln">${dn ? '✓' : i}</span><span><b>${esc(o.b)}</b><small>${esc(o.town)} · ${esc(o.r)}</small></span></div>
+        <small class="tlm">🚗 ≈ ${hm(s.leg)} · estáis ${durSel(o)} · hasta las ${clock(s.fin)}</small>
+        <div class="tla"><button class="${dn ? 'btn' : 'ghost'} sm" data-rdone="${esc(o.k)}">${dn ? '✓ Hecha' : 'Marcar hecha'}</button><button class="ghost sm${op ? ' on' : ''}" data-rinfo="${esc(o.k)}" aria-expanded="${op}">${op ? 'Ocultar ficha' : 'ℹ️ Ficha'}</button><a class="ghost sm" href="${esc('https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=' + encodeURIComponent(pq) + '&destination=' + encodeURIComponent(ruQ(o)))}" target="_blank" rel="noopener">Cómo llegar</a>
+          <span class="tlo"><button class="ic" data-rup="${esc(o.k)}" aria-label="Subir ${esc(o.b)}"${i === 1 ? ' disabled' : ''}>↑</button><button class="ic" data-rdn="${esc(o.k)}" aria-label="Bajar ${esc(o.b)}"${i === sel.length ? ' disabled' : ''}>↓</button><button class="ic" data-rsel="${esc(o.k)}" aria-label="Quitar ${esc(o.b)}">✕</button></span></div>
+        ${op ? biHtml(o) : ''}</div></li>` }).join('');
+    dayH = `<div class="rplan"><div class="rph"><b>Vuestro día · ${sel.length} ${sel.length === 1 ? 'bodega' : 'bodegas'}</b>${hecho ? `<span class="rdn">${hecho}/${sel.length} hechas</span>` : ''}</div>
+      ${sel.length > 4 ? '<p class="rwarn">Más de 4 bodegas en un día es mucho: cada visita suele durar 1 h 30 o 2 h. Mejor repartirlas en dos días.</p>' : ''}
+      <ol class="tl"><li class="tl0"><span class="tm"><input type="time" id="rstart" value="${esc(ru.start)}" aria-label="Hora de salida"></span><div class="tlb">Salida desde <b>${esc(ru.from)}</b></div></li>${li}
+        <li class="tl0"><span class="tm">${clock(D.end)}</span><div class="tlb">Vuelta a ${esc(ru.from)} <small>(≈ ${hm(D.back)} de coche)</small></div></li></ol>
+      <label class="qtog"><input type="checkbox" id="rcomer" ${ru.comer ? 'checked' : ''}> Parar a comer (sobre la 1:30 o 2)</label>
+      <div class="acts"><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">Abrir en Google Maps</a>${sel.length > 2 ? '<button class="ghost" data-rnear="1">Ordenar por cercanía</button>' : ''}<button class="ghost" data-rclr="1">Vaciar</button></div>
+      <small class="anaf">El orden es el que elegís (↑ ↓ para cambiarlo). Horas aproximadas: el tiempo real de coche os lo da Google Maps.</small></div>`;
   }
-  return `<div id="rutab"><p class="rkhelp">Dime desde dónde salís y qué buscáis: te enseño las bodegas que os pillan y os monto la ruta en Google Maps.</p>
+  return `<div id="rutab"><p class="rkhelp">Dime desde dónde salís y qué buscáis: te enseño las bodegas que os pillan y montáis el plan del día con las que queráis, en el orden que queráis.</p>
     <form class="rfrom" id="ruff"><label class="ql" for="ruf">Salgo desde</label><div class="rfi"><input id="ruf" list="rufl" autocomplete="off" enterkeyhint="search" value="${esc(ru.from)}" placeholder="Ciudad o pueblo"><datalist id="rufl">${cities.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
       <button class="ghost sm" type="submit">${ru.busy ? 'Buscando…' : 'Buscar'}</button><button class="ghost sm" type="button" data-geo="1" aria-label="Usar mi ubicación">📍</button></div></form>
     <div class="qrow"><span class="ql">Como mucho</span><div class="chips">${[[1, '1 h'], [1.5, '1 h 30'], [2, '2 h'], [3, '3 h'], [4, '4 h'], [0, 'Sin límite']].map(([k, t]) => `<button data-rh="${k}" aria-pressed="${ru.h === k}">${t}</button>`).join('')}</div></div>
     <div class="qrow"><span class="ql">Vino</span><div class="chips">${[['all', 'Todos'], ['T', 'Tintos'], ['B', 'Blancos'], ['R', 'Rosados']].map(([k, t]) => `<button data-rc="${k}" aria-pressed="${ru.col === k}">${t}</button>`).join('')}</div></div>
     <div class="qrow"><label class="ql" for="rzo">D.O.</label><select id="rzo"><option value="all">Todas</option>${zl.map(z => `<option value="${esc(z)}"${ru.zona === z ? ' selected' : ''}>${esc(z)}</option>`).join('')}</select></div>
     <label class="qtog"><input type="checkbox" id="rpend" ${ru.pend ? 'checked' : ''}> Solo las de Pendientes <small>(bodegas por visitar y bodegas de vinos por probar)</small></label>
-    ${rt0 ? `<div class="rplan"><b>Vuestra ruta · ${rt0.out.length} ${rt0.out.length === 1 ? 'parada' : 'paradas'}</b><ol>${rt0.out.map(o => `<li>${esc(o.b)} <small>${esc(o.town)} · ≈ ${hm(o.leg)}</small></li>`).join('')}</ol>
-      <small>≈ ${hm(rt0.tot)} de coche desde ${esc(ru.from)} hasta la última (sin contar la vuelta).</small>
-      <div class="acts"><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">Abrir en Google Maps</a><button class="ghost" data-rclr="1">Vaciar</button></div></div>` : ''}
+    ${dayH}
     <h3 class="vh">${l.length} ${l.length === 1 ? 'bodega' : 'bodegas'} a ${ru.h ? 'menos de ' + hm(ru.h * 60) : 'cualquier distancia'} de ${esc(ru.from)}</h3>
-    ${l.length ? `<p class="rkhelp">Toca el <b>+</b> para meterlas en la ruta (hasta 10).</p>` + l.map(stop).join('') : `<p class="empty">No hay bodegas con esos filtros${lejos ? `. Hay ${lejos} más lejos: prueba a subir el tiempo` : ''}.</p>`}
+    ${l.length ? `<p class="rkhelp">Toca el <b>+</b> en el orden en que queráis ir: la primera que toquéis será la primera parada.</p>` + l.map(stop).join('') : `<p class="empty">No hay bodegas con esos filtros${lejos ? `. Hay ${lejos} más lejos: prueba a subir el tiempo` : ''}.</p>`}
     <small class="anaf">Tiempos aproximados por carretera, calculados con el pueblo de cada bodega. Antes de ir, mirad en Google Maps el tiempo real y si hacen visitas (casi todas piden reserva).${sin ? ` ${sin} ${sin === 1 ? 'bodega añadida por vosotros no tiene' : 'bodegas añadidas por vosotros no tienen'} ubicación y no salen.` : ''}</small></div>`;
+}
+// Ficha también en la hoja de la bodega
+function renderBodInfo() {
+  const box = $('#bodinfo'), b = bodOpen; if (!box || !b) return;
+  const o = bodegas().find(x => x.b === b); if (!o) return;
+  const k = b + '|' + o.zone, g = { k, b, r: o.zone, ws: o.ws.filter(w => w.r === o.zone), town: UB?.b[k] || '' };
+  box.innerHTML = `<label>Visitar la bodega</label>${biHtml(g)}`;
 }
 function renderPlan() {
   const box = $('#plan'); if (!box) return;
@@ -2008,13 +2088,13 @@ async function ruGeo(q) {
   q = q.trim(); if (!q) return;
   await loadUbic().catch(() => null);
   const n = norm(q), hit = UB && [...Object.entries(UB.c), ...Object.entries(UB.t)].find(([k]) => norm(k) === n);
-  if (hit) { Object.assign(ru, { from: hit[0], lat: hit[1][0], lng: hit[1][1] }); ru.sel = []; saveRu(); renderPlan(); return }
+  if (hit) { Object.assign(ru, { from: hit[0], lat: hit[1][0], lng: hit[1][1] }); saveRu(); renderPlan(); return }
   ru.busy = true; renderPlan();
   try {
     const r = await fetch('https://photon.komoot.io/api/?limit=1&lang=es&bbox=-18.5,27.4,4.6,44&q=' + encodeURIComponent(q)); if (!r.ok) throw 0;
     const f = (await r.json()).features?.[0]; if (!f) throw 1;
     const [lng, lat] = f.geometry.coordinates, p = f.properties || {};
-    Object.assign(ru, { from: p.name || q, lat: Math.round(lat * 1e4) / 1e4, lng: Math.round(lng * 1e4) / 1e4 }); ru.sel = []; saveRu();
+    Object.assign(ru, { from: p.name || q, lat: Math.round(lat * 1e4) / 1e4, lng: Math.round(lng * 1e4) / 1e4 }); saveRu();
   } catch (e) { toast(e === 1 ? 'No encuentro ese sitio. Prueba con el nombre del pueblo o la ciudad.' : 'No se ha podido buscar. Revisa la conexión.') }
   ru.busy = false; renderPlan();
 }
@@ -2027,12 +2107,26 @@ $('#plan')?.addEventListener('click', e => {
   if (d.qm != null) { qo.max = +d.qm; saveQo(); renderPlan(); return }
   if (d.rh != null) { ru.h = +d.rh; saveRu(); renderPlan(); return }
   if (d.rc) { ru.col = d.rc; saveRu(); renderPlan(); return }
-  if (d.rclr) { ru.sel = []; renderPlan(); return }
-  if (d.rsel) { const i = ru.sel.indexOf(d.rsel); if (i >= 0) ru.sel.splice(i, 1); else if (ru.sel.length >= 10) { toast('Como mucho 10 paradas (es lo que deja Google Maps)'); return } else ru.sel.push(d.rsel); renderPlan(); return }
+  if (d.rclr) { ru.sel = []; ru.done = {}; saveRu(); renderPlan(); return }
+  if (d.rsel) { const i = ru.sel.indexOf(d.rsel); if (i >= 0) { ru.sel.splice(i, 1); delete ru.done[d.rsel] } else if (ru.sel.length >= 10) { toast('Como mucho 10 paradas (es lo que deja Google Maps)'); return } else { ru.sel.push(d.rsel); if (ru.sel.length === 5) toast('Ojo: más de 4 bodegas en un día es mucho') } saveRu(); renderPlan(); return }
+  if (d.rup || d.rdn) { const k = d.rup || d.rdn, i = ru.sel.indexOf(k), j = i + (d.rup ? -1 : 1); if (i >= 0 && j >= 0 && j < ru.sel.length) { [ru.sel[i], ru.sel[j]] = [ru.sel[j], ru.sel[i]]; saveRu(); renderPlan() } return }
+  if (d.rnear) { const g = ruGroups(); ru.sel = ruNearest(ru.sel.map(k => g.get(k)).filter(o => o?.pos)).map(o => o.k); saveRu(); renderPlan(); toast('Ordenadas para hacer menos kilómetros'); return }
+  if (d.rinfo) { if (ruOpen.has(d.rinfo)) ruOpen.delete(d.rinfo); else ruOpen.add(d.rinfo); renderPlan(); return }
+  if (d.rget) { const o = ruGroups().get(d.rget); if (o && BIB[o.k] !== 'busy') biFetch(o); return }
+  if (d.rdone) {
+    const k = d.rdone, b = k.split('|')[0];
+    if (ru.done[k]) delete ru.done[k]; else {
+      ru.done[k] = Date.now();
+      const mine = me && fs && myPen('b', b);
+      if (mine && !mine.hecho) { penSet('b', b, true, { hecho: Date.now() }); toast('¡' + b + ' hecha! Queda como visitada en Pendientes') } // estaba en tu lista de Pendientes
+      else toast('¡' + b + ' hecha!');
+    }
+    saveRu(); renderPlan(); return;
+  }
   if (d.geo) {
     if (!navigator.geolocation) { toast('Este dispositivo no deja usar la ubicación'); return }
     toast('Buscando dónde estás…');
-    navigator.geolocation.getCurrentPosition(p => { Object.assign(ru, { from: 'Mi ubicación', lat: Math.round(p.coords.latitude * 1e4) / 1e4, lng: Math.round(p.coords.longitude * 1e4) / 1e4 }); ru.sel = []; saveRu(); renderPlan() },
+    navigator.geolocation.getCurrentPosition(p => { Object.assign(ru, { from: 'Mi ubicación', lat: Math.round(p.coords.latitude * 1e4) / 1e4, lng: Math.round(p.coords.longitude * 1e4) / 1e4 }); saveRu(); renderPlan() },
       () => toast('No se ha podido saber tu ubicación'), { enableHighAccuracy: false, timeout: 12000, maximumAge: 300000 });
     return;
   }
@@ -2044,6 +2138,9 @@ $('#plan')?.addEventListener('change', e => {
   if (t.id === 'qnew') { qo.nuevos = t.checked; saveQo(); renderPlan() }
   else if (t.id === 'rpend') { ru.pend = t.checked; saveRu(); renderPlan() }
   else if (t.id === 'rzo') { ru.zona = t.value; saveRu(); renderPlan() }
+  else if (t.id === 'rcomer') { ru.comer = t.checked; saveRu(); renderPlan() }
+  else if (t.id === 'rstart' && /^\d\d:\d\d$/.test(t.value)) { ru.start = t.value; saveRu(); renderPlan() }
+  else if (t.dataset.rdur) { ru.dur[t.dataset.rdur] = +t.value; saveRu(); renderPlan() }
   else if (t.id === 'ruf' && UB) { const n = norm(t.value); if ([...Object.keys(UB.c), ...Object.keys(UB.t)].some(k => norm(k) === n)) ruGeo(t.value) }
 });
 $('#plan')?.addEventListener('submit', e => { if (e.target.id === 'ruff') { e.preventDefault(); ruGeo($('#ruf').value) } });

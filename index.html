@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="v43">
+<meta name="app-version" content="v44">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>La Cava</title>
 <meta name="description" content="La cata de Hernán y Baron: puntúa vinos españoles: tintos, blancos y rosados.">
@@ -853,6 +853,53 @@ a.sitx:active{opacity:.7}
 .rstop .rt b{font-size:14px}
 .rstop .rt a{font-size:12px;color:var(--wine2);font-weight:600}
 @media(hover:hover) and (pointer:fine){.dish button:hover{border-color:var(--wine)}.rstop:hover{border-color:var(--line2)}}
+/* ---------- plan del día ---------- */
+.rph{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.rdn{font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;background:light-dark(#e3f3e1,#173a1c);color:light-dark(#22662c,#9fe0a6)}
+.rwarn{margin:8px 0 0;padding:8px 12px;border-radius:12px;font-size:13px;background:light-dark(#fff3d6,#3a2c10);color:light-dark(#7a5c12,#f3dc9a)}
+.tl{list-style:none;margin:14px 0 6px;padding:0;position:relative}
+.tl::before{content:"";position:absolute;left:72px;top:14px;bottom:14px;width:2px;background:linear-gradient(var(--wine),color-mix(in srgb,var(--wine) 25%,transparent));border-radius:2px}
+.tl>li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:20px;padding:6px 0;position:relative}
+.tl>li::before{content:"";position:absolute;left:68px;top:15px;width:10px;height:10px;border-radius:50%;background:var(--surf);border:2px solid var(--wine)}
+.tl>li.tls::before{background:var(--wine)}
+.tl>li.tls.done::before{background:#2f8a3c;border-color:#2f8a3c}
+.tm{font-variant-numeric:tabular-nums;font-weight:700;font-size:13.5px;padding-top:8px;text-align:end;color:var(--wine2)}
+.tm input{width:64px;font:inherit;font-size:12.5px;font-weight:700;color:var(--wine2);background:var(--sunk);border:1px solid var(--line2);border-radius:8px;padding:3px 2px;text-align:center}
+.tm input::-webkit-calendar-picker-indicator{display:none}
+.tlb{padding-top:7px;font-size:14px;min-width:0}
+.tlb small{color:var(--mute)}
+.tls .tlb{padding:10px 12px;border-radius:16px;background:var(--surf);border:1px solid var(--line2);box-shadow:var(--hl)}
+.tls.done .tlb{background:color-mix(in srgb,#2f8a3c 8%,var(--surf));border-color:color-mix(in srgb,#2f8a3c 35%,transparent)}
+.tlh{display:flex;align-items:center;gap:10px}
+.tlh>span:last-child{display:flex;flex-direction:column;min-width:0}
+.tlh b{font-size:15.5px}.tlh small{font-size:12px}
+.tln{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--wine);color:#fff;font-weight:800;font-size:13px;}
+.tls.done .tln{background:#2f8a3c}
+.tlm{display:block;margin-top:6px;line-height:1.9}
+.tlb .tlm select{display:inline-block;width:auto;min-height:0;height:auto;margin:0 2px;font:inherit;font-size:12.5px;color:var(--ink);background:var(--sunk);border:1px solid var(--line2);border-radius:8px;padding:2px 4px}
+.tla{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.tla .sm{flex:0 1 auto;min-height:34px;padding:6px 11px;font-size:13px;text-decoration:none;display:inline-flex;align-items:center;color:inherit}
+.tla .ghost.sm.on{background:var(--sunk)}
+.tlo{display:inline-flex;gap:4px;margin-left:auto}
+.tlo .ic{width:32px;height:32px;border-radius:10px;border:1px solid var(--line2);background:transparent;color:var(--ink);font-size:14px;display:grid;place-items:center;padding:0}
+.tlo .ic:disabled{opacity:.3}
+.tlc .tlb{padding:8px 12px;border-radius:14px;border:1px dashed var(--line2)}
+.bif{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line2);display:grid;gap:9px}
+.bif p{margin:0;font-size:13.5px;line-height:1.45}
+.bir{font:400 16px/1.4 var(--serif)!important}
+.bis b{display:block;font-size:12px;letter-spacing:.03em;text-transform:uppercase;color:var(--wine2);margin-bottom:2px}
+.biv{margin:2px 0 0;padding:0;list-style:none;display:grid;gap:4px}
+.biv li{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;padding:6px 10px;border-radius:10px;background:var(--sunk)}
+.biv small{color:var(--mute);white-space:nowrap}
+.bifoot{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:12.5px}
+.bifoot a{color:var(--wine2);font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bifoot .lnk{padding:0;font-size:12.5px;margin-left:auto}
+.bifw{color:var(--mute);display:flex;align-items:center;gap:8px}
+.biferr{color:light-dark(#9b2a22,#f4aaa3)}
+.bif>.btn.sm{justify-self:start;flex:none}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--line2);border-top-color:var(--wine);animation:spin .8s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.bodinfo .bif{border-top:0;margin-top:4px;padding-top:0}
 </style>
 </head>
 <body>

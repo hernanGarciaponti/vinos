@@ -128,5 +128,16 @@ service cloud.firestore {
         && request.resource.data.auth is string && request.resource.data.auth.size() < 100
         && request.resource.data.keys().hasOnly(['who', 'endpoint', 'p256dh', 'auth', 't']);
     }
+
+    // Ficha de visita de cada bodega (la busca el sumiller y se guarda para los dos)
+    match /bodinfo/{id} {
+      allow read, delete: if signed();
+      allow create, update: if signed() && request.resource.data.who == me()
+        && request.resource.data.b is string && request.resource.data.b.size() <= 90
+        && request.resource.data.z is string && request.resource.data.z.size() <= 60
+        && request.resource.data.j is string && request.resource.data.j.size() <= 20000
+        && request.resource.data.t is number
+        && request.resource.data.keys().hasOnly(['b', 'z', 'j', 'who', 't']);
+    }
   }
 }

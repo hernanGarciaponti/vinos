@@ -377,6 +377,52 @@ async function push(env, o, body) {
   return json(o, { sent });
 }
 
+// Ficha de visita de una bodega (enoturismo): busca en internet y devuelve un JSON corto.
+const BODINFO = `Eres un experto en enoturismo en España. Te paso una bodega (nombre, D.O. y pueblo). Busca en internet información real y actual (su web oficial primero, luego guías y webs de turismo fiables) y contesta SOLO con un objeto JSON, sin texto antes ni después y sin \`\`\`, en español de España, con estas claves:
+{"resumen":"2 o 3 frases: quiénes son, el estilo de sus vinos y qué la hace especial",
+"bodega":"1 o 2 frases: cómo es el edificio y la finca (arquitectura, viñedo, calados, vistas)",
+"entorno":"2 frases: el pueblo y la zona, y qué ver cerca",
+"experiencia":"2 o 3 frases: cómo es la visita y tomarse algo allí (sala de catas, terraza, vistas, ambiente; si se puede picar o comer en la bodega)",
+"visitas":[{"nombre":"","duracion":"","precio":""}],
+"reserva":"si hay que reservar y cómo",
+"horario":"días y horas habituales de visita",
+"comer":"dónde comer: restaurante de la bodega o 1 o 2 sitios típicos del pueblo o la zona",
+"consejo":"un consejo práctico para ir",
+"web":"url de la web oficial"}
+Como mucho 3 visitas. Si un dato no lo encuentras, pon "" (o [] en visitas): NO te lo inventes. Precios y horarios son orientativos.`;
+const s300 = (v, n = 420) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '';
+function readInfo(t) {
+  const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a < 0 || b < a) return null;
+  let d; try { d = JSON.parse(t.slice(a, b + 1)) } catch { return null }
+  const out = {};
+  for (const k of ['resumen', 'bodega', 'entorno', 'experiencia', 'reserva', 'horario', 'comer', 'consejo']) out[k] = s300(d[k]);
+  out.web = /^https?:\/\/[^\s"<>]{3,200}$/.test(d.web || '') ? d.web : '';
+  out.visitas = (Array.isArray(d.visitas) ? d.visitas : []).slice(0, 3).map(v => ({ nombre: s300(v?.nombre, 80), duracion: s300(v?.duracion, 40), precio: s300(v?.precio, 60) })).filter(v => v.nombre);
+  return out.resumen || out.experiencia ? out : null;
+}
+async function bodinfo(env, o, body) {
+  if (!env.GEMINI_API_KEY) return json(o, { error: 'Falta la clave GEMINI_API_KEY en el Worker.' }, 500);
+  const b = s300(body?.b, 90), z = s300(body?.zona, 60), pu = s300(body?.pueblo, 60), vs = (Array.isArray(body?.vinos) ? body.vinos : []).slice(0, 8).map(x => s300(x, 80)).filter(Boolean);
+  if (!b) return json(o, { error: 'Petición no válida' }, 400);
+  const q = `Bodega: ${b}\nD.O.: ${z || '¿?'}\nPueblo (aproximado): ${pu || '¿?'}${vs.length ? '\nAlgunos de sus vinos: ' + vs.join(', ') : ''}`;
+  const mk = search => { const x = { system_instruction: { parts: [{ text: BODINFO }] }, contents: [{ role: 'user', parts: [{ text: q }] }], generationConfig: { maxOutputTokens: 2048, thinkingConfig: { thinkingBudget: 0 } } }; if (search) x.tools = [{ google_search: {} }]; return x };
+  const m0 = env.GEMINI_MODEL || 'gemini-flash-latest';
+  let last = null;
+  for (const [model, search] of [[m0, true], ['gemini-flash-lite-latest', true], [m0, false], [GEMMA, false]]) {
+    try {
+      const r = await gen(env, model, mk(search)), d = await r.json().catch(() => ({}));
+      if (!r.ok) { last = { status: r.status, q: quota(d), msg: d?.error?.message || '' }; if (r.status === 401 || r.status === 403) break; continue }
+      const c = d.candidates?.[0], text = (c?.content?.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join('');
+      const info = readInfo(text); if (!info) { last = { status: 0, msg: 'sin datos' }; continue }
+      const seen = new Set(), sources = [];
+      for (const g of c.groundingMetadata?.groundingChunks || []) { const w = g.web; if (!w?.uri || seen.has(w.title || w.uri)) continue; seen.add(w.title || w.uri); sources.push({ url: w.uri, title: s300(w.title, 80) || 'Fuente' }) }
+      return json(o, { info, sources: sources.slice(0, 5), search, model });
+    } catch (e) { last = { status: 0, msg: String(e?.message || e) } }
+  }
+  if (last?.status === 429) return json(o, { error: cupoTxt(last.q), ...last.q }, 429);
+  return json(o, { error: 'No he podido sacar la información (' + (last?.status || 'sin respuesta') + (last?.msg ? ': ' + String(last.msg).slice(0, 120) : '') + ').' }, 502);
+}
+
 export default {
   async fetch(req, env) {
     const o = req.headers.get('Origin') || '';
@@ -388,6 +434,7 @@ export default {
     try { body = await req.json() } catch { return json(o, { error: 'Petición no válida' }, 400) }
     if (new URL(req.url).pathname.endsWith('/push')) return push(env, o, body);
     if (new URL(req.url).pathname.endsWith('/places')) return places(env, o, body);
+    if (new URL(req.url).pathname.endsWith('/bodinfo')) return bodinfo(env, o, body);
     if (!env.GEMINI_API_KEY) return json(o, { error: 'Falta la clave GEMINI_API_KEY en el Worker.' }, 500);
     const input = clean(body);
     if (!input) return json(o, { error: 'Petición no válida' }, 400);
