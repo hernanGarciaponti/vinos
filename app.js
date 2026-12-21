@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v36';
+const APPV = 'v37';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -1845,7 +1845,7 @@ $('#chf').addEventListener('submit', e => { e.preventDefault(); const q = chq.va
 /* ---------- escáner de etiquetas y cartas ----------
    Foto de una etiqueta (vale un trozo o la contraetiqueta), de varias botellas o de la carta de vinos de un restaurante.
    El sumiller la lee y aquí se busca cada vino en vuestra lista. */
-const sc = { busy: false, img: '', res: null };
+const sc = { busy: false, img: '', res: null, step: '', t0: 0, tick: 0 };
 const SSTOP = new Set('de del la el los las y d o do doca dop vino vinos tinto blanco rosado bodega bodegas vinedos vina sl sa denominacion origen calificada crianza reserva gran roble joven barrica cosecha'.split(' '));
 const stoks = t => [...new Set(norm(t).replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(x => x.length > 1 && !SSTOP.has(x) && !/^(19|20)\d\d$/.test(x)))];
 const lev1 = (a, b) => { if (Math.abs(a.length - b.length) > 1) return false; let i = 0, j = 0, e = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue } if (++e > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++ } } return e + (a.length - i) + (b.length - j) <= 1 };
@@ -1876,7 +1876,7 @@ function scanRender() {
   const box = $('#scanIn'); if (!box) return;
   const head = `<div class="shh"><div><h2>Escanear</h2><p>Etiqueta, contraetiqueta o carta de vinos</p></div><button type="button" class="x" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>`;
   const pick = `<div class="acts"><button class="btn" type="button" id="scango">${IC.cam} ${sc.res ? 'Otra foto' : 'Hacer o elegir foto'}</button></div>`;
-  if (sc.busy) { box.innerHTML = head + `${sc.img ? `<img class="scimg" src="${sc.img}" alt="">` : ''}<p class="scbusy"><span class="typing"><i><b></b><b></b><b></b></i>Leyendo la foto…</span></p>`; return }
+  if (sc.busy) { box.innerHTML = head + `${sc.img ? `<img class="scimg" src="${sc.img}" alt="">` : ''}<p class="scbusy"><span class="typing"><i><b></b><b></b><b></b></i><span id="scstep">${esc(sc.step)}</span></span></p>`; return }
   if (!sc.res) {
     box.innerHTML = head + `<div class="scintro">${IC.cam}<p>Haz una foto a la <b>etiqueta</b> (vale aunque solo se vea un trozo o la de atrás) o a la <b>carta de vinos</b> del bar o restaurante.</p><p class="mute">Te digo si ya lo tenéis en la lista, vuestra nota y, si no lo habéis probado, cuánto os gustaría según vinos parecidos.</p></div>` + pick; return
   }
@@ -1887,7 +1887,7 @@ function scanRender() {
   const best = carta ? list.find(it => val(it) != null) : null;
   box.innerHTML = head + `${sc.img ? `<img class="scimg sm" src="${sc.img}" alt="">` : ''}`
     + (!items.length ? `<p class="scerr">No he encontrado ningún vino en la foto. Prueba más cerca, con luz y sin reflejos.</p>`
-      : `<p class="scsum">${carta ? `He leído <b>${items.length}</b> vinos en la carta · ${items.filter(i => i.m).length} están en vuestra lista` : items.length === 1 ? 'He leído este vino' : 'He leído estos vinos'}</p>`
+      : `<p class="scsum">${sc.res.ms ? `<span class="scms">Leída en ${num(Math.round(sc.res.ms / 100) / 10)} s</span>` : ''}${carta ? `He leído <b>${items.length}</b> vinos en la carta · ${items.filter(i => i.m).length} están en vuestra lista` : items.length === 1 ? 'He leído este vino' : 'He leído estos vinos'}</p>`
       + list.map(it => {
         const v = it.v, w = it.m, info = [v.bodega, v.zona, v.anada].filter(Boolean).join(' · ') + (v.precio ? ` · ${esc(v.precio)} €` : '');
         const tag = it === best ? '<span class="sctag">Lo mejor para vosotros</span>' : '';
@@ -1896,32 +1896,40 @@ function scanRender() {
         return `<div class="scit${it === best ? ' best' : ''}">${tag}<button type="button" class="scr" data-scopen="${esc(w.id)}"><span class="tx"><span class="nm">${esc(w.n)}</span><span class="mt">${esc(w.b)} · ${esc(w.r)}${it.ok ? '' : ' · <i>puede ser</i>'}</span>${v.precio || pr ? `<span class="mp">${v.precio ? esc(v.precio) + ' € en carta' : ''}${v.precio && pr ? ' · ' : ''}${pr}</span>` : ''}</span><span class="scs">${R[w.id] ? pill(w.id, 'hernan') + pill(w.id, 'baron') : '<span class="sc0">Por catar</span>'}</span></button>${it.alts?.length ? `<div class="scalt">¿O es ${it.alts.map(x => `<button type="button" data-scopen="${esc(x.id)}">${esc(x.n)}</button>`).join(' o ')}?</div>` : ''}${!it.ok && it.alt ? `<button type="button" class="lnk sm" data-scadd="${items.indexOf(it)}">¿No es este? Añadir «${esc(v.nombre)}»</button>` : ''}</div>`;
       }).join('')) + pick;
 }
+// Pasos que se ven mientras tanto, con los segundos, para que se note que está trabajando
+function scanStep(t) { sc.step = t; const e = $('#scstep'); if (e) e.textContent = t + (sc.t0 ? ` · ${Math.round((Date.now() - sc.t0) / 1000)} s` : '') }
 async function scanFile(f) {
   const url = (CFG.chatUrl || '').trim();
   if (!url) { toast('El sumiller aún no está conectado'); return }
-  sc.busy = true; sc.res = null; sc.img = ''; scanRender();
+  sc.busy = true; sc.res = null; sc.img = ''; sc.t0 = Date.now(); sc.step = 'Preparando la foto…'; scanRender();
+  clearInterval(sc.tick); sc.tick = setInterval(() => scanStep(sc.step), 1000);
   try {
     const bm = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('img')); i.src = URL.createObjectURL(f) });
-    const k = Math.min(1, 1600 / Math.max(bm.naturalWidth, bm.naturalHeight)), c = document.createElement('canvas');
+    // 1280 px y calidad 0,8: se sigue leyendo bien la letra pequeña de una carta y pesa unas 4 veces menos que la foto original
+    const k = Math.min(1, 1280 / Math.max(bm.naturalWidth, bm.naturalHeight)), c = document.createElement('canvas');
     c.width = Math.round(bm.naturalWidth * k); c.height = Math.round(bm.naturalHeight * k);
     c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height); URL.revokeObjectURL(bm.src);
-    sc.img = c.toDataURL('image/jpeg', .85); scanRender();
-    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 60000);
-    const r = await fetch(url.replace(/\/+$/, '') + '/label', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: ctl.signal, body: JSON.stringify({ img: sc.img.split(',')[1] }) });
-    clearTimeout(to);
+    sc.img = c.toDataURL('image/jpeg', .8); sc.step = 'Enviando la foto…'; scanRender();
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 50000);
+    const up = setTimeout(() => scanStep('Leyendo la etiqueta…'), 1500), up2 = setTimeout(() => scanStep('Buscando cada vino…'), 9000), up3 = setTimeout(() => scanStep('Va lento, pero sigue leyendo…'), 20000);
+    let r;
+    // va como texto plano: así el móvil no tiene que hacer la consulta previa al servidor (es más rápido)
+    try { r = await fetch(url.replace(/\/+$/, '') + '/label', { method: 'POST', headers: { 'content-type': 'text/plain' }, signal: ctl.signal, body: sc.img.split(',')[1] }) }
+    finally { clearTimeout(to); clearTimeout(up); clearTimeout(up2); clearTimeout(up3) }
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(r.status === 400 && d.error === 'Petición no válida' ? 'Para leer etiquetas hay que actualizar el sumiller en Cloudflare (pegar el código nuevo del Worker).' : d.error || 'No he podido leer la foto.');
+    if (!r.ok) throw new Error(r.status === 400 && d.error === 'Petición no válida' ? 'Para leer etiquetas hay que actualizar el sumiller en Cloudflare (pegar el código nuevo del Worker).' : d.error || `El sumiller ha fallado (${r.status}). Prueba otra vez.`);
     const items = (d.vinos || []).map(v => {
       const ms = matchWine(v), m = ms[0];
       const ok = m && m[1] >= .8 && (!ms[1] || m[1] - ms[1][1] >= .08);
       return { v, m: m?.[0] || null, ok: !!ok, alt: !!m, alts: ok ? [] : ms.slice(1).filter(x => m[1] - x[1] < .15).map(x => x[0]), pr: m && me && !rt(m[0].id, me) ? predict(m[0], me) : null };
     });
-    sc.busy = false;
+    sc.busy = false; clearInterval(sc.tick);
     if (items.length === 1 && items[0].ok && d.tipo !== 'carta') { $('#scan').close(); openSheet(items[0].m.id); toast('Encontrado: ' + items[0].m.n); return }
-    sc.res = { tipo: d.tipo, items };
+    sc.res = { tipo: d.tipo, items, ms: d.ms };
   } catch (e) {
-    sc.busy = false;
-    sc.res = { error: e.name === 'AbortError' ? 'Ha tardado demasiado. Prueba otra vez.' : navigator.onLine === false ? 'Sin conexión a internet.' : e.message === 'img' ? 'No he podido abrir esa foto.' : String(e.message || e) };
+    sc.busy = false; clearInterval(sc.tick);
+    sc.res = { error: e.name === 'AbortError' ? 'Ha tardado demasiado (más de 50 s). Prueba otra vez; si pasa siempre, avísame.' : navigator.onLine === false ? 'Sin conexión a internet.' : e.message === 'img' ? 'No he podido abrir esa foto.'
+      : e instanceof TypeError ? 'No he podido conectar con el sumiller. Revisa que el código nuevo esté pegado en Cloudflare (y que le diste a Deploy).' : String(e.message || e) };
   }
   scanRender();
 }
