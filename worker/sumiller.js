@@ -189,15 +189,17 @@ async function push(env, o, body) {
   const who = NAMES[body?.who] ? body.who : null;
   const wine = typeof body?.wine === 'string' ? body.wine.slice(0, 90) : '';
   const id = typeof body?.id === 'string' ? body.id.replace(/[^a-z0-9-]/g, '').slice(0, 90) : '';
-  if (!token || !who || !wine || !['rate', 'photo'].includes(body.kind)) return json(o, { error: 'Petición no válida' }, 400);
+  if (!token || !who || !wine || !['rate', 'photo', 'want', 'visit'].includes(body.kind)) return json(o, { error: 'Petición no válida' }, 400);
   const r = await fetch(FS + 'subs?pageSize=100', { headers: { Authorization: 'Bearer ' + token } });
   if (!r.ok) return json(o, { error: 'Sin permiso' }, 403);
   const docs = (await r.json()).documents || [];
   const s = typeof body.s === 'number' && body.s >= 0 && body.s <= 10 ? String(Math.round(body.s * 100) / 100).replace('.', ',') : '';
-  const msg = body.kind === 'rate'
-    ? { title: `${NAMES[who]} ha puntuado un vino`, body: `${wine}${s ? ' · ' + s : ''}` }
+  const msg = body.kind === 'rate' ? { title: `${NAMES[who]} ha puntuado un vino`, body: `${wine}${s ? ' · ' + s : ''}` }
+    : body.kind === 'want' ? { title: `${NAMES[who]} quiere probar un vino`, body: `${wine} · apuntado en Pendientes` }
+    : body.kind === 'visit' ? { title: `${NAMES[who]} quiere visitar una bodega`, body: `${wine} · apuntada en Pendientes` }
     : { title: `${NAMES[who]} está tomando un vino`, body: `${wine} · ha subido una foto` };
-  const text = JSON.stringify({ ...msg, url: './?w=' + id, tag: id + '-' + body.kind });
+  const url = body.kind === 'visit' ? './#pendientes' : './?w=' + id;
+  const text = JSON.stringify({ ...msg, url, tag: (id || 'bodega') + '-' + body.kind });
   let sent = 0;
   for (const d of docs) {
     const f = d.fields || {}, sub = { who: f.who?.stringValue, endpoint: f.endpoint?.stringValue, p256dh: f.p256dh?.stringValue, auth: f.auth?.stringValue };

@@ -656,6 +656,52 @@ a.sitx:active{opacity:.7}
 .pvw svg{width:14px;height:14px;vertical-align:-2px}
 .pve input{width:100%}
 
+/* pendientes */
+#pend .rkseg{margin-bottom:12px;grid-template-columns:1fr 1fr}
+#pend .rkseg button{font-size:13.5px}
+#pend .rkseg b{display:inline-grid;place-items:center;min-width:22px;height:20px;margin-left:6px;padding:0 6px;border-radius:10px;font-size:12px;background:color-mix(in srgb,var(--wine) 18%,transparent)}
+#pend .chips{margin-bottom:14px}
+.pendw{margin-top:12px}
+.pendw:empty{display:none}
+.wantb{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:center;width:100%;text-align:start;padding:12px 14px;border-radius:var(--r-lg);background:var(--surf);border:1px solid var(--line);box-shadow:var(--shadow);color:inherit;font:inherit}
+.wantb .star{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;font-size:22px;line-height:1;background:color-mix(in srgb,#d3a94e 16%,var(--surf));color:#c99a3c}
+.wantb.on{border-color:color-mix(in srgb,#d3a94e 55%,var(--line));background:color-mix(in srgb,#d3a94e 9%,var(--surf))}
+.wantb.done .star{background:color-mix(in srgb,#3c9a5f 18%,var(--surf));color:#3c9a5f}
+.wantb b{display:block;font-size:15.5px;line-height:1.25}
+.wantb small{display:block;margin-top:2px;font-size:12.5px;color:var(--mute)}
+.pendw input{width:100%;margin-top:8px}
+.padd{margin-bottom:14px}
+.padd input[type=search]{width:100%}
+.phits{margin-top:8px;border-radius:16px;background:var(--surf);border:1px solid var(--line);overflow:hidden}
+.phit{display:flex;gap:10px;align-items:center;justify-content:space-between;width:100%;text-align:start;padding:10px 14px;background:none;border:0;color:inherit;font:inherit;min-height:54px}
+.phit+.phit{border-top:1px solid var(--line)}
+.phit b{display:block;font-size:15px}
+.phit small{display:block;font-size:12px;color:var(--mute)}
+.phit .star{font-size:22px;color:#c99a3c;flex:none}
+.pform{padding:16px;border-radius:var(--r-lg);background:var(--surf);border:1px solid var(--line)}
+.pform input{width:100%}
+.pform .lb{margin-top:10px}
+.pform .lb:first-child{margin-top:0}
+.pitem{margin-bottom:12px;border-radius:var(--r-lg);background:var(--surf);border:1px solid var(--line);box-shadow:var(--shadow);overflow:hidden}
+.pitem>.row{margin:0;border:0;border-radius:0;box-shadow:none;background:none}
+.pmeta{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 12px;align-items:center}
+.pw{display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:13px;font-size:12.5px;font-weight:600;background:var(--sunk);color:var(--mute);border:1px dashed var(--line2)}
+.pw.ok{border-style:solid}
+.pw.h.ok{background:color-mix(in srgb,var(--h) 16%,var(--surf));color:var(--h);border-color:color-mix(in srgb,var(--h) 40%,transparent)}
+.pw.b.ok{background:color-mix(in srgb,var(--b) 16%,var(--surf));color:var(--b);border-color:color-mix(in srgb,var(--b) 40%,transparent)}
+.pn{flex-basis:100%;font-size:13px;color:var(--ink,inherit);opacity:.85}
+.pn i{color:var(--mute);font-style:normal;font-size:12px}
+.pbod{padding:12px 12px 10px}
+.pbh{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;align-items:center;width:100%;text-align:start;background:none;border:0;padding:0;color:inherit;font:inherit}
+.pbimg{width:56px;height:56px;border-radius:14px;background:var(--bimg) center/cover}
+.pacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.pacts .sm,.btn.sm{flex:1 1 auto;min-height:40px;padding:8px 12px;font-size:14px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;color:inherit}
+.pacts .btn.sm{color:#fff}
+.pdone{margin-top:18px}
+.pdone summary{cursor:pointer;padding:10px 2px;font-weight:600;color:var(--mute);list-style-position:inside}
+.pdone .pitem{opacity:.8}
+.backup{display:block;margin:26px auto 4px;font-size:14px;min-height:44px}
+
 /* aparición suave al cambiar de pestaña */
 .fade{animation:fadein .38s var(--ease)}
 @keyframes fadein{from{opacity:0;transform:translateY(6px)}}
@@ -693,7 +739,7 @@ a.sitx:active{opacity:.7}
 </div></header>
 
 <nav class="bar"><div class="in tabs" id="tabs">
-  <a href="#rioja">Rioja</a><a href="#ribera">Ribera</a><a href="#blancos">Blancos</a><a href="#rosados">Rosados</a><a href="#todos">Todos</a><a href="#probados">Probados</a><a href="#bodegas">Bodegas</a><a href="#ranking">Ranking</a>
+  <a href="#rioja">Rioja</a><a href="#ribera">Ribera</a><a href="#blancos">Blancos</a><a href="#rosados">Rosados</a><a href="#todos">Todos</a><a href="#probados">Probados</a><a href="#pendientes">Pendientes</a><a href="#bodegas">Bodegas</a><a href="#ranking">Ranking</a>
 </div></nav>
 
 <main>
@@ -728,6 +774,8 @@ a.sitx:active{opacity:.7}
     <div id="blist"><p class="empty">Cargando bodegas…</p></div>
   </div>
   <div id="rank" hidden></div>
+  <div id="pend" hidden></div>
+<button type="button" class="ghost backup" id="backup">⬇︎ Copia de seguridad en Excel</button>
 <p class="ver" id="ver"></p>
 </main>
 

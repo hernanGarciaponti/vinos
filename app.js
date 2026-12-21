@@ -8,7 +8,7 @@ const P = { hernan: 'Hernán', baron: 'Baron' };
 const K = { hernan: 'h', baron: 'b' };
 const COL = { T: 'Tinto', B: 'Blanco', R: 'Rosado' };
 const CYL = new Set(['Cigales', 'Ribera del Duero', 'Toro', 'Bierzo', 'León', 'Castilla y León', 'Rueda', 'Arlanza', 'Arribes', 'Sardón de Duero', 'Tierra del Vino de Zamora', 'Valles de Benavente', 'Sierra de Salamanca']);
-const TABS = ['rioja', 'ribera', 'blancos', 'rosados', 'todos', 'probados', 'bodegas', 'ranking'];
+const TABS = ['rioja', 'ribera', 'blancos', 'rosados', 'todos', 'probados', 'pendientes', 'bodegas', 'ranking'];
 const num = v => v == null ? '–' : Number(v).toLocaleString('es-ES', { maximumFractionDigits: 2 });
 const r2 = v => Math.round(v * 100) / 100;
 const bslug = b => norm(b).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80);
@@ -417,6 +417,7 @@ function openBod(b) {
       <div class="bht"><span class="eyebrow">Bodega · ${esc(o.zone)}</span><h2>${esc(b)}</h2><p>${o.ws.length} ${o.ws.length === 1 ? 'vino' : 'vinos'} en la lista</p></div>
     </div>
     <div class="bsts">${card('h', 'hernan', o.h, o.nh)}${card('b', 'baron', o.bb, o.nb)}</div>
+    <div class="pendw" id="bpend"></div>
     <p class="bnote">La nota de la bodega es la media solo de los vinos suyos que habéis puntuado.</p>
     <div class="box n bmap"><label>Dónde está</label>
       <a class="mapw" href="${esc(mapsUrl(o))}" target="_blank" rel="noopener" aria-label="Abrir ${esc(b)} en Google Maps">
@@ -426,17 +427,19 @@ function openBod(b) {
       <div class="acts"><a class="btn" href="${esc(mapsUrl(o))}" target="_blank" rel="noopener">Ver en Google Maps</a><a class="ghost" href="${esc(mapsUrl(o, 1))}" target="_blank" rel="noopener">Cómo llegar</a></div>
     </div>
     <div class="box n"><label>Sus vinos</label><div class="bws">${ws.map(w => row(w, false)).join('')}</div></div>`;
+  renderBodPend();
   if (!$('#bod').open) $('#bod').showModal();
   $('#bodIn').scrollTop = 0; $('#bod').scrollTop = 0;
 }
 $('#bod').addEventListener('close', () => { bodOpen = null });
 $('#bod').addEventListener('click', e => {
+  if (e.target.closest('#bwant')) { penSet('b', bodOpen, !myPen('b', bodOpen)); return }
   const r = e.target.closest('.row[data-id]'); if (!r) return;
   const id = r.dataset.id; $('#bod').close(); openSheet(id);
 });
 
 /* ---------- perfil de sabor (barras + toques) ---------- */
-let PF = {}, SITES = [];
+let PF = {}, SITES = [], PEN = [];
 const FB = [['cuerpo', 'Ligero', 'Poderoso'], ['tanino', 'Suave', 'Tánico'], ['dulce', 'Seco', 'Dulce'], ['acidez', 'Débil', 'Ácido']];
 const fbFor = w => FB.filter(f => f[0] !== 'tanino' || w.c === 'T');
 // familia de cada toque, para darle color
@@ -804,21 +807,247 @@ function sitEvents() {
   });
 }
 
+/* ---------- pendientes: vinos por probar y bodegas por visitar ---------- */
+const pk = (k, who, ref) => `${k}-${who}-${norm(ref).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80)}`;
+const penOf = (k, ref) => PEN.filter(x => x.k === k && x.ref === ref);
+const myPen = (k, ref) => PEN.find(x => x.k === k && x.ref === ref && x.who === me);
+const pst = { k: 'v', f: 'all', q: '', add: false };
+function penSet(k, ref, on, extra) {
+  if (!fs || !me) { toast('Primero inicia sesión'); return }
+  const id = pk(k, me, ref), old = myPen(k, ref);
+  if (!on) {
+    PEN = PEN.filter(x => x.id !== id); refreshPen();
+    api.deleteDoc(api.doc(fs, 'pendientes', id)).catch(fail); return;
+  }
+  const d = { k, ref: ref.slice(0, 90), who: me, nota: (extra?.nota ?? old?.nota ?? '').slice(0, 140), t: old?.t || Date.now(), hecho: extra && 'hecho' in extra ? extra.hecho : old?.hecho ?? null };
+  PEN = PEN.filter(x => x.id !== id).concat({ id, ...d }); refreshPen();
+  api.setDoc(api.doc(fs, 'pendientes', id), d).catch(e => { if (e?.code === 'permission-denied') toast('Falta actualizar las reglas de Firebase para la lista de pendientes'); else fail(e) });
+  if (!old) {
+    if (k === 'v') notify('want', ref); else notifyBod(ref);
+    toast(k === 'v' ? 'Apuntado en «Por probar»' : 'Apuntada en «Por visitar»');
+  }
+}
+function refreshPen() {
+  if (st.tab === 'pendientes') renderPend();
+  if (st.open && $('#sheet').open) renderWant();
+  if (bodOpen && $('#bod').open) renderBodPend();
+}
+// Botón en la ficha del vino
+function renderWant() {
+  const b = $('#pendw'), w = byId(st.open); if (!b || !w || !me) return;
+  const mine = myPen('v', w.id), o = penOf('v', w.id).find(x => x.who !== me), probado = !!rt(w.id, me);
+  b.innerHTML = `<button type="button" class="wantb${mine ? ' on' : ''}" id="wantt" aria-pressed="${!!mine}"><span class="star" aria-hidden="true">${mine ? '★' : '☆'}</span><span><b>${mine ? (probado ? 'En tu lista · ya lo has puntuado' : 'En tu lista de «Por probar»') : probado ? 'Quiero volver a tomarlo' : 'Quiero probarlo'}</b>
+    <small>${o ? `${P[o.who]} también quiere probarlo${o.nota ? ': «' + esc(o.nota) + '»' : ''}` : mine ? 'Toca para quitarlo de la lista' : 'Se apunta en la pestaña Pendientes y avisa al otro'}</small></span></button>
+    ${mine ? `<input id="wantn" maxlength="140" autocomplete="off" placeholder="Nota (opcional): quién te lo recomendó, dónde lo viste…" value="${esc(mine.nota)}">` : ''}`;
+}
+function wantEvents() {
+  $('#pendw').addEventListener('click', e => { if (!e.target.closest('#wantt')) return; const w = byId(st.open); if (w) penSet('v', w.id, !myPen('v', w.id)) });
+  $('#pendw').addEventListener('change', e => { if (e.target.id !== 'wantn') return; const w = byId(st.open); if (w && myPen('v', w.id)) { penSet('v', w.id, true, { nota: e.target.value.trim() }); toast('Nota guardada') } });
+}
+// Botón en la ficha de la bodega
+function renderBodPend() {
+  const b = $('#bpend'); if (!b || !bodOpen) return;
+  const mine = myPen('b', bodOpen), o = penOf('b', bodOpen).find(x => x.who !== me);
+  const vis = penOf('b', bodOpen).find(x => x.hecho);
+  b.innerHTML = vis ? `<div class="wantb done"><span class="star" aria-hidden="true">✓</span><span><b>Visitada el ${day(vis.hecho)}</b><small>Apuntada por ${P[vis.who]}${vis.nota ? ' · «' + esc(vis.nota) + '»' : ''}</small></span></div>`
+    : `<button type="button" class="wantb${mine ? ' on' : ''}" id="bwant" aria-pressed="${!!mine}"><span class="star" aria-hidden="true">${mine ? '★' : '☆'}</span><span><b>${mine ? 'En tu lista de «Por visitar»' : 'Quiero visitarla'}</b>
+      <small>${o ? `${P[o.who]} también quiere ir${o.nota ? ': «' + esc(o.nota) + '»' : ''}` : mine ? 'Toca para quitarla de la lista' : 'Se apunta en la pestaña Pendientes'}</small></span></button>`;
+}
+// Pestaña Pendientes
+function penWines() {
+  const m = new Map();
+  for (const x of PEN.filter(x => x.k === 'v')) { const w = byId(x.ref); if (!w) continue; (m.get(w.id) || m.set(w.id, { w, l: [] }).get(w.id)).l.push(x) }
+  return [...m.values()].map(o => ({ ...o, t: Math.max(...o.l.map(x => x.t)), done: o.l.every(x => rt(o.w.id, x.who)) }));
+}
+function penBods() {
+  const m = new Map();
+  for (const x of PEN.filter(x => x.k === 'b')) (m.get(x.ref) || m.set(x.ref, { b: x.ref, l: [] }).get(x.ref)).l.push(x);
+  return [...m.values()].map(o => ({ ...o, t: Math.max(...o.l.map(x => x.t)), done: o.l.find(x => x.hecho)?.hecho || null, info: bodegas().find(y => y.b === o.b) }));
+}
+const whoLine = (l, done) => l.map(x => `<span class="pw ${K[x.who]}${done(x) ? ' ok' : ''}">${P[x.who]}${done(x) ? ' ✓' : ''}</span>`).join('') + l.filter(x => x.nota).map(x => `<span class="pn">«${esc(x.nota)}» <i>— ${P[x.who]}</i></span>`).join('');
+function renderPend() {
+  const box = $('#pend'); if (!box) return;
+  const fw = l => pst.f === 'all' ? l : l.filter(o => o.l.some(x => x.who === pst.f));
+  const vs = fw(penWines()), bs = fw(penBods());
+  const vOpen = vs.filter(o => !o.done).sort((a, b) => b.t - a.t), vDone = vs.filter(o => o.done).sort((a, b) => b.t - a.t);
+  const bOpen = bs.filter(o => !o.done).sort((a, b) => b.t - a.t), bDone = bs.filter(o => o.done).sort((a, b) => b.done - a.done);
+  const seg = `<div class="rkseg" role="tablist"><button role="tab" data-pk="v" aria-selected="${pst.k === 'v'}">Vinos por probar <b>${vOpen.length}</b></button><button role="tab" data-pk="b" aria-selected="${pst.k === 'b'}">Bodegas por visitar <b>${bOpen.length}</b></button></div>
+    <div class="chips"><button data-pf="all" aria-pressed="${pst.f === 'all'}">Los dos</button><button data-pf="hernan" aria-pressed="${pst.f === 'hernan'}">Hernán</button><button data-pf="baron" aria-pressed="${pst.f === 'baron'}">Baron</button></div>`;
+  const vItem = o => `<div class="pitem">${row(o.w)}<div class="pmeta">${whoLine(o.l, x => !!rt(o.w.id, x.who))}</div></div>`;
+  const bItem = o => { const u = bodPic(o.b), z = o.info?.zone || '';
+    return `<div class="pitem"><div class="pbod">${o.info ? `<button class="pbh" data-bod="${esc(o.b)}">` : '<div class="pbh">'}${u ? `<span class="pbimg" style="--bimg:url('${esc(u)}')"></span>` : bodThumb(o.b, 'md')}<span class="btx"><span class="bnm">${esc(o.b)}</span><span class="bmt">${esc(z || 'Fuera del catálogo')}${o.done ? ' · visitada el ' + day(o.done) : ''}</span></span>${o.info ? '</button>' : '</div>'}
+      <div class="pacts"><a class="ghost sm" href="${esc(o.info ? mapsUrl(o.info, 1) : 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent('Bodega ' + o.b))}" target="_blank" rel="noopener">Cómo llegar</a>
+      ${o.done ? `<button class="ghost sm" data-unvis="${esc(o.b)}">Deshacer</button>` : `<button class="btn sm" data-vis="${esc(o.b)}">✓ Ya fuimos</button>`}
+      ${o.l.some(x => x.who === me) ? `<button class="ghost sm" data-prm="${esc(o.b)}" aria-label="Quitar ${esc(o.b)} de mi lista">Quitar</button>` : `<button class="ghost sm" data-pme="${esc(o.b)}">Yo también</button>`}</div></div>
+      <div class="pmeta">${whoLine(o.l, () => !!o.done)}</div></div>` };
+  let body;
+  if (pst.k === 'v') {
+    const q = norm(pst.q).trim(), hits = q.length > 1 ? all().filter(w => { const t = norm(w.n + ' ' + w.b); return q.split(/\s+/).every(x => t.includes(x)) }).slice(0, 6) : [];
+    body = `<div class="padd"><input type="search" id="pq" placeholder="Apuntar un vino: busca por nombre o bodega" autocomplete="off" value="${esc(pst.q)}">
+      ${hits.length ? `<div class="phits">${hits.map(w => `<button class="phit" data-pv="${esc(w.id)}"><span><b>${esc(w.n)}</b><small>${esc(w.b)} · ${esc(w.r)}</small></span><span class="star">${myPen('v', w.id) ? '★' : '☆'}</span></button>`).join('')}</div>` : q.length > 1 ? `<small class="pvw">No está en la lista. Puedes añadirlo con «+ Añadir vino» y luego apuntarlo.</small>` : ''}</div>
+      ${vOpen.length ? `<div class="plist">${vOpen.map(vItem).join('')}</div>` : `<p class="empty">No hay vinos pendientes${pst.f !== 'all' ? ' de ' + P[pst.f] : ''}. Abre cualquier vino y pulsa «☆ Quiero probarlo».</p>`}
+      ${vDone.length ? `<details class="pdone"><summary>Ya probados (${vDone.length})</summary><div class="plist">${vDone.map(vItem).join('')}</div></details>` : ''}`;
+  } else {
+    const known = bodegas().map(o => o.b);
+    body = `${pst.add ? `<form class="padd pform" id="pbf"><label class="lb" for="pbn">Bodega</label><input id="pbn" list="pbl" maxlength="90" required autocomplete="off" placeholder="Nombre de la bodega"><datalist id="pbl">${known.map(b => `<option value="${esc(b)}">`).join('')}</datalist>
+        <label class="lb" for="pbo">Nota (opcional)</label><input id="pbo" maxlength="140" autocomplete="off" placeholder="Ej. hacen visitas los sábados, nos la recomendó…">
+        <div class="acts"><button class="btn" type="submit">Apuntar</button><button class="ghost" type="button" id="pbc">Cancelar</button></div></form>`
+      : `<div class="acts padd"><button class="ghost" type="button" id="pba">+ Apuntar bodega para visitar</button></div>`}
+      ${bOpen.length ? `<div class="plist">${bOpen.map(bItem).join('')}</div>` : `<p class="empty">No hay bodegas pendientes${pst.f !== 'all' ? ' de ' + P[pst.f] : ''}. Abre una bodega y pulsa «☆ Quiero visitarla», o apúntala aquí.</p>`}
+      ${bDone.length ? `<details class="pdone"><summary>Ya visitadas (${bDone.length})</summary><div class="plist">${bDone.map(bItem).join('')}</div></details>` : ''}`;
+  }
+  const keepQ = document.activeElement?.id === 'pq', pos = keepQ ? $('#pq').selectionStart : 0;
+  box.innerHTML = seg + body;
+  if (keepQ) { const i = $('#pq'); i.focus(); i.setSelectionRange(pos, pos) }
+}
+$('#pend').addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.pk) { pst.k = t.dataset.pk; pst.add = false; renderPend(); return }
+  if (t.dataset.pf) { pst.f = t.dataset.pf; renderPend(); return }
+  if (t.dataset.pv) { penSet('v', t.dataset.pv, !myPen('v', t.dataset.pv)); return }
+  if (t.dataset.bod) { openBod(t.dataset.bod); return }
+  if (t.classList.contains('row')) { openSheet(t.dataset.id); return }
+  if (t.id === 'pba') { pst.add = true; renderPend(); setTimeout(() => $('#pbn')?.focus(), 50); return }
+  if (t.id === 'pbc') { pst.add = false; renderPend(); return }
+  const b = t.dataset.vis || t.dataset.unvis || t.dataset.prm || t.dataset.pme; if (!b) return;
+  if (t.dataset.prm) { penSet('b', b, false); return }
+  if (t.dataset.pme) { penSet('b', b, true); return }
+  // marcar visitada: se guarda en la entrada propia (o se crea si solo la quería el otro)
+  const hecho = t.dataset.vis ? Date.now() : null;
+  const mine = myPen('b', b);
+  if (mine || hecho) penSet('b', b, true, { hecho });
+  for (const x of penOf('b', b).filter(x => x.who !== me && x.hecho && !hecho)) toast(`La marcó ${P[x.who]}; que la desmarque desde su móvil`);
+  if (hecho) toast('¡Visitada! Queda en «Ya visitadas»');
+});
+$('#pend').addEventListener('input', e => { if (e.target.id === 'pq') { pst.q = e.target.value; renderPend() } });
+$('#pend').addEventListener('submit', e => {
+  e.preventDefault(); if (e.target.id !== 'pbf') return;
+  const n = $('#pbn').value.trim().replace(/\s+/g, ' '); if (!n) return;
+  const known = bodegas().find(o => norm(o.b) === norm(n));
+  pst.add = false; penSet('b', known ? known.b : n, true, { nota: $('#pbo').value.trim() });
+});
+async function notifyBod(b) {
+  try {
+    if (!CFG.chatUrl || !auth?.currentUser) return;
+    const token = await auth.currentUser.getIdToken();
+    fetch(CFG.chatUrl.replace(/\/+$/, '') + '/push', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token, who: me, kind: 'visit', id: '', wine: b }) }).catch(() => {});
+  } catch (e) { console.error(e) }
+}
+
+/* ---------- copia de seguridad en Excel (.xlsx hecho a mano, sin librerías) ---------- */
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0 } return t })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0 };
+function zip(files) {
+  const te = new TextEncoder(), parts = [], cen = []; let off = 0;
+  const d = new Date(), dt = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xFFFF, dd = (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xFFFF;
+  for (const [name, text] of files) {
+    const nb = te.encode(name), data = te.encode(text), crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true); h.setUint16(10, dt, true); h.setUint16(12, dd, true);
+    h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, nb.length, true); h.setUint16(28, 0, true);
+    parts.push(h.buffer, nb, data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true); c.setUint16(12, dt, true); c.setUint16(14, dd, true);
+    c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, nb.length, true); c.setUint32(42, off, true);
+    cen.push(c.buffer, nb); off += 30 + nb.length + data.length;
+  }
+  const size = cen.reduce((a, x) => a + (x.byteLength ?? x.length), 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, size, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, e.buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+const xe = v => String(v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const colL = n => { let s = ''; n++; while (n) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = (n - m - 1) / 26 } return s };
+const xdate = t => (t - new Date(t).getTimezoneOffset() * 60000) / 864e5 + 25569;
+// Cada columna: [título, ancho, tipo] con tipo: txt | num | eur | fecha | link
+function sheetXml(cols, rows) {
+  const cell = (v, c, r) => {
+    const ref = colL(c) + r, ty = cols[c][2];
+    if (v == null || v === '') return '';
+    if (ty === 'num' && typeof v === 'number') return `<c r="${ref}" s="5"><v>${v}</v></c>`;
+    if (ty === 'eur' && typeof v === 'number') return `<c r="${ref}" s="3"><v>${v}</v></c>`;
+    if (ty === 'fecha' && typeof v === 'number') return `<c r="${ref}" s="2"><v>${xdate(v)}</v></c>`;
+    if (ty === 'link') return `<c r="${ref}" s="6" t="str"><f>HYPERLINK("${xe(String(v).replace(/"/g, '""'))}","Abrir en Google Maps")</f><v>Abrir en Google Maps</v></c>`;
+    return `<c r="${ref}" s="4" t="inlineStr"><is><t xml:space="preserve">${xe(v)}</t></is></c>`;
+  };
+  const head = `<row r="1">${cols.map((c, i) => `<c r="${colL(i)}1" s="1" t="inlineStr"><is><t>${xe(c[0])}</t></is></c>`).join('')}</row>`;
+  const body = rows.map((r, j) => `<row r="${j + 2}">${r.map((v, i) => cell(v, i, j + 2)).join('')}</row>`).join('');
+  const last = colL(cols.length - 1) + (rows.length + 1);
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">`
+    + `<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
+    + `<cols>${cols.map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${c[1]}" customWidth="1"/>`).join('')}</cols>`
+    + `<sheetData>${head}${body}</sheetData>${rows.length ? `<autoFilter ref="A1:${last}"/>` : ''}</worksheet>`;
+}
+function xlsx(sheets) {
+  const st = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="2"><numFmt numFmtId="164" formatCode="dd/mm/yyyy hh:mm"/><numFmt numFmtId="165" formatCode="#,##0.00 &quot;€&quot;"/></numFmts>
+<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><u/><sz val="11"/><color rgb="FF1155CC"/><name val="Calibri"/></font></fonts>
+<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF6B1730"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"><alignment vertical="center"/></xf><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"><alignment vertical="top"/></xf><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"><alignment vertical="top"/></xf><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="2" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"><alignment vertical="top"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment vertical="top"/></xf></cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  const files = [
+    ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
+    ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((x, i) => `<sheet name="${xe(x.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><definedNames>${sheets.map((x, i) => x.rows.length ? `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${xe(x.name)}'!$A$1:$${colL(x.cols.length - 1)}$${x.rows.length + 1}</definedName>` : '').join('')}</definedNames></workbook>`],
+    ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/styles.xml', st],
+    ...sheets.map((x, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(x.cols, x.rows)])
+  ];
+  return zip(files);
+}
+function backupSheets() {
+  const ws = all(), tipo = w => COL[w.c] || '', r = (id, who) => rt(id, who) || {};
+  const rated = ws.filter(w => R[w.id]).sort((a, b) => (avg(b.id) ?? 0) - (avg(a.id) ?? 0));
+  const pf = PF, src = { ia: 'Sumiller', mano: 'A mano' };
+  return [
+    { name: 'Notas', cols: [['Vino', 34], ['Bodega', 24], ['Zona', 18], ['Tipo', 9], ['Media', 8, 'num'], ['Nota Hernán', 11, 'num'], ['Añada Hernán', 11], ['Notas de cata Hernán', 44], ['Fecha Hernán', 16, 'fecha'], ['Nota Baron', 11, 'num'], ['Añada Baron', 11], ['Notas de cata Baron', 44], ['Fecha Baron', 16, 'fecha']],
+      rows: rated.map(w => { const h = r(w.id, 'hernan'), b = r(w.id, 'baron'); return [w.n, w.b, w.r, tipo(w), avg(w.id) != null ? r2(avg(w.id)) : null, h.s, h.y, h.note, h.t || null, b.s, b.y, b.note, b.t || null] }) },
+    { name: 'Dónde lo venden', cols: [['Vino', 30], ['Bodega', 22], ['Sitio', 26], ['Dirección o zona', 34], ['En copa', 9], ['Precio copa', 12, 'eur'], ['Botella', 9], ['Precio botella', 13, 'eur'], ['Apuntado por', 13], ['Fecha', 16, 'fecha'], ['Mapa', 22, 'link']],
+      rows: SITES.slice().sort((a, b) => b.t - a.t).map(x => { const w = byId(x.w); return [w?.n || x.w, w?.b || '', x.lugar, x.dir || x.zona, x.copa ? 'Sí' : 'No', x.pc, x.botella ? 'Sí' : 'No', x.pb, P[x.who] || '', x.t || null, siteMap(x)] }) },
+    { name: 'Pendientes', cols: [['Tipo', 9], ['Vino o bodega', 34], ['Bodega / zona', 26], ['Quién', 10], ['Nota', 40], ['Apuntado el', 16, 'fecha'], ['Estado', 22]],
+      rows: PEN.slice().sort((a, b) => a.k.localeCompare(b.k) || b.t - a.t).map(x => { const w = x.k === 'v' ? byId(x.ref) : null, bo = x.k === 'b' ? bodegas().find(o => o.b === x.ref) : null;
+        return [x.k === 'v' ? 'Vino' : 'Bodega', w ? w.n : x.ref, w ? `${w.b} · ${w.r}` : bo?.zone || '', P[x.who], x.nota, x.t || null, x.k === 'v' ? (w && rt(w.id, x.who) ? 'Probado' : 'Por probar') : x.hecho ? 'Visitada el ' + day(x.hecho) : 'Por visitar'] }) },
+    { name: 'Perfiles de sabor', cols: [['Vino', 34], ['Bodega', 24], ['Cuerpo (0-100)', 13, 'num'], ['Tanino (0-100)', 13, 'num'], ['Dulzor (0-100)', 13, 'num'], ['Acidez (0-100)', 13, 'num'], ['Toques', 50], ['Hecho por', 12]],
+      rows: Object.entries(pf).map(([id, x]) => { const w = byId(id); return w ? [w.n, w.b, x.cuerpo, x.tanino, x.dulce, x.acidez, (x.notas || []).join(', '), src[x.src] || ''] : null }).filter(Boolean).sort((a, b) => a[0].localeCompare(b[0], 'es')) },
+    { name: 'Bodegas', cols: [['Bodega', 30], ['Zona', 20], ['Vinos en la lista', 15, 'num'], ['Probados', 10, 'num'], ['Media Hernán', 13, 'num'], ['Media Baron', 13, 'num']],
+      rows: bodegas().sort((a, b) => a.b.localeCompare(b.b, 'es')).map(o => [o.b, o.zone, o.ws.length, o.rated, o.h != null ? r2(o.h) : null, o.bb != null ? r2(o.bb) : null]) },
+    { name: 'Catálogo completo', cols: [['Vino', 34], ['Bodega', 24], ['Zona', 18], ['Tipo', 9], ['Añadido por vosotros', 12], ['Precio copa', 12, 'eur'], ['Precio botella', 13, 'eur'], ['Nota Hernán', 11, 'num'], ['Nota Baron', 11, 'num']],
+      rows: ws.slice().sort((a, b) => a.b.localeCompare(b.b, 'es') || a.n.localeCompare(b.n, 'es')).map(w => [w.n, w.b, w.r, tipo(w), w.u ? 'Sí' : '', PR[w.id]?.copa ?? null, PR[w.id]?.botella ?? null, r(w.id, 'hernan').s, r(w.id, 'baron').s]) },
+  ];
+}
+$('#backup').addEventListener('click', async () => {
+  if (!me || !fs) { toast('Primero inicia sesión'); return }
+  const b = $('#backup'); b.disabled = true;
+  try {
+    const f = new Date(), name = `La Cava - copia ${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}.xlsx`;
+    const blob = xlsx(backupSheets()), file = new File([blob], name, { type: blob.type });
+    // En iPhone la descarga directa no funciona bien desde la app instalada: se usa Compartir (Guardar en Archivos, WhatsApp, correo…)
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (ios && navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: name }) } catch (e) { if (e?.name !== 'AbortError') throw e }
+    } else {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000); toast('Copia descargada');
+    }
+  } catch (e) { fail(e) } finally { b.disabled = false }
+});
+
 /* ---------- vista ---------- */
 function render() {
   document.documentElement.dataset.tab = st.tab;
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', st.tab === 'blancos' ? '#4d380b' : st.tab === 'rosados' ? '#5a1a2e' : ['ranking', 'todos', 'probados', 'bodegas'].includes(st.tab) ? '#4c1a15' : '#3f0a1b');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', st.tab === 'blancos' ? '#4d380b' : st.tab === 'rosados' ? '#5a1a2e' : ['ranking', 'todos', 'probados', 'bodegas', 'pendientes'].includes(st.tab) ? '#4c1a15' : '#3f0a1b');
   const rk = st.tab === 'ranking';
   document.querySelectorAll('#tabs a').forEach(a => { if (a.getAttribute('href') === '#' + st.tab) { a.setAttribute('aria-current', 'page'); const t = $('#tabs'); t.scrollTo({ left: a.offsetLeft - (t.clientWidth - a.offsetWidth) / 2, behavior: 'smooth' }) } else a.removeAttribute('aria-current') });
-  const bv = st.tab === 'bodegas';
-  $('#browse').hidden = rk || bv; $('#rank').hidden = !rk; $('#bods').hidden = !bv;
-  if (rk) renderRank(); else if (bv) renderBods(); else { renderChips(); renderList() }
+  const bv = st.tab === 'bodegas', pv2 = st.tab === 'pendientes';
+  $('#browse').hidden = rk || bv || pv2; $('#rank').hidden = !rk; $('#bods').hidden = !bv; $('#pend').hidden = !pv2;
+  if (rk) renderRank(); else if (bv) renderBods(); else if (pv2) renderPend(); else { renderChips(); renderList() }
 }
 function fromHash() {
   const h = location.hash.slice(1); const t = TABS.includes(h) ? h : 'rioja', ch = t !== st.tab;
   if (ch) { st.tab = t; st.sub = 'all' }
   render();
-  if (ch) { const v = t === 'ranking' ? $('#rank') : t === 'bodegas' ? $('#blist') : $('#list'); v.classList.remove('fade'); void v.offsetWidth; v.classList.add('fade') }
+  if (ch) { const v = t === 'ranking' ? $('#rank') : t === 'bodegas' ? $('#blist') : t === 'pendientes' ? $('#pend') : $('#list'); v.classList.remove('fade'); void v.offsetWidth; v.classList.add('fade') }
 }
 addEventListener('hashchange', () => { fromHash(); scrollTo(0, 0) });
 let qt; $('#q').addEventListener('input', e => { clearTimeout(qt); qt = setTimeout(() => { st.q = e.target.value; renderList() }, 120) });
@@ -839,6 +1068,7 @@ function openSheet(id, draft) {
       <div class="ht"><span class="eyebrow">${esc(COL[w.c] || '')} · ${esc(w.r)}</span><h2>${esc(w.n)}</h2><p>${esc(w.b)}</p></div>
       <div class="hsc">${pill(w.id, 'hernan')}${pill(w.id, 'baron')}</div>
     </div>
+    <div class="pendw" id="pendw"></div>
     <div class="box ${K[me]}"><label for="rng">Tu nota · ${P[me]}</label>
       <div class="big"><button type="button" id="mn" aria-label="Bajar">−</button><input id="out" class="score" inputmode="decimal" autocomplete="off" aria-label="Tu nota, de 0 a 10" value="${num(d.s)}"><button type="button" id="pl" aria-label="Subir">+</button></div>
       <input type="range" id="rng" min="0" max="10" step="any" value="${Number(d.s)}">
@@ -866,7 +1096,7 @@ function openSheet(id, draft) {
     ${w.u ? `<button class="rmw" id="rmw">Borrar este vino de la lista</button>` : ''}`;
   $('#txt').value = d.note; $('#yr').value = d.y;
   pe.edit = false; sf.open = false;
-  renderOther(); markDirty(); fillPrice(); fillRange(); renderPerf(); renderSit(); perfEvents(); sitEvents();
+  renderOther(); markDirty(); fillPrice(); fillRange(); renderPerf(); renderSit(); renderWant(); perfEvents(); sitEvents(); wantEvents();
   if (!PF[id]) askPerf(w);
   // la nota admite hasta dos decimales (6,85); la barra va de 0,05 en 0,05
   const setS = (v, typed) => { st.draft = { s: r2(Math.min(10, Math.max(0, v))), note: $('#txt').value, y: $('#yr').value }; $('#rng').value = st.draft.s; if (!typed) $('#out').value = num(st.draft.s); fillRange(); markDirty() };
@@ -1396,6 +1626,11 @@ function listen() {
     s.docs.forEach(d => { const x = d.data() || {}; if (okN(x.cuerpo) && okN(x.dulce) && okN(x.acidez)) m[d.id] = { cuerpo: x.cuerpo, tanino: okN(x.tanino) ? x.tanino : null, dulce: x.dulce, acidez: x.acidez, notas: Array.isArray(x.notas) ? x.notas.filter(t => typeof t === 'string').slice(0, 12) : [], src: x.src === 'ia' ? 'ia' : 'mano', who: P[x.who] ? x.who : '', t: typeof x.t === 'number' ? x.t : 0 } });
     PF = m; scheduleRefresh();
   }, e => console.error(e));
+  api.onSnapshot(api.collection(fs, 'pendientes'), s => {
+    PEN = s.docs.map(d => { const x = d.data() || {}; return (x.k === 'v' || x.k === 'b') && typeof x.ref === 'string' && x.ref && P[x.who]
+      ? { id: d.id, k: x.k, ref: x.ref, who: x.who, nota: typeof x.nota === 'string' ? x.nota : '', t: typeof x.t === 'number' ? x.t : 0, hecho: typeof x.hecho === 'number' ? x.hecho : null } : null }).filter(Boolean);
+    refreshPen();
+  }, e => console.error(e));
   api.onSnapshot(api.collection(fs, 'sitios'), s => {
     const pn = v => typeof v === 'number' && v >= 0 && v < 100000 ? v : null;
     SITES = s.docs.map(d => { const x = d.data() || {}; return typeof x.w === 'string' && typeof x.lugar === 'string' && x.lugar ? { id: d.id, w: x.w, lugar: x.lugar, zona: typeof x.zona === 'string' ? x.zona : '', copa: !!x.copa, botella: !!x.botella, pc: pn(x.pc), pb: pn(x.pb), lat: typeof x.lat === 'number' ? x.lat : null, lng: typeof x.lng === 'number' ? x.lng : null, pid: typeof x.pid === 'string' ? x.pid : '', dir: typeof x.dir === 'string' ? x.dir : '', url: typeof x.url === 'string' && MAPS_OK.test(x.url) ? x.url : '', who: x.who, t: typeof x.t === 'number' ? x.t : 0 } : null }).filter(Boolean);
@@ -1414,7 +1649,7 @@ function scheduleRefresh() { if (!rq) rq = requestAnimationFrame(() => { rq = 0;
 function refresh() {
   $('#tot').textContent = `${all().length} vinos`;
   render();
-  if (st.open && $('#sheet').open) { renderOther(); markDirty(); if (!pe.edit) renderPerf(); if (!sf.open) renderSit() }
+  if (st.open && $('#sheet').open) { renderOther(); markDirty(); if (!pe.edit) renderPerf(); if (!sf.open) renderSit(); if (document.activeElement?.id !== 'wantn') renderWant() }
 }
 
 /* ---------- sumiller (chat) ---------- */
@@ -1618,7 +1853,7 @@ function openFromLink() {
   pendingOpen = null; history.replaceState(null, '', location.pathname + location.hash);
   openSheet(id);
 }
-navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.open) { pendingOpen = e.data.open; openFromLink() } });
+navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.open) { pendingOpen = e.data.open; openFromLink() } else if (/^#[a-z]+$/.test(e.data?.hash || '')) location.hash = e.data.hash });
 
 /* ---------- deslizar hacia abajo para cerrar ---------- */
 const bdStyle = document.head.appendChild(document.createElement('style'));
@@ -1710,7 +1945,7 @@ async function start() {
 }
 start();
 
-const VERSION = 'v33';
+const VERSION = 'v34';
 $('#ver').textContent = `Versión ${VERSION}`;
 // Buscar actualizaciones al abrir la app y cada vez que vuelve a primer plano; si hay una nueva, recargar solo.
 if ('serviceWorker' in navigator) addEventListener('load', async () => {

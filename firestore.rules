@@ -105,6 +105,19 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['w', 'lugar', 'zona', 'copa', 'botella', 'pc', 'pb', 'lat', 'lng', 'pid', 'dir', 'url', 'who', 't']);
     }
   
+    // Pendientes: vinos que queremos probar y bodegas que queremos visitar
+    match /pendientes/{id} {
+      allow read: if signed();
+      allow delete: if signed() && resource.data.who == me();
+      allow create, update: if signed() && request.resource.data.who == me()
+        && request.resource.data.k in ['v', 'b']
+        && request.resource.data.ref is string && request.resource.data.ref.size() > 0 && request.resource.data.ref.size() <= 90
+        && request.resource.data.nota is string && request.resource.data.nota.size() <= 140
+        && request.resource.data.t is number
+        && (request.resource.data.hecho == null || request.resource.data.hecho is number)
+        && request.resource.data.keys().hasOnly(['k', 'ref', 'who', 'nota', 't', 'hecho']);
+    }
+
     // Móviles que quieren recibir avisos
     match /subs/{id} {
       allow read, delete: if signed();
