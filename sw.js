@@ -1,6 +1,6 @@
 // Service worker: permite abrir la app sin conexión.
 // Sube la versión cuando cambien los archivos para limpiar la caché vieja.
-const V = 'vinos-v34';
+const V = 'vinos-v36';
 const SHELL = ['./', 'index.html', 'app.js', 'config.js', 'wines.json', 'manifest.webmanifest',
   'vendor/firebase.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
@@ -22,21 +22,22 @@ self.addEventListener('fetch', e => {
     e.respondWith(caches.match(req).then(r => r || fetch(req).then(res => put(req, res))));
     return;
   }
-  // El resto: primero la red (para recibir actualizaciones), y si no hay conexión, la caché.
-  e.respondWith(
-    timeout(fetch(req, { cache: 'no-cache' }), 4000)
-      .then(res => put(req, res))
-      .catch(() => caches.match(req, { ignoreSearch: true })
-        .then(r => r || (req.mode === 'navigate' ? caches.match('index.html') : Response.error())))
-  );
+  // El resto: primero la red (para recibir actualizaciones). Si tarda mucho y hay copia guardada, la copia;
+  // si no hay copia, se espera a la red. La descarga sigue aunque se use la copia, para la próxima vez.
+  const net = fetch(req, { cache: 'no-cache' }).then(res => put(req, res));
+  const saved = () => caches.match(req, { ignoreSearch: true }).then(r => r || (req.mode === 'navigate' ? caches.match('index.html') : undefined));
+  e.respondWith(new Promise(ok => {
+    let done = false;
+    const fin = r => { if (!done && r) { done = true; ok(r) } };
+    const t = setTimeout(() => saved().then(fin), 7000);
+    net.then(r => { clearTimeout(t); fin(r) }, () => { clearTimeout(t); saved().then(r => r ? fin(r) : fin(Response.error())) });
+  }));
+  e.waitUntil(net.catch(() => {}));
 });
 
 function put(req, res) {
   if (res.ok) { const copy = res.clone(); caches.open(V).then(c => c.put(req, copy)); }
   return res;
-}
-function timeout(p, ms) {
-  return new Promise((ok, ko) => { const t = setTimeout(() => ko(new Error('timeout')), ms); p.then(r => { clearTimeout(t); ok(r); }, err => { clearTimeout(t); ko(err); }); });
 }
 
 // Avisos: cuando el otro puntúa o sube una foto

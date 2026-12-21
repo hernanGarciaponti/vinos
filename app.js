@@ -1,6 +1,19 @@
 import * as CFG from './config.js';
 const { firebaseConfig } = CFG;
 
+// La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
+// con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
+const APPV = 'v36';
+if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
+  let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
+  if (!tried) {
+    navigator.serviceWorker?.getRegistration().then(r => r?.update()).catch(() => {}).finally(() => location.reload());
+    throw new Error('Versiones mezcladas: recargando');
+  }
+  // ya se intentó y sigue mezclado: se ofrece «Reparar»
+  addEventListener('load', () => { const d = document.getElementById('fixapp'); if (d) d.hidden = false });
+}
+
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -481,9 +494,80 @@ function guessPF(w) {
 const clamp = v => Math.max(0, Math.min(100, Math.round(v)));
 const pe = { edit: false, draft: null, busy: {}, tried: {} };
 
+/* ---------- modelo local: vinos parecidos ----------
+   Todo se calcula en el propio móvil, al momento y sin internet: se compara el vino con los demás
+   (color, bodega, zona, crianza, uva, precio y nombre) y se usan los perfiles y las notas de los más parecidos. */
+const lvlOf = n => /gran reserva/.test(n) ? 4 : /reserva/.test(n) ? 3 : /crianza/.test(n) ? 2 : /roble|barrica/.test(n) ? 1 : /joven|cosecha|maceracion/.test(n) ? 0 : null;
+const UVAS = ['tempranillo', 'tinta de toro', 'tinto fino', 'garnacha', 'graciano', 'mazuelo', 'mencia', 'prieto picudo', 'juan garcia', 'rufete', 'monastrell', 'syrah', 'cabernet', 'merlot', 'pinot', 'verdejo', 'albarino', 'godello', 'treixadura', 'sauvignon', 'viura', 'malvasia', 'chardonnay', 'hondarrabi', 'moscatel', 'palomino', 'xarel', 'dona blanca'];
+const UVA0 = { T: { 'Rioja': 'tempranillo', 'Ribera del Duero': 'tempranillo', 'Toro': 'tempranillo', 'Cigales': 'tempranillo', 'Bierzo': 'mencia', 'León': 'prieto picudo', 'Ribeira Sacra': 'mencia', 'Valdeorras': 'mencia', 'Priorat': 'garnacha', 'Jumilla': 'monastrell' },
+  B: { 'Rueda': 'verdejo', 'Rías Baixas': 'albarino', 'Valdeorras': 'godello', 'Bierzo': 'godello', 'Ribeiro': 'treixadura', 'Rioja': 'viura', 'Txakoli': 'hondarrabi' },
+  R: { 'Cigales': 'tempranillo', 'Rioja': 'garnacha', 'Navarra': 'garnacha', 'León': 'prieto picudo', 'Toro': 'tempranillo', 'Ribera del Duero': 'tempranillo' } };
+const NSTOP = new Set('de del la el los las y vino vinos tinto blanco rosado bodega bodegas vina crianza reserva gran roble joven barrica cosecha seleccion edicion limitada fermentado en sobre lias'.split(' '));
+const FT = new Map();
+function feat(w) {
+  const k = w.id + '|' + w.n; let f = FT.get(k); if (f) return f;
+  const n = norm(w.n), uva = UVAS.find(u => n.includes(u)) || UVA0[w.c]?.[w.r] || '';
+  f = { lvl: lvlOf(n), uva: uva === 'tinta de toro' || uva === 'tinto fino' ? 'tempranillo' : uva, b: norm(w.b), tk: new Set(n.replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(t => t.length > 2 && !NSTOP.has(t) && !norm(w.b).split(/\s+/).includes(t))) };
+  FT.set(k, f); return f;
+}
+function sim(a, b) {
+  if (a.id === b.id || a.c !== b.c) return -1;
+  const fa = feat(a), fb = feat(b); let s = 0;
+  if (fa.b === fb.b) s += 3;
+  if (a.r === b.r) s += 2; else if (CYL.has(a.r) && CYL.has(b.r)) s += .7;
+  if (fa.lvl != null && fb.lvl != null) { const d = Math.abs(fa.lvl - fb.lvl); s += d === 0 ? 1.5 : d === 1 ? .5 : -.5 }
+  if (fa.uva && fa.uva === fb.uva) s += 1;
+  const pa = PR[a.id]?.botella, pb = PR[b.id]?.botella;
+  if (pa > 0 && pb > 0) s += 1 - Math.min(2, Math.abs(Math.log(pa / pb)) / Math.log(2));
+  if (fa.tk.size && fb.tk.size) { let c = 0; fa.tk.forEach(t => { if (fb.tk.has(t)) c++ }); s += 2 * c / Math.max(fa.tk.size, fb.tk.size) }
+  return s;
+}
+// los más parecidos al vino w entre los que cumplen ok(x)
+const near = (w, ok, k) => all().filter(x => x.id !== w.id && ok(x)).map(x => [x, sim(w, x)]).filter(([, s]) => s > 1).sort((a, b) => b[1] - a[1]).slice(0, k);
+// Perfil calculado al momento con los perfiles de los vinos parecidos (y lo típico de su tipo)
+function localPF(w) {
+  const nb = near(w, x => PF[x.id], 6); if (!nb.length) return null;
+  const g = guessPF(w), G = 2, p = { notas: [] };
+  let tw = 0; for (const [, s] of nb) tw += s * s;
+  for (const k of ['cuerpo', 'tanino', 'dulce', 'acidez']) {
+    if (k === 'tanino' && w.c !== 'T') { p[k] = null; continue }
+    let a = (g[k] ?? 50) * G, ww = G;
+    for (const [x, s] of nb) { const v = PF[x.id][k]; if (typeof v === 'number') { a += v * s * s / tw * nb.length; ww += s * s / tw * nb.length } }
+    p[k] = clamp(a / ww);
+  }
+  const sc = new Map(), add = (t, v) => sc.set(t, (sc.get(t) || 0) + v);
+  for (const [x, s] of nb) (PF[x.id].notas || []).forEach((t, i) => add(t, s * s / tw * (1 - i * .06)));
+  (g.notas || []).forEach(t => add(t, .25 / Math.max(1, g.notas.length) * 2));
+  p.notas = [...sc].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([t]) => t);
+  return { p, n: nb.length, from: nb.slice(0, 3).map(([x]) => x.n) };
+}
+// Qué nota le pondría cada uno, según lo que ha puntuado a vinos parecidos (como el «Match for You» de Vivino)
+function predict(w, who) {
+  const mine = all().filter(x => rt(x.id, who)); if (mine.length < 3) return null;
+  const mean = mine.reduce((a, x) => a + rt(x.id, who).s, 0) / mine.length;
+  const nb = near(w, x => rt(x.id, who), 8).filter(([, s]) => s >= 2); if (nb.length < 1) return null;
+  let a = 0, ww = 1.5; for (const [x, s] of nb) { a += (rt(x.id, who).s - mean) * s; ww += s }
+  return { v: Math.max(0, Math.min(10, mean + a / ww)), n: nb.length, mean };
+}
+const pTxt = v => num(Math.round(v * 10) / 10);
+function renderAna() {
+  const box = $('#ana'), w = byId(st.open); if (!box || !w) return;
+  const pr = ['hernan', 'baron'].filter(k => !rt(w.id, k)).map(k => [k, predict(w, k)]).filter(([, x]) => x);
+  const sims = near(w, () => true, 14).map(([x, s]) => [x, s + (R[x.id] ? .6 : 0)]).sort((a, b) => b[1] - a[1]);
+  const pick = [], perB = {}; for (const [x] of sims) { const k = norm(x.b); if ((perB[k] = (perB[k] || 0) + 1) > 2) continue; pick.push(x); if (pick.length === 4) break }
+  if (!pr.length && !pick.length) { box.hidden = true; return }
+  box.hidden = false;
+  box.innerHTML = (pr.length ? `<label>Lo que os parecería</label><div class="pred">${pr.map(([k, x]) => {
+      const d = x.v - x.mean, yo = k === me, su = yo ? 'tu' : 'su';
+      const tag = d >= .6 ? `Muy de ${su} estilo` : d >= .15 ? (yo ? 'Te pega' : 'Le pega') : d <= -.6 ? `Poco de ${su} estilo` : d <= -.15 ? `Regular para ${su} gusto` : `En ${su} media`;
+      return `<div class="prd ${K[k]}"><b>≈ ${pTxt(x.v)}</b><span><strong>${yo ? 'A ti' : 'A ' + P[k]}</strong> · ${tag}</span><small>Según ${x.n} ${x.n === 1 ? 'vino parecido' : 'vinos parecidos'} que ${yo ? 'has' : 'ha'} puntuado</small></div>` }).join('')}</div>` : '')
+    + (pick.length ? `<label class="simh">Vinos parecidos</label><div class="sims">${pick.map(x => `<button type="button" class="simr" data-sim="${esc(x.id)}"><span class="tx"><span class="nm">${esc(x.n)}</span><span class="mt">${esc(x.b)} · ${esc(x.r)}</span></span><span class="scs">${R[x.id] ? pill(x.id, 'hernan') + pill(x.id, 'baron') : '<span class="sc0">Por catar</span>'}</span></button>`).join('')}</div>` : '')
+    + `<small class="anaf">Calculado en el móvil comparando bodega, zona, crianza, uva, precio y nombre.</small>`;
+}
+
 function renderPerf() {
   const box = $('#perf'), w = byId(st.open); if (!box || !w) return;
-  const saved = PF[w.id], p = pe.edit ? pe.draft : saved || guessPF(w);
+  const saved = PF[w.id], lp = saved || pe.edit ? null : localPF(w), p = pe.edit ? pe.draft : saved || lp?.p || guessPF(w);
   const bars = fbFor(w).map(([k, a, b]) => {
     const v = p[k] == null ? 50 : p[k];
     return pe.edit
@@ -498,19 +582,19 @@ function renderPerf() {
   const busy = pe.busy[w.id];
   const src = pe.edit ? 'Mueve las barras y marca los toques que notéis.'
     : saved ? (saved.src === 'ia' ? 'Según fichas de cata y reseñas, buscado por el sumiller' : `Ajustado por ${P[saved.who] || 'vosotros'}`) + (saved.t ? ' · ' + day(saved.t) : '')
-    : busy ? 'Aproximado por el tipo de vino · el sumiller está buscando el perfil real…' : 'Aproximado por el tipo de vino.';
+    : (lp ? `Calculado al momento con ${lp.n} ${lp.n === 1 ? 'vino parecido' : 'vinos parecidos'} (${lp.from.map(esc).join(', ')}${lp.n > 3 ? '…' : ''})` : 'Aproximado por el tipo de vino') + (busy ? ' · el sumiller lo está afinando' : '.');
   box.innerHTML = `<div class="pfh"><label>Características de sabor</label>${pe.edit ? '' : `<button type="button" class="pen" id="pfed" aria-label="Editar">${IC.pen}</button>`}</div>
     <div class="fbs${saved || pe.edit ? '' : ' est'}">${bars}</div>
     <div class="pfh2"><label>Toques</label></div>${chips}
     <small class="pfsrc${busy ? ' busy' : ''}">${src}</small>
     ${pe.edit ? `<div class="acts"><button class="btn" id="pfsave" type="button">Guardar</button><button class="ghost" id="pfcan" type="button">Cancelar</button></div><button class="lnk" id="pfai" type="button">${busy ? 'Buscando…' : 'Volver a pedírselo al sumiller'}</button>`
-      : !saved && !busy ? `<button class="lnk" id="pfai" type="button">Buscar el perfil real</button>` : ''}`;
+      : !saved && !busy ? `<button class="lnk" id="pfai" type="button">Afinar con el sumiller</button>` : ''}`;
 }
 function perfEvents() {
   $('#perf').addEventListener('click', e => {
     const w = byId(st.open); if (!w) return;
     const t = e.target.closest('button'); if (!t) return;
-    if (t.id === 'pfed') { const s = PF[w.id] || guessPF(w); pe.edit = true; pe.draft = { ...s, notas: [...(s.notas || [])] }; renderPerf(); return }
+    if (t.id === 'pfed') { const s = PF[w.id] || localPF(w)?.p || guessPF(w); pe.edit = true; pe.draft = { ...s, notas: [...(s.notas || [])] }; renderPerf(); return }
     if (t.id === 'pfcan') { pe.edit = false; renderPerf(); return }
     if (t.id === 'pfai') { pe.edit = false; askPerf(w, true); return }
     if (t.dataset.tq) { const n = pe.draft.notas, v = t.dataset.tq, i = n.indexOf(v); if (i < 0) { if (n.length < 12) n.push(v) } else n.splice(i, 1); t.setAttribute('aria-pressed', String(i < 0 && n.includes(v))); return }
@@ -540,7 +624,7 @@ Responde SOLO con un objeto JSON en una línea, sin texto antes ni después y si
 - cuerpo: 0 = ligero, 100 = poderoso. tanino: 0 = suave, 100 = tánico${w.c === 'T' ? '' : ' (pon null, no es tinto)'}. dulce: 0 = seco, 100 = dulce. acidez: 0 = débil, 100 = ácido. Números enteros.
 - notas: de 4 a 8 toques de aroma y sabor en español, de 1 o 2 palabras y con mayúscula inicial (p. ej. "Cereza", "Tostado", "Vainilla", "Regaliz", "Fruta negra").`;
   try {
-    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 90000);
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 45000);
     const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: ctl.signal, body: JSON.stringify({ messages: [{ role: 'user', content: q }], ctx: '' }) });
     clearTimeout(to);
     const d = await r.json().catch(() => ({}));
@@ -900,7 +984,7 @@ function renderPend() {
   box.innerHTML = seg + body;
   if (keepQ) { const i = $('#pq'); i.focus(); i.setSelectionRange(pos, pos) }
 }
-$('#pend').addEventListener('click', e => {
+$('#pend')?.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.pk) { pst.k = t.dataset.pk; pst.add = false; renderPend(); return }
   if (t.dataset.pf) { pst.f = t.dataset.pf; renderPend(); return }
@@ -919,8 +1003,8 @@ $('#pend').addEventListener('click', e => {
   for (const x of penOf('b', b).filter(x => x.who !== me && x.hecho && !hecho)) toast(`La marcó ${P[x.who]}; que la desmarque desde su móvil`);
   if (hecho) toast('¡Visitada! Queda en «Ya visitadas»');
 });
-$('#pend').addEventListener('input', e => { if (e.target.id === 'pq') { pst.q = e.target.value; renderPend() } });
-$('#pend').addEventListener('submit', e => {
+$('#pend')?.addEventListener('input', e => { if (e.target.id === 'pq') { pst.q = e.target.value; renderPend() } });
+$('#pend')?.addEventListener('submit', e => {
   e.preventDefault(); if (e.target.id !== 'pbf') return;
   const n = $('#pbn').value.trim().replace(/\s+/g, ' '); if (!n) return;
   const known = bodegas().find(o => norm(o.b) === norm(n));
@@ -1016,7 +1100,7 @@ function backupSheets() {
       rows: ws.slice().sort((a, b) => a.b.localeCompare(b.b, 'es') || a.n.localeCompare(b.n, 'es')).map(w => [w.n, w.b, w.r, tipo(w), w.u ? 'Sí' : '', PR[w.id]?.copa ?? null, PR[w.id]?.botella ?? null, r(w.id, 'hernan').s, r(w.id, 'baron').s]) },
   ];
 }
-$('#backup').addEventListener('click', async () => {
+$('#backup')?.addEventListener('click', async () => {
   if (!me || !fs) { toast('Primero inicia sesión'); return }
   const b = $('#backup'); b.disabled = true;
   try {
@@ -1040,14 +1124,14 @@ function render() {
   const rk = st.tab === 'ranking';
   document.querySelectorAll('#tabs a').forEach(a => { if (a.getAttribute('href') === '#' + st.tab) { a.setAttribute('aria-current', 'page'); const t = $('#tabs'); t.scrollTo({ left: a.offsetLeft - (t.clientWidth - a.offsetWidth) / 2, behavior: 'smooth' }) } else a.removeAttribute('aria-current') });
   const bv = st.tab === 'bodegas', pv2 = st.tab === 'pendientes';
-  $('#browse').hidden = rk || bv || pv2; $('#rank').hidden = !rk; $('#bods').hidden = !bv; $('#pend').hidden = !pv2;
+  $('#browse').hidden = rk || bv || pv2; $('#rank').hidden = !rk; $('#bods').hidden = !bv; if ($('#pend')) $('#pend').hidden = !pv2;
   if (rk) renderRank(); else if (bv) renderBods(); else if (pv2) renderPend(); else { renderChips(); renderList() }
 }
 function fromHash() {
   const h = location.hash.slice(1); const t = TABS.includes(h) ? h : 'rioja', ch = t !== st.tab;
   if (ch) { st.tab = t; st.sub = 'all' }
   render();
-  if (ch) { const v = t === 'ranking' ? $('#rank') : t === 'bodegas' ? $('#blist') : t === 'pendientes' ? $('#pend') : $('#list'); v.classList.remove('fade'); void v.offsetWidth; v.classList.add('fade') }
+  if (ch) { const v = t === 'ranking' ? $('#rank') : t === 'bodegas' ? $('#blist') : t === 'pendientes' ? $('#pend') : $('#list'); if (v) { v.classList.remove('fade'); void v.offsetWidth; v.classList.add('fade') } }
 }
 addEventListener('hashchange', () => { fromHash(); scrollTo(0, 0) });
 let qt; $('#q').addEventListener('input', e => { clearTimeout(qt); qt = setTimeout(() => { st.q = e.target.value; renderList() }, 120) });
@@ -1080,6 +1164,7 @@ function openSheet(id, draft) {
     </div>
     <div class="box ${K[o]} oth" id="oth"></div>
     <div class="box n perf" id="perf"></div>
+    <div class="box n ana" id="ana" hidden></div>
     <button class="box n bodlink" id="bodlink" type="button">${bodThumb(w.b, 'md')}<span><small>La bodega</small><b>${esc(w.b)}</b><span>Fotos, ubicación y sus vinos</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
     <div class="box n"><label>Precio</label>
       <div class="two2"><div><label class="lb" for="pc">Por copa (€)</label><input id="pc" inputmode="decimal" placeholder="4,50" autocomplete="off"></div>
@@ -1096,7 +1181,8 @@ function openSheet(id, draft) {
     ${w.u ? `<button class="rmw" id="rmw">Borrar este vino de la lista</button>` : ''}`;
   $('#txt').value = d.note; $('#yr').value = d.y;
   pe.edit = false; sf.open = false;
-  renderOther(); markDirty(); fillPrice(); fillRange(); renderPerf(); renderSit(); renderWant(); perfEvents(); sitEvents(); wantEvents();
+  renderOther(); markDirty(); fillPrice(); fillRange(); renderPerf(); renderAna(); renderSit(); renderWant(); perfEvents(); sitEvents(); wantEvents();
+  $('#ana').addEventListener('click', e => { const b = e.target.closest('[data-sim]'); if (b) { openSheet(b.dataset.sim); for (const x of [$('#sheet'), $('#sheetIn')]) x.scrollTop = 0 } });
   if (!PF[id]) askPerf(w);
   // la nota admite hasta dos decimales (6,85); la barra va de 0,05 en 0,05
   const setS = (v, typed) => { st.draft = { s: r2(Math.min(10, Math.max(0, v))), note: $('#txt').value, y: $('#yr').value }; $('#rng').value = st.draft.s; if (!typed) $('#out').value = num(st.draft.s); fillRange(); markDirty() };
@@ -1553,14 +1639,16 @@ for (const d of ['#sheet', '#add', '#pv', '#login', '#adm', '#chat', '#bod']) $(
 });
 
 /* ---------- añadir vino ---------- */
-$('#addbtn').addEventListener('click', () => {
+$('#addbtn').addEventListener('click', () => openAdd());
+function openAdd(pre) {
   const ws = all();
   $('#bodegas').innerHTML = [...new Set(ws.map(w => w.b))].sort((a, b) => a.localeCompare(b, 'es')).map(b => `<option value="${esc(b)}">`).join('');
   $('#zonas').innerHTML = [...new Set(ws.map(w => w.r).concat(['Toro', 'Priorat', 'Bierzo', 'Jumilla', 'Penedès', 'Cava', 'Montsant']))].sort((a, b) => a.localeCompare(b, 'es')).map(z => `<option value="${esc(z)}">`).join('');
   if (!$('#ar').value) $('#ar').value = st.tab === 'ribera' ? 'Ribera del Duero' : st.tab === 'rioja' ? 'Rioja' : '';
   if (st.tab === 'blancos') $('#ac').value = 'B';
+  if (pre) { $('#an').value = pre.n || ''; $('#ab').value = pre.b || ''; $('#ar').value = pre.r || ''; if (pre.c) $('#ac').value = pre.c }
   $('#add').showModal();
-});
+}
 $('#addf').addEventListener('submit', e => {
   e.preventDefault();
   const n = $('#an').value.trim(), b = $('#ab').value.trim(), r = $('#ar').value.trim(), c = $('#ac').value;
@@ -1649,7 +1737,7 @@ function scheduleRefresh() { if (!rq) rq = requestAnimationFrame(() => { rq = 0;
 function refresh() {
   $('#tot').textContent = `${all().length} vinos`;
   render();
-  if (st.open && $('#sheet').open) { renderOther(); markDirty(); if (!pe.edit) renderPerf(); if (!sf.open) renderSit(); if (document.activeElement?.id !== 'wantn') renderWant() }
+  if (st.open && $('#sheet').open) { renderOther(); markDirty(); if (!pe.edit) renderPerf(); renderAna(); if (!sf.open) renderSit(); if (document.activeElement?.id !== 'wantn') renderWant() }
 }
 
 /* ---------- sumiller (chat) ---------- */
@@ -1678,25 +1766,30 @@ const SUG = [
 function chRender() {
   const box = $('#chlog');
   if (!CH.log.length && !CH.busy) {
-    box.innerHTML = `<div class="chwel"><span class="chlogo" style="margin:auto">${$('.chlogo').innerHTML}</span><h3>Hola${me ? ', ' + esc(P[me]) : ''}</h3><p>Pregúntame qué vino elegir, con qué maridarlo o qué dice la crítica. Conozco vuestras notas.</p><div class="chsug">${SUG.map(([i, q]) => `<button type="button" data-q="${esc(q)}"><span>${i}</span>${esc(q)}</button>`).join('')}</div></div>`;
+    box.innerHTML = `<div class="chwel"><span class="chlogo" style="margin:auto">${$('.chlogo').innerHTML}</span><h3>Hola${me ? ', ' + esc(P[me]) : ''}</h3><p>Pregúntame qué vino elegir, con qué maridarlo o qué dice la crítica. Conozco vuestras notas. Solo hablo de vino.</p><div class="chsug">${SUG.map(([i, q]) => `<button type="button" data-q="${esc(q)}"><span>${i}</span>${esc(q)}</button>`).join('')}</div></div>`;
   } else {
     box.innerHTML = CH.log.map(m => m.role === 'user' ? `<div class="cm u">${esc(m.content)}</div>`
       : `<div class="cm a${m.err ? ' err' : ''}">${md(m.content)}${m.sources?.length ? `<div class="srcs">${m.sources.map(x => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>`).join('')}</div>` : ''}</div>`).join('') +
-      (CH.busy ? `<div class="cm a"><span class="typing"><i><b></b><b></b><b></b></i>${esc(CH.busy)}</span></div>` : '');
+      (CH.busy && CH.busy !== 'live' ? `<div class="cm a"><span class="typing"><i><b></b><b></b><b></b></i>${esc(CH.busy)}</span></div>` : '');
   }
   box.scrollTop = box.scrollHeight;
   $('#chsend').disabled = !!CH.busy;
 }
 function chCtx() {
-  const lines = all().map(w => {
-    const parts = [`${w.b} — ${w.n} (${w.r}, ${w.c === 'B' ? 'blanco' : 'tinto'})`];
+  // Con detalle solo los vinos de los que hay algo (notas, precio, sitios, toques); el resto, agrupado por bodega: así pesa mucho menos y responde antes
+  const has = w => R[w.id] || PR[w.id] || PF[w.id]?.notas?.length || SITES.some(x => x.w === w.id) || PEN.some(x => x.k === 'v' && x.ref === w.id);
+  const rest = new Map();
+  for (const w of all()) if (!has(w)) { const k = w.b + ' [' + w.r + ']'; if (!rest.has(k)) rest.set(k, []); rest.get(k).push(w.n + (w.c !== 'T' ? ' (' + COL[w.c].toLowerCase() + ')' : '')) }
+  const lines = all().filter(has).map(w => {
+    const parts = [`${w.b} — ${w.n} (${w.r}, ${COL[w.c].toLowerCase()})`];
     for (const k of ['hernan', 'baron']) { const r = rt(w.id, k); if (r) parts.push(`${P[k]} ${num(r.s)}${r.note ? ' «' + r.note.replace(/\s+/g, ' ').slice(0, 160) + '»' : ''}`) }
     const sv = SITES.filter(x => x.w === w.id); if (sv.length) parts.push('lo venden en: ' + sv.map(x => x.lugar + (x.zona ? ' (' + x.zona + ')' : '') + ' ' + [x.copa ? 'copa' + (x.pc != null ? ' ' + eur(x.pc) : '') : '', x.botella ? 'botella' + (x.pb != null ? ' ' + eur(x.pb) : '') : ''].filter(Boolean).join('/')).join('; '));
     const pf = PF[w.id]; if (pf?.notas?.length) parts.push('toques: ' + pf.notas.join(', '));
     const pr = PR[w.id]; if (pr) parts.push([pr.copa != null ? 'copa ' + eur(pr.copa) : '', pr.botella != null ? 'botella ' + eur(pr.botella) : ''].filter(Boolean).join(', '));
+    const pn = PEN.filter(x => x.k === 'v' && x.ref === w.id && !x.hecho).map(x => P[x.who]); if (pn.length) parts.push('lo quiere probar: ' + pn.join(' y '));
     return parts.join(' | ');
   });
-  return `Catálogo (${lines.length} vinos; notas del 0 al 10 cuando las hay):\n${lines.join('\n')}\n\nQuien pregunta ahora: ${me ? P[me] : 'no indicado'}.`;
+  return `Vinos con notas o datos (${lines.length}; notas del 0 al 10):\n${lines.join('\n')}\n\nResto del catálogo, aún sin catar (bodega [zona]: vinos):\n${[...rest].map(([k, v]) => k + ': ' + v.join('; ')).join('\n')}\n\nQuien pregunta ahora: ${me ? P[me] : 'no indicado'}.`;
 }
 async function chAsk(q) {
   q = q.trim(); if (!q || CH.busy) return;
@@ -1705,16 +1798,37 @@ async function chAsk(q) {
   if (!url) { CH.log.push({ role: 'assistant', err: 1, content: 'El sumiller aún no está conectado. Falta poner la dirección del servidor en **config.js** (chatUrl).' }); chSave(); chRender(); return }
   const steps = ['Pensando…', 'Buscando reseñas…', 'Comparando opiniones…', 'Escribiendo…'];
   let i = 0; CH.busy = steps[0]; chRender();
-  const tick = setInterval(() => { if (CH.busy && i < steps.length - 1) { CH.busy = steps[++i]; chRender() } }, 4500);
+  const tick = setInterval(() => { if (CH.busy && CH.busy !== 'live' && i < steps.length - 1) { CH.busy = steps[++i]; chRender() } }, 3500);
   try {
     const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 120000);
     const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: ctl.signal,
-      body: JSON.stringify({ messages: CH.log.filter(m => !m.err).slice(-12).map(m => ({ role: m.role, content: m.content })), ctx: chCtx() }) });
-    clearTimeout(to);
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok || !d.text) throw new Error(d.error || 'El sumiller no ha respondido.');
-    CH.log.push({ role: 'assistant', content: d.text, sources: d.sources || [] });
+      body: JSON.stringify({ stream: true, messages: CH.log.filter(m => !m.err && !m.live).slice(-12).map(m => ({ role: m.role, content: m.content })), ctx: chCtx() }) });
+    if (r.ok && r.body && /ndjson/.test(r.headers.get('content-type') || '')) {
+      // la respuesta va apareciendo según se escribe
+      const m = { role: 'assistant', content: '', sources: [], live: 1 }; CH.log.push(m);
+      const rd = r.body.getReader(), td = new TextDecoder(); let buf = '', fin = false, raf = 0;
+      const paint = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; chRender() }) };
+      for (;;) {
+        const { done, value } = await rd.read(); if (done) break;
+        buf += td.decode(value, { stream: true }); let i;
+        while ((i = buf.indexOf('\n')) >= 0) {
+          const ln = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!ln) continue;
+          let x; try { x = JSON.parse(ln) } catch { continue }
+          if (x.t) { m.content += x.t; CH.busy = 'live'; paint() }
+          if (x.error) { if (m.content) m.content += '\n\n(' + x.error + ')'; else { m.content = x.error; m.err = 1 } fin = true }
+          if (x.done) { m.sources = x.sources || []; if (x.note) m.content += '\n\n' + x.note; fin = true }
+        }
+      }
+      clearTimeout(to); delete m.live;
+      if (!fin && !m.content) { m.content = 'Se ha cortado la respuesta. Prueba otra vez.'; m.err = 1 }
+    } else {
+      clearTimeout(to);
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.text) throw new Error(d.error || 'El sumiller no ha respondido.');
+      CH.log.push({ role: 'assistant', content: d.text, sources: d.sources || [] });
+    }
   } catch (e) {
+    const lv = CH.log.at(-1); if (lv?.live) { delete lv.live; if (!lv.content) CH.log.pop() }
     CH.log.push({ role: 'assistant', err: 1, content: e.name === 'AbortError' ? 'Ha tardado demasiado. Prueba otra vez.' : navigator.onLine === false ? 'Sin conexión a internet.' : String(e.message || e) });
   } finally { clearInterval(tick); CH.busy = false; chSave(); chRender() }
 }
@@ -1727,6 +1841,103 @@ const chGrow = () => { chq.style.height = 'auto'; chq.style.height = Math.min(ch
 chq.addEventListener('input', chGrow);
 chq.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover:hover)').matches) { e.preventDefault(); $('#chf').requestSubmit() } });
 $('#chf').addEventListener('submit', e => { e.preventDefault(); const q = chq.value; chq.value = ''; chGrow(); chAsk(q) });
+
+/* ---------- escáner de etiquetas y cartas ----------
+   Foto de una etiqueta (vale un trozo o la contraetiqueta), de varias botellas o de la carta de vinos de un restaurante.
+   El sumiller la lee y aquí se busca cada vino en vuestra lista. */
+const sc = { busy: false, img: '', res: null };
+const SSTOP = new Set('de del la el los las y d o do doca dop vino vinos tinto blanco rosado bodega bodegas vinedos vina sl sa denominacion origen calificada crianza reserva gran roble joven barrica cosecha'.split(' '));
+const stoks = t => [...new Set(norm(t).replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(x => x.length > 1 && !SSTOP.has(x) && !/^(19|20)\d\d$/.test(x)))];
+const lev1 = (a, b) => { if (Math.abs(a.length - b.length) > 1) return false; let i = 0, j = 0, e = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue } if (++e > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++ } } return e + (a.length - i) + (b.length - j) <= 1 };
+const tEq = (a, b) => a === b || (a.length >= 5 && b.length >= 5 && lev1(a, b)) || (a.length >= 4 && b.length >= 4 && (a.startsWith(b) || b.startsWith(a)));
+const CMAP = { tinto: 'T', blanco: 'B', rosado: 'R', clarete: 'R' };
+const WEAK = new Set('finca pago senorio castillo marques dominio clos casa vinas cepas tierra tierras valle alto altos gran vinedo hacienda familia seleccion edicion'.split(' '));
+const tw = t => WEAK.has(t) ? .4 : 1;
+// cuánto de la lista X aparece en la lista Y (con peso: las palabras muy corrientes cuentan menos)
+const cover = (X, Y) => { let h = 0, t = 0; for (const x of X) { t += tw(x); if (Y.some(y => tEq(x, y))) h += tw(x) } return t ? h / t : 0 };
+function matchWine(v) {
+  let An = stoks(v.nombre); const Ab = stoks(v.bodega); if (!An.length) An = Ab; if (!An.length) return [];
+  const AA = An.concat(Ab), la = lvlOf(norm(v.nombre)), col = CMAP[v.color] || null, zn = norm(v.zona);
+  return all().map(w => {
+    const Bb = stoks(w.b); let Bn = stoks(w.n); if (!Bn.length) Bn = Bb;
+    const ca = cover(An, Bn.concat(Bb)); if (!ca) return null;
+    let s = (ca + cover(Bn, AA)) / 2 + (Bb.length && cover(Bb, AA) >= .5 ? .1 : 0);
+    const lb = lvlOf(norm(w.n));
+    if (la != null && lb != null) s -= la === lb ? 0 : .12 + .08 * Math.abs(la - lb); else if (lb != null) s -= .1; else if (la != null) s -= .06;
+    if (col && col !== w.c) s -= .3;
+    if (zn && norm(w.r) === zn) s += .03;
+    return [w, s];
+  }).filter(x => x && x[1] >= .6).sort((a, b) => b[1] - a[1]).slice(0, 3);
+}
+function scanOpen() {
+  sc.res = null; sc.img = ''; scanRender(); $('#scan').showModal();
+}
+function scanRender() {
+  const box = $('#scanIn'); if (!box) return;
+  const head = `<div class="shh"><div><h2>Escanear</h2><p>Etiqueta, contraetiqueta o carta de vinos</p></div><button type="button" class="x" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>`;
+  const pick = `<div class="acts"><button class="btn" type="button" id="scango">${IC.cam} ${sc.res ? 'Otra foto' : 'Hacer o elegir foto'}</button></div>`;
+  if (sc.busy) { box.innerHTML = head + `${sc.img ? `<img class="scimg" src="${sc.img}" alt="">` : ''}<p class="scbusy"><span class="typing"><i><b></b><b></b><b></b></i>Leyendo la foto…</span></p>`; return }
+  if (!sc.res) {
+    box.innerHTML = head + `<div class="scintro">${IC.cam}<p>Haz una foto a la <b>etiqueta</b> (vale aunque solo se vea un trozo o la de atrás) o a la <b>carta de vinos</b> del bar o restaurante.</p><p class="mute">Te digo si ya lo tenéis en la lista, vuestra nota y, si no lo habéis probado, cuánto os gustaría según vinos parecidos.</p></div>` + pick; return
+  }
+  if (sc.res.error) { box.innerHTML = head + `${sc.img ? `<img class="scimg" src="${sc.img}" alt="">` : ''}<p class="scerr">${esc(sc.res.error)}</p>` + pick; return }
+  const items = sc.res.items, carta = sc.res.tipo === 'carta' || items.length > 2;
+  const val = it => it.m ? avg(it.m.id) ?? it.pr?.v ?? null : null;
+  const list = carta ? [...items].sort((a, b) => (val(b) ?? -1) - (val(a) ?? -1)) : items;
+  const best = carta ? list.find(it => val(it) != null) : null;
+  box.innerHTML = head + `${sc.img ? `<img class="scimg sm" src="${sc.img}" alt="">` : ''}`
+    + (!items.length ? `<p class="scerr">No he encontrado ningún vino en la foto. Prueba más cerca, con luz y sin reflejos.</p>`
+      : `<p class="scsum">${carta ? `He leído <b>${items.length}</b> vinos en la carta · ${items.filter(i => i.m).length} están en vuestra lista` : items.length === 1 ? 'He leído este vino' : 'He leído estos vinos'}</p>`
+      + list.map(it => {
+        const v = it.v, w = it.m, info = [v.bodega, v.zona, v.anada].filter(Boolean).join(' · ') + (v.precio ? ` · ${esc(v.precio)} €` : '');
+        const tag = it === best ? '<span class="sctag">Lo mejor para vosotros</span>' : '';
+        if (!w) return `<div class="scit${it === best ? ' best' : ''}"><div class="scr"><span class="tx"><span class="nm">${esc(v.nombre || v.bodega)}</span><span class="mt">${esc(info)}</span></span></div><div class="scno"><span>No está en vuestra lista</span><button type="button" class="ghost sm" data-scadd="${items.indexOf(it)}">+ Añadir</button></div></div>`;
+        const pr = it.pr ? `<span class="scp">≈ ${pTxt(it.pr.v)} para ti</span>` : '';
+        return `<div class="scit${it === best ? ' best' : ''}">${tag}<button type="button" class="scr" data-scopen="${esc(w.id)}"><span class="tx"><span class="nm">${esc(w.n)}</span><span class="mt">${esc(w.b)} · ${esc(w.r)}${it.ok ? '' : ' · <i>puede ser</i>'}</span>${v.precio || pr ? `<span class="mp">${v.precio ? esc(v.precio) + ' € en carta' : ''}${v.precio && pr ? ' · ' : ''}${pr}</span>` : ''}</span><span class="scs">${R[w.id] ? pill(w.id, 'hernan') + pill(w.id, 'baron') : '<span class="sc0">Por catar</span>'}</span></button>${it.alts?.length ? `<div class="scalt">¿O es ${it.alts.map(x => `<button type="button" data-scopen="${esc(x.id)}">${esc(x.n)}</button>`).join(' o ')}?</div>` : ''}${!it.ok && it.alt ? `<button type="button" class="lnk sm" data-scadd="${items.indexOf(it)}">¿No es este? Añadir «${esc(v.nombre)}»</button>` : ''}</div>`;
+      }).join('')) + pick;
+}
+async function scanFile(f) {
+  const url = (CFG.chatUrl || '').trim();
+  if (!url) { toast('El sumiller aún no está conectado'); return }
+  sc.busy = true; sc.res = null; sc.img = ''; scanRender();
+  try {
+    const bm = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('img')); i.src = URL.createObjectURL(f) });
+    const k = Math.min(1, 1600 / Math.max(bm.naturalWidth, bm.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.round(bm.naturalWidth * k); c.height = Math.round(bm.naturalHeight * k);
+    c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height); URL.revokeObjectURL(bm.src);
+    sc.img = c.toDataURL('image/jpeg', .85); scanRender();
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 60000);
+    const r = await fetch(url.replace(/\/+$/, '') + '/label', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: ctl.signal, body: JSON.stringify({ img: sc.img.split(',')[1] }) });
+    clearTimeout(to);
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(r.status === 400 && d.error === 'Petición no válida' ? 'Para leer etiquetas hay que actualizar el sumiller en Cloudflare (pegar el código nuevo del Worker).' : d.error || 'No he podido leer la foto.');
+    const items = (d.vinos || []).map(v => {
+      const ms = matchWine(v), m = ms[0];
+      const ok = m && m[1] >= .8 && (!ms[1] || m[1] - ms[1][1] >= .08);
+      return { v, m: m?.[0] || null, ok: !!ok, alt: !!m, alts: ok ? [] : ms.slice(1).filter(x => m[1] - x[1] < .15).map(x => x[0]), pr: m && me && !rt(m[0].id, me) ? predict(m[0], me) : null };
+    });
+    sc.busy = false;
+    if (items.length === 1 && items[0].ok && d.tipo !== 'carta') { $('#scan').close(); openSheet(items[0].m.id); toast('Encontrado: ' + items[0].m.n); return }
+    sc.res = { tipo: d.tipo, items };
+  } catch (e) {
+    sc.busy = false;
+    sc.res = { error: e.name === 'AbortError' ? 'Ha tardado demasiado. Prueba otra vez.' : navigator.onLine === false ? 'Sin conexión a internet.' : e.message === 'img' ? 'No he podido abrir esa foto.' : String(e.message || e) };
+  }
+  scanRender();
+}
+$('#scanbtn')?.addEventListener('click', scanOpen);
+$('#scanf')?.addEventListener('change', e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) scanFile(f) });
+$('#scan')?.addEventListener('click', e => {
+  if (e.target === e.currentTarget || e.target.closest('[data-close]')) { e.currentTarget.close(); return }
+  const t = e.target.closest('button'); if (!t || sc.busy) return;
+  if (t.id === 'scango') { $('#scanf').click(); return }
+  if (t.dataset.scopen) { $('#scan').close(); openSheet(t.dataset.scopen); return }
+  if (t.dataset.scadd != null) {
+    const v = sc.res.items[Number(t.dataset.scadd)].v; $('#scan').close();
+    const z = all().find(w => norm(w.r) === norm(v.zona))?.r || v.zona;
+    openAdd({ n: v.nombre, b: v.bodega, r: z, c: CMAP[v.color] || 'T' });
+  }
+});
 
 /* ---------- acceso con correo ---------- */
 // Huellas (SHA-256) de los dos correos permitidos: así los correos no aparecen escritos en la web.
@@ -1924,7 +2135,7 @@ function swipeClose(dlg) {
   });
   dlg.addEventListener('touchcancel', () => { if (xb) { xb = null; mode = null; return } end() });
 }
-for (const d of ['#sheet', '#add', '#pv', '#login', '#adm', '#chat', '#bod']) swipeClose($(d));
+for (const d of ['#sheet', '#add', '#pv', '#login', '#adm', '#chat', '#bod', '#scan']) swipeClose($(d));
 
 /* ---------- arranque ---------- */
 async function start() {
@@ -1945,7 +2156,7 @@ async function start() {
 }
 start();
 
-const VERSION = 'v34';
+const VERSION = APPV;
 $('#ver').textContent = `Versión ${VERSION}`;
 // Buscar actualizaciones al abrir la app y cada vez que vuelve a primer plano; si hay una nueva, recargar solo.
 if ('serviceWorker' in navigator) addEventListener('load', async () => {
@@ -1959,3 +2170,10 @@ if ('serviceWorker' in navigator) addEventListener('load', async () => {
     setInterval(check, 30 * 60 * 1000);
   } catch (e) { console.error(e) }
 });
+
+// Quita el ?r= que deja el botón «Reparar»
+if (/[?&]r=/.test(location.search) && !/[?&]w=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
+if (document.querySelector('meta[name=app-version]')?.content === APPV) try { sessionStorage.removeItem('vino.mix') } catch (e) { }
+// Todo ha cargado bien: fuera el aviso de «Reparar»
+window.__cavaOK = true;
+if (document.querySelector('meta[name=app-version]')?.content === APPV) document.getElementById('fixapp')?.remove();

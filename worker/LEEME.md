@@ -24,3 +24,6 @@ Si quieres las de **Google Maps** (más completas):
 5. En el Worker: pega otra vez el código entero de **worker/sumiller.js** (*Edit code* → *Deploy*) y añade un Secret con nombre `PLACES_KEY` y la clave como valor.
 
 En cuanto el Worker tenga la clave, la app usa Google sola; si falla o no hay clave, vuelve a OpenStreetMap.
+
+## Escáner de etiquetas y cartas, y respuestas más rápidas
+Desde la versión 36 el mismo Worker también lee fotos de etiquetas y de cartas de vinos (ruta `/label`, con la misma clave gratis de Gemini), contesta solo a preguntas de vino y escribe la respuesta a trozos para que se vea antes. No hay que crear nada nuevo: basta con pegar el código nuevo de `sumiller.js` en Cloudflare (Edit code → pegar → Deploy). Si no se actualiza, la app sigue funcionando, pero el escáner avisará de que falta actualizar el sumiller.
