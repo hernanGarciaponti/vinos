@@ -30,7 +30,7 @@
   --serif:"DM Serif Display",Georgia,serif;
   --ease:cubic-bezier(.2,.8,.2,1)}
 :root[data-tab=blancos]{--wine:#74540f;--wine2:light-dark(#86610f,#ecc96a);--acc:#ecca63;--ga:#f2d474;--gb:#a07519;--gc:#3d2b07}
-:root[data-tab=ranking],:root[data-tab=todos],:root[data-tab=probados]{--wine:#8a3426;--wine2:light-dark(#9a3d2c,#f4a487);--acc:#f2a582;--ga:#f3b089;--gb:#a8472f;--gc:#3f150f}
+:root[data-tab=ranking],:root[data-tab=todos],:root[data-tab=probados],:root[data-tab=bodegas]{--wine:#8a3426;--wine2:light-dark(#9a3d2c,#f4a487);--acc:#f2a582;--ga:#f3b089;--gb:#a8472f;--gc:#3f150f}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{background:var(--bg)}
@@ -152,7 +152,7 @@ h3{font-size:26px;margin:34px 6px 12px}
 .btn:disabled{opacity:.5}
 .ghost{border:1px solid var(--line2);background:var(--surf);border-radius:14px;min-height:50px;padding:0 18px;font-weight:600;font-size:15px}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-button.x{border:1px solid var(--line);background:var(--surf);width:40px;height:40px;border-radius:50%;font-size:20px;line-height:1;color:var(--mute);flex:none;display:grid;place-items:center;padding:0}
+button.x{position:relative;touch-action:manipulation;border:1px solid var(--line);background:var(--surf);width:40px;height:40px;border-radius:50%;font-size:20px;line-height:1;color:var(--mute);flex:none;display:grid;place-items:center;padding:0}
 
 /* ---- hojas ---- */
 dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:min(640px,100%);max-width:100%;max-height:94dvh;margin:auto auto 0;border-radius:28px 28px 0 0;box-shadow:0 -20px 60px rgba(0,0,0,.35)}
@@ -358,7 +358,8 @@ dialog.chat{background:var(--bg)}
 
 /* ==== v23: cruz centrada, deslizar para cerrar, acceso y avisos ==== */
 button.x{font-size:0}
-button.x svg{width:18px;height:18px;display:block}
+button.x svg{width:18px;height:18px;display:block;pointer-events:none}
+button.x::after{content:"";position:absolute;inset:-10px;border-radius:50%}
 .inst button.x svg{width:16px;height:16px}
 dialog.drag{animation:none;transition:none;will-change:transform}
 dialog.back{transition:transform .28s var(--ease)}
@@ -392,6 +393,68 @@ dialog.back{transition:transform .28s var(--ease)}
   background:linear-gradient(120deg,color-mix(in srgb,var(--wine) 92%,#000),color-mix(in srgb,var(--wine) 70%,#c99a3e));color:#fff;box-shadow:0 10px 24px -14px color-mix(in srgb,var(--wine) 90%,transparent)}
 .zh h2{margin:0;font-size:24px;line-height:1.1}
 .zh span{margin-left:auto;font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.75)}
+
+/* v26 · bodegas */
+#bq{width:100%}
+#blist{display:grid;gap:10px;margin-top:10px}
+.bcard{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px;min-height:118px;width:100%;padding:14px 14px 13px;text-align:start;border-radius:var(--r-lg);border:1px solid var(--line);background:linear-gradient(150deg,color-mix(in srgb,var(--wine) 16%,var(--surf)),var(--surf) 70%);box-shadow:var(--shadow);color:var(--ink)}
+.bcard.has{min-height:150px;border-color:transparent;color:#fff;background:#1a0d10}
+.bcard.has::before{content:"";position:absolute;inset:0;background:var(--bimg) center/cover no-repeat;transition:transform .5s var(--ease)}
+.bcard.has::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,5,7,0) 25%,rgba(10,5,7,.55) 60%,rgba(10,5,7,.9))}
+.bcard>*{position:relative;z-index:1}
+.bcard:active::before{transform:scale(1.03)}
+.bcard:not(.has){grid-template-columns:auto minmax(0,1fr) auto;align-items:center;min-height:0;gap:14px}
+.bmono{position:absolute!important;top:12px;left:14px;font-family:var(--serif);font-size:40px;line-height:1;color:color-mix(in srgb,var(--wine2) 45%,transparent)}
+.bnm{display:block;font-family:var(--serif);font-size:23px;line-height:1.1;overflow-wrap:anywhere}
+.bmt{display:block;margin-top:4px;font-size:12.5px;color:var(--mute)}
+.bcard.has .bmt{color:rgba(255,255,255,.75)}
+.bcard .scs{display:flex;flex-direction:column;gap:5px}
+.bcard.has .sc.x{color:rgba(255,255,255,.7);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
+.bcard.has .sc.x i{background:rgba(255,255,255,.14);color:#fff}
+.bth{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;overflow:hidden;background:var(--sunk);flex:none;box-shadow:0 0 0 1px var(--line)}
+.bth img{width:100%;height:100%;object-fit:cover;display:block}
+.bth.mono{font-family:var(--serif);font-size:16px;color:var(--wine2);background:color-mix(in srgb,var(--wine) 14%,var(--surf))}
+.bth.md{width:54px;height:54px;border-radius:16px;font-size:21px}
+.rkt{margin-bottom:8px}
+.rkt+.rkseg{margin-top:0}
+.rkt button[aria-selected=true]{color:var(--wine2)}
+.rkseg.rkt{grid-template-columns:1fr 1fr}
+.grp[data-bod]{cursor:pointer}
+.grp[data-bod] h2::after{content:" ›";color:var(--mute);font-family:var(--sans,inherit);font-size:20px}
+/* ficha de la bodega */
+.bhero{position:relative;margin:-22px -18px 0;min-height:200px;padding:70px 18px 18px;border-radius:28px 28px 0 0;display:flex;align-items:flex-end;background:radial-gradient(70% 60% at 50% 30%,color-mix(in srgb,var(--wine) 26%,transparent),transparent 70%),linear-gradient(180deg,color-mix(in srgb,var(--wine) 10%,var(--bg)),var(--bg))}
+.bhero.has{min-height:min(62vw,330px);overflow:hidden;background:#1a0d10}
+.bhero.has::before{content:"";position:absolute;inset:0;background:var(--bimg) center/cover no-repeat}
+.bhero.has::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,5,7,.15) 0,rgba(10,5,7,0) 25%,rgba(10,5,7,.55) 62%,var(--bg) 100%)}
+.bhero>*{position:relative;z-index:1}
+.bhero>.x{position:absolute;top:16px;right:16px;z-index:2}
+.bhero.has>.x{background:rgba(0,0,0,.35);border-color:rgba(255,255,255,.2);color:#fff;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.bmono.big{top:30px;left:18px;font-size:72px}
+.bht h2{font-size:34px;line-height:1.05;margin:6px 0 0;overflow-wrap:anywhere}
+.bht p{margin:6px 0 0;color:var(--mute);font-size:14.5px}
+.bhero.has .bht h2{color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.5)}
+.bhero.has .bht p{color:rgba(255,255,255,.78)}
+.bhero.has .eyebrow{color:color-mix(in srgb,var(--acc) 70%,#fff)}
+.bsts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.bst{border-radius:var(--r-lg);padding:14px 16px;border:1px solid var(--line);background:var(--surf);box-shadow:var(--shadow)}
+.bst.h{background:linear-gradient(160deg,var(--hs),var(--surf) 85%)}.bst.b{background:linear-gradient(160deg,var(--bs),var(--surf) 85%)}
+.bst small{display:block;font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.bst strong{display:block;font-family:var(--serif);font-weight:400;font-size:38px;line-height:1;margin:8px 0 6px}
+.bst.h strong{color:var(--h)}.bst.b strong{color:var(--b)}
+.bst span{font-size:12.5px;color:var(--mute)}
+.bnote{margin:10px 4px 0;font-size:12.5px;color:var(--mute)}
+.mapw{position:relative;display:block;height:230px;border-radius:16px;overflow:hidden;background:var(--sunk);border:1px solid var(--line)}
+.mapw iframe{width:100%;height:100%;border:0;display:block;pointer-events:none}
+.mapcta{position:absolute;right:10px;bottom:10px;padding:6px 12px;border-radius:999px;font-size:12.5px;font-weight:600;color:#fff;background:rgba(20,10,14,.7);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.bmap .acts a.ghost{color:var(--ink)}
+.bmap .acts a{text-align:center;padding-inline:14px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.bws{margin:0 -6px}
+.bws .row{box-shadow:none}
+.bodlink{display:grid;grid-template-columns:auto minmax(0,1fr) 20px;align-items:center;gap:14px;width:100%;text-align:start;color:var(--ink)}
+.bodlink small{display:block;font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.bodlink b{display:block;font-family:var(--serif);font-weight:400;font-size:21px;line-height:1.15;margin:3px 0 2px}
+.bodlink span>span{font-size:13px;color:var(--mute)}
+.bodlink svg{width:20px;height:20px;color:var(--mute)}
 </style>
 </head>
 <body>
@@ -426,7 +489,7 @@ dialog.back{transition:transform .28s var(--ease)}
 </div></header>
 
 <nav class="bar"><div class="in tabs" id="tabs">
-  <a href="#rioja">Rioja</a><a href="#ribera">Ribera</a><a href="#blancos">Blancos</a><a href="#todos">Todos</a><a href="#probados">Probados</a><a href="#ranking">Ranking</a>
+  <a href="#rioja">Rioja</a><a href="#ribera">Ribera</a><a href="#blancos">Blancos</a><a href="#todos">Todos</a><a href="#probados">Probados</a><a href="#bodegas">Bodegas</a><a href="#ranking">Ranking</a>
 </div></nav>
 
 <main>
@@ -454,6 +517,12 @@ dialog.back{transition:transform .28s var(--ease)}
     <div class="sum" id="sum"></div>
     <div id="list"><p class="empty">Cargando catálogo…</p></div>
   </div>
+  <div id="bods" hidden>
+    <input type="search" id="bq" placeholder="Buscar bodega, zona o vino" autocomplete="off" aria-label="Buscar bodega">
+    <div class="chips" id="bchips"></div>
+    <div class="sum" id="bsum"></div>
+    <div id="blist"><p class="empty">Cargando bodegas…</p></div>
+  </div>
   <div id="rank" hidden></div>
 <p class="ver" id="ver"></p>
 </main>
@@ -462,6 +531,7 @@ dialog.back{transition:transform .28s var(--ease)}
 <button class="chatbtn" id="chatbtn" type="button" aria-label="Abrir el sumiller"><span class="cb-ring"></span><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10 5h12c.7 5 .9 9.3-.8 12.4C19.8 20 18 21.2 16 21.2s-3.8-1.2-5.2-3.8C9.1 14.3 9.3 10 10 5z" fill="none" stroke="url(#gGold)" stroke-width="1.6"/><path d="M10.3 11h11.4c.1 2.6-.2 4.6-1.1 6.2-1.1 2.2-2.8 3.2-4.6 3.2s-3.5-1-4.6-3.2c-.9-1.6-1.2-3.6-1.1-6.2z" fill="url(#gGold)" opacity=".9"/><path d="M16 21.2V27m-4 .2h8" stroke="url(#gGold)" stroke-width="1.6" stroke-linecap="round"/><path d="M25.5 4.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" fill="#f6e3a8"/></svg></button>
 
 <dialog id="sheet" aria-label="Vino"><div class="sh" id="sheetIn"></div></dialog>
+<dialog id="bod" aria-label="Bodega"><div class="sh" id="bodIn"></div></dialog>
 
 <dialog id="add" aria-label="Añadir vino"><form class="sh" id="addf" novalidate>
   <div class="shh"><div><h2>Añadir vino</h2><p>Lo veréis los dos en la lista.</p></div><button type="button" class="x" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>

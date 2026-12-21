@@ -7,7 +7,7 @@ const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '
 const P = { hernan: 'Hernán', baron: 'Baron' };
 const K = { hernan: 'h', baron: 'b' };
 const COL = { T: 'Tinto', B: 'Blanco', R: 'Rosado' };
-const TABS = ['rioja', 'ribera', 'blancos', 'todos', 'probados', 'ranking'];
+const TABS = ['rioja', 'ribera', 'blancos', 'todos', 'probados', 'bodegas', 'ranking'];
 const num = v => v == null ? '–' : Number(v).toLocaleString('es-ES', { maximumFractionDigits: 2 });
 const r2 = v => Math.round(v * 100) / 100;
 const bslug = b => norm(b).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80);
@@ -170,7 +170,7 @@ ${lines.map((l, i) => `<text x="50" y="${(y0 + i * fz * 1.1).toFixed(1)}" font-s
 }
 let me = store.get('vino.who');
 if (!P[me]) me = null;
-const st = { rk: 'both', tab: 'rioja', q: '', filt: 'all', sort: 'bodega', sub: 'all', open: null, draft: null };
+const st = { rk: 'both', rkt: 'vinos', tab: 'rioja', q: '', filt: 'all', sort: 'bodega', sub: 'all', open: null, draft: null };
 
 const all = () => base.concat(custom);
 const byId = id => all().find(w => w.id === id);
@@ -282,7 +282,7 @@ function renderList() {
   let h = '';
   if (sort === 'bodega') {
     const byB = list => { const g = new Map(); list.forEach(w => { if (!g.has(w.b)) g.set(w.b, []); g.get(w.b).push(w) }); return g };
-    const bodegas = list => { const g = byB(list); return [...g.keys()].sort((a, b) => a.localeCompare(b, 'es')).map(b => { const l = g.get(b); return `<div class="grp"><h2>${esc(b)}</h2><span>${l.length} ${l.length === 1 ? 'vino' : 'vinos'}</span></div>` + l.map(w => row(w, false)).join('') }).join('') };
+    const bodegas = list => { const g = byB(list); return [...g.keys()].sort((a, b) => a.localeCompare(b, 'es')).map(b => { const l = g.get(b); return `<div class="grp" data-bod="${esc(b)}" role="button" tabindex="0"><h2>${esc(b)}</h2><span>${l.length} ${l.length === 1 ? 'vino' : 'vinos'}</span></div>` + l.map(w => row(w, false)).join('') }).join('') };
     if (st.tab === 'blancos' && st.sub === 'all') {
       // Blancos: primero por zona (Rías Baixas, Rueda…) y dentro, por bodega
       const z = new Map(); ws.forEach(w => { if (!z.has(w.r)) z.set(w.r, []); z.get(w.r).push(w) });
@@ -300,12 +300,22 @@ function renderList() {
   }
   $('#list').innerHTML = h;
 }
-$('#list').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) openSheet(b.dataset.id) });
+$('#list').addEventListener('click', e => { const g = e.target.closest('[data-bod]'); if (g) { openBod(g.dataset.bod); return } const b = e.target.closest('[data-id]'); if (b) openSheet(b.dataset.id) });
 
 /* ---------- ranking ---------- */
 function renderRank() {
   const ws = all(), rated = ws.filter(w => R[w.id]);
   if (!rated.length) { $('#rank').innerHTML = `<p class="empty">Todavía no hay notas. Abre cualquier vino y ponle nota: aquí saldrán vuestros favoritos.</p>`; return }
+  const seg = `<div class="rkseg rkt" role="tablist">${[['vinos', 'Vinos'], ['bodegas', 'Bodegas']].map(([k, t]) => `<button role="tab" data-rkt="${k}" aria-selected="${st.rkt === k}">${t}</button>`).join('')}</div>` +
+    `<div class="rkseg" role="tablist">${[['both', 'Conjunto'], ['hernan', 'Hernán'], ['baron', 'Baron']].map(([k, t]) => `<button role="tab" data-rk="${k}" aria-selected="${st.rk === k}" class="${k === 'both' ? '' : K[k]}">${t}</button>`).join('')}</div>`;
+  if (st.rkt === 'bodegas') {
+    const bl = bodRank(st.rk);
+    $('#rank').innerHTML = seg +
+      `<p class="rkhelp">${st.rk === 'both' ? 'Media de cada bodega con los vinos suyos que habéis probado los dos.' : `Media de cada bodega con los vinos suyos que ha puntuado ${P[st.rk]}.`} Solo cuentan los vinos puntuados.</p>` +
+      (bl.length ? bl.map((o, i) => `<button class="rk rkb${i < 3 ? ' top' + (i + 1) : ''}" data-bod="${esc(o.b)}"><span class="n">${i + 1}</span>${bodThumb(o.b)}<span><span class="nm">${esc(o.b)}</span><span class="mt">${o.n} ${o.n === 1 ? 'vino' : 'vinos'}${st.rk === 'both' ? ` · <b class="h">${num(r2(o.vh))}</b> · <b class="b">${num(r2(o.vb))}</b>` : ' · ' + esc(o.zone)}</span></span><span class="sv ${st.rk === 'both' ? '' : K[st.rk]}">${num(o.v)}</span></button>`).join('')
+        : `<p class="empty">${st.rk === 'both' ? 'Aún no hay bodegas con vinos probados por los dos.' : P[st.rk] + ' aún no ha puntuado ningún vino.'}</p>`);
+    return;
+  }
   const stat = w => { const l = ws.filter(x => rt(x.id, w)), s = l.map(x => rt(x.id, w).s); const top = l.slice().sort((a, b) => rt(b.id, w).s - rt(a.id, w).s)[0]; return { n: l.length, a: s.length ? s.reduce((x, y) => x + y, 0) / s.length : null, top } };
   const H = stat('hernan'), B = stat('baron');
   const both = ws.filter(w => rt(w.id, 'hernan') && rt(w.id, 'baron'));
@@ -319,8 +329,7 @@ function renderRank() {
   const bars = id => `<div class="bars">${['hernan', 'baron'].map(w => rt(id, w) ? `<div class="${K[w]}" style="width:${rt(id, w).s * 10}%"></div>` : '').join('')}</div>`;
   const zones = {}; rated.forEach(w => { const z = w.c === 'B' && w.r !== 'Rioja' ? 'Blancos (' + w.r + ')' : w.r + (w.c === 'B' ? ' blanco' : ''); (zones[z] = zones[z] || []).push(w) });
   const zavg = (l, w) => { const s = l.map(x => rt(x.id, w)?.s).filter(x => x != null); return s.length ? `${num(s.reduce((a, b) => a + b, 0) / s.length)} <small>(${s.length})</small>` : '<small>–</small>' };
-  $('#rank').innerHTML =
-    `<div class="rkseg" role="tablist">${[['both', 'Conjunto'], ['hernan', 'Hernán'], ['baron', 'Baron']].map(([k, t]) => `<button role="tab" data-rk="${k}" aria-selected="${st.rk === k}" class="${k === 'both' ? '' : K[k]}">${t}</button>`).join('')}</div>` +
+  $('#rank').innerHTML = seg +
     `<p class="rkhelp">${st.rk === 'both' ? 'Media de los dos, solo con los vinos que habéis probado ambos.' : `Los vinos que ha puntuado ${P[st.rk]}, de mejor a peor.`}</p>` +
     (list.length ? list.map(([w, v], i) => `<button class="rk${i < 3 ? ' top' + (i + 1) : ''}" data-id="${esc(w.id)}"><span class="n">${i + 1}</span>${pic(w, 'xs')}<span><span class="nm">${esc(w.n)}</span><span class="mt">${esc(w.b)}${st.rk === 'both' ? ` · <b class="h">${num(rt(w.id, 'hernan').s)}</b> · <b class="b">${num(rt(w.id, 'baron').s)}</b>` : ' · ' + esc(w.r)}</span></span><span class="sv ${st.rk === 'both' ? '' : K[st.rk]}">${num(v)}</span></button>`).join('')
       : `<p class="empty">${st.rk === 'both' ? 'Aún no hay vinos que hayáis probado los dos.' : P[st.rk] + ' aún no ha puntuado ningún vino.'}</p>`) +
@@ -329,16 +338,105 @@ function renderRank() {
     `<h3>Media por zona</h3><div class="zone hd"><span>Zona</span><span>Hernán</span><span>Baron</span></div>` +
     Object.keys(zones).sort((a, b) => zones[b].length - zones[a].length).map(z => `<div class="zone"><span>${esc(z)}</span><span class="h">${zavg(zones[z], 'hernan')}</span><span class="b">${zavg(zones[z], 'baron')}</span></div>`).join('');
 }
-$('#rank').addEventListener('click', e => { const t = e.target.closest('[data-rk]'); if (t) { st.rk = t.dataset.rk; renderRank(); return } const b = e.target.closest('[data-id]'); if (b) openSheet(b.dataset.id) });
+$('#rank').addEventListener('click', e => {
+  const k = e.target.closest('[data-rkt]'); if (k) { st.rkt = k.dataset.rkt; store.set('vino.rkt', st.rkt); renderRank(); return }
+  const t = e.target.closest('[data-rk]'); if (t) { st.rk = t.dataset.rk; renderRank(); return }
+  const d = e.target.closest('[data-bod]'); if (d) { openBod(d.dataset.bod); return }
+  const b = e.target.closest('[data-id]'); if (b) openSheet(b.dataset.id);
+});
+
+/* ---------- bodegas ---------- */
+const bodPic = b => BG[bslug(b)] || BG0[bslug(b)] || '';
+const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+const initials = b => b.replace(/^(bodegas?|viñedos?|vinos?)\s+(de\s+)?/i, '').split(/\s+/).filter(x => !/^(de|del|la|las|los|y|el)$/i.test(x)).slice(0, 2).map(x => x[0]).join('').toUpperCase();
+function bodegas() {
+  const m = new Map();
+  all().forEach(w => { if (!m.has(w.b)) m.set(w.b, []); m.get(w.b).push(w) });
+  return [...m].map(([b, ws]) => {
+    const z = {}; ws.forEach(w => z[w.r] = (z[w.r] || 0) + 1);
+    const zone = Object.keys(z).sort((x, y) => z[y] - z[x])[0];
+    const sc = who => ws.filter(w => rt(w.id, who)).map(w => rt(w.id, who).s);
+    return { b, ws, zone, h: mean(sc('hernan')), nh: sc('hernan').length, bb: mean(sc('baron')), nb: sc('baron').length, rated: ws.filter(w => R[w.id]).length };
+  });
+}
+// La nota de una bodega es la media SOLO de los vinos suyos que se han puntuado
+function bodRank(who) {
+  return bodegas().map(o => {
+    if (who === 'both') {
+      const l = o.ws.filter(w => rt(w.id, 'hernan') && rt(w.id, 'baron'));
+      return l.length ? { ...o, v: r2(mean(l.map(w => avg(w.id)))), n: l.length, vh: mean(l.map(w => rt(w.id, 'hernan').s)), vb: mean(l.map(w => rt(w.id, 'baron').s)) } : null;
+    }
+    const l = o.ws.filter(w => rt(w.id, who));
+    return l.length ? { ...o, v: r2(mean(l.map(w => rt(w.id, who).s))), n: l.length } : null;
+  }).filter(Boolean).sort((a, b) => b.v - a.v || b.n - a.n || a.b.localeCompare(b.b, 'es'));
+}
+const bodThumb = (b, cls = '') => { const u = bodPic(b); return u ? `<span class="bth ${cls}"><img src="${esc(u)}" alt="" loading="lazy" decoding="async"></span>` : `<span class="bth mono ${cls}">${esc(initials(b) || b[0] || '·')}</span>` };
+const mapQ = o => `${/^bodega/i.test(o.b) ? o.b : 'Bodega ' + o.b}, ${o.zone}, España`;
+const mapsUrl = (o, dir) => dir ? 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(mapQ(o)) : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(mapQ(o));
+
+const bst = { q: '', f: 'all' };
+function renderBods() {
+  if (!base.length) return;
+  let l = bodegas();
+  const q = norm(bst.q).trim();
+  if (q) { const p = q.split(/\s+/); l = l.filter(o => { const s = norm(o.b + ' ' + o.zone + ' ' + o.ws.map(w => w.n).join(' ')); return p.every(x => s.includes(x)) }) }
+  if (bst.f === 'rated') l = l.filter(o => o.rated);
+  if (bst.f === 'photo') l = l.filter(o => bodPic(o.b));
+  if (bst.f.startsWith('z:')) l = l.filter(o => o.zone === bst.f.slice(2));
+  l.sort((a, b) => a.b.localeCompare(b.b, 'es'));
+  const zc = {}; bodegas().forEach(o => zc[o.zone] = (zc[o.zone] || 0) + 1);
+  const opts = [['all', 'Todas'], ['rated', 'Probadas'], ['photo', 'Con foto']].concat(Object.keys(zc).sort((a, b) => zc[b] - zc[a]).slice(0, 6).map(z => ['z:' + z, z]));
+  $('#bchips').innerHTML = opts.map(([v, t]) => `<button data-bf="${esc(v)}" aria-pressed="${v === bst.f}">${esc(t)}</button>`).join('');
+  $('#bsum').innerHTML = `<b>${l.length}</b> ${l.length === 1 ? 'bodega' : 'bodegas'}`;
+  const sc = (v, n, k) => v == null ? `<span class="sc x"><i>${k.toUpperCase()}</i>–</span>` : `<span class="sc ${k}"><i>${k.toUpperCase()}</i>${num(r2(v))}</span>`;
+  $('#blist').innerHTML = l.length ? l.map(o => { const u = bodPic(o.b); return `<button class="bcard${u ? ' has' : ''}" data-bod="${esc(o.b)}"${u ? ` style="--bimg:url('${esc(u)}')"` : ''}>${u ? '' : bodThumb(o.b, 'md')}<span class="btx"><span class="bnm">${esc(o.b)}</span><span class="bmt">${esc(o.zone)} · ${o.ws.length} ${o.ws.length === 1 ? 'vino' : 'vinos'}${o.rated ? ` · ${o.rated} ${o.rated === 1 ? 'probado' : 'probados'}` : ''}</span></span><span class="scs">${sc(o.h, o.nh, 'h')}${sc(o.bb, o.nb, 'b')}</span></button>` }).join('')
+    : `<p class="empty">No hay bodegas con ese filtro.</p>`;
+}
+$('#bchips').addEventListener('click', e => { const b = e.target.closest('[data-bf]'); if (b) { bst.f = b.dataset.bf; renderBods() } });
+let bqt; $('#bq').addEventListener('input', e => { clearTimeout(bqt); bqt = setTimeout(() => { bst.q = e.target.value; renderBods() }, 120) });
+$('#blist').addEventListener('click', e => { const b = e.target.closest('[data-bod]'); if (b) openBod(b.dataset.bod) });
+
+let bodOpen = null;
+function openBod(b) {
+  const o = bodegas().find(x => x.b === b); if (!o) return;
+  bodOpen = b;
+  const u = bodPic(b), X = `<button class="x" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>`;
+  const ws = o.ws.slice().sort((x, y) => (avg(y.id) ?? -1) - (avg(x.id) ?? -1) || x.n.localeCompare(y.n, 'es'));
+  const pos = who => { const i = bodRank(who).findIndex(x => x.b === b); return i < 0 ? null : i + 1 };
+  const card = (k, who, v, n) => `<div class="bst ${k}"><small>${P[who]}</small><strong>${v == null ? '–' : num(r2(v))}</strong><span>${n ? `${n} ${n === 1 ? 'vino' : 'vinos'}${pos(who) ? ' · nº ' + pos(who) : ''}` : 'Sin probar'}</span></div>`;
+  $('#bodIn').innerHTML =
+    `<div class="bhero${u ? ' has' : ''}"${u ? ` style="--bimg:url('${esc(u)}')"` : ''}>${X}
+      ${u ? '' : `<span class="bmono big">${esc(initials(b) || b[0])}</span>`}
+      <div class="bht"><span class="eyebrow">Bodega · ${esc(o.zone)}</span><h2>${esc(b)}</h2><p>${o.ws.length} ${o.ws.length === 1 ? 'vino' : 'vinos'} en la lista</p></div>
+    </div>
+    <div class="bsts">${card('h', 'hernan', o.h, o.nh)}${card('b', 'baron', o.bb, o.nb)}</div>
+    <p class="bnote">La nota de la bodega es la media solo de los vinos suyos que habéis puntuado.</p>
+    <div class="box n bmap"><label>Dónde está</label>
+      <a class="mapw" href="${esc(mapsUrl(o))}" target="_blank" rel="noopener" aria-label="Abrir ${esc(b)} en Google Maps">
+        <iframe title="Mapa de ${esc(b)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" tabindex="-1" src="https://www.google.com/maps?q=${encodeURIComponent(mapQ(o))}&output=embed&hl=es&z=13"></iframe>
+        <span class="mapcta">Ampliar mapa</span>
+      </a>
+      <div class="acts"><a class="btn" href="${esc(mapsUrl(o))}" target="_blank" rel="noopener">Ver en Google Maps</a><a class="ghost" href="${esc(mapsUrl(o, 1))}" target="_blank" rel="noopener">Cómo llegar</a></div>
+    </div>
+    <div class="box n"><label>Sus vinos</label><div class="bws">${ws.map(w => row(w, false)).join('')}</div></div>`;
+  if (!$('#bod').open) $('#bod').showModal();
+  $('#bodIn').scrollTop = 0; $('#bod').scrollTop = 0;
+}
+$('#bod').addEventListener('close', () => { bodOpen = null });
+$('#bod').addEventListener('click', e => {
+  const r = e.target.closest('.row[data-id]'); if (!r) return;
+  const id = r.dataset.id; $('#bod').close(); openSheet(id);
+});
 
 /* ---------- vista ---------- */
 function render() {
   document.documentElement.dataset.tab = st.tab;
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', st.tab === 'blancos' ? '#4d380b' : ['ranking', 'todos', 'probados'].includes(st.tab) ? '#4c1a15' : '#3f0a1b');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', st.tab === 'blancos' ? '#4d380b' : ['ranking', 'todos', 'probados', 'bodegas'].includes(st.tab) ? '#4c1a15' : '#3f0a1b');
   const rk = st.tab === 'ranking';
   document.querySelectorAll('#tabs a').forEach(a => { if (a.getAttribute('href') === '#' + st.tab) { a.setAttribute('aria-current', 'page'); const t = $('#tabs'); t.scrollTo({ left: a.offsetLeft - (t.clientWidth - a.offsetWidth) / 2, behavior: 'smooth' }) } else a.removeAttribute('aria-current') });
-  $('#browse').hidden = rk; $('#rank').hidden = !rk;
-  if (rk) renderRank(); else { renderChips(); renderList() }
+  const bv = st.tab === 'bodegas';
+  $('#browse').hidden = rk || bv; $('#rank').hidden = !rk; $('#bods').hidden = !bv;
+  if (rk) renderRank(); else if (bv) renderBods(); else { renderChips(); renderList() }
 }
 function fromHash() { const h = location.hash.slice(1); const t = TABS.includes(h) ? h : 'rioja'; if (t !== st.tab) { st.tab = t; st.sub = 'all' } render() }
 addEventListener('hashchange', () => { fromHash(); scrollTo(0, 0) });
@@ -370,6 +468,7 @@ function openSheet(id, draft) {
       <div class="acts"><button class="btn" id="save">${mine ? 'Actualizar nota' : 'Guardar nota'}</button>${mine ? '<button class="ghost" id="del">Quitar mi nota</button>' : ''}</div>
     </div>
     <div class="box ${K[o]} oth" id="oth"></div>
+    <button class="box n bodlink" id="bodlink" type="button">${bodThumb(w.b, 'md')}<span><small>La bodega</small><b>${esc(w.b)}</b><span>Fotos, ubicación y sus vinos</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
     <div class="box n"><label>Precio</label>
       <div class="two2"><div><label class="lb" for="pc">Por copa (€)</label><input id="pc" inputmode="decimal" placeholder="4,50" autocomplete="off"></div>
       <div><label class="lb" for="pb">La botella (€)</label><input id="pb" inputmode="decimal" placeholder="22" autocomplete="off"></div></div>
@@ -400,6 +499,7 @@ function openSheet(id, draft) {
   $('#prsave').addEventListener('click', savePrice);
   for (const i of ['#pc', '#pb']) $(i).addEventListener('input', () => { prDirty = true });
   $('#pfbtn').addEventListener('click', () => $('#pf').click());
+  $('#bodlink').addEventListener('click', () => { $('#sheet').close(); openBod(w.b) });
   $('#pf').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addPhotos(f) });
   $('#phs').addEventListener('click', e => { const b = e.target.closest('[data-pi]'); if (b) openPhoto(Number(b.dataset.pi)) });
   watchPhotos(id);
@@ -709,7 +809,7 @@ function fail(e) {
   toast(e?.code === 'permission-denied' ? 'La base de datos lo ha rechazado: revisa que las reglas nuevas estén publicadas' : 'No se pudo guardar. Inténtalo otra vez.');
 }
 $('#sheet').addEventListener('close', () => { st.open = null; st.draft = null; if (unPh) { unPh(); unPh = null } ph = []; scheduleRefresh() });
-for (const d of ['#sheet', '#add', '#pv', '#login', '#adm', '#chat']) $(d).addEventListener('click', e => {
+for (const d of ['#sheet', '#add', '#pv', '#login', '#adm', '#chat', '#bod']) $(d).addEventListener('click', e => {
   if (e.target === e.currentTarget) e.currentTarget.close();
   if (e.target.closest('[data-close]')) e.target.closest('dialog').close();
 });
@@ -1017,7 +1117,11 @@ function swipeClose(dlg) {
   };
   const reset = () => { dlg.style.transform = ''; dlg.style.borderRadius = ''; dlg.style.transition = ''; dlg.classList.remove('back', 'drag'); setBackdrop(null) };
   dlg.addEventListener('close', reset);
+  // La X cierra al levantar el dedo, aunque se mueva un poco o la ficha siga deslizándose
+  let xb = null, xp = null;
   dlg.addEventListener('touchstart', e => {
+    xb = e.touches.length === 1 ? e.target.closest('[data-close],#chx') : null;
+    if (xb) { xp = [e.touches[0].clientX, e.touches[0].clientY]; mode = 'no'; return }
     if (e.touches.length !== 1 || e.target.closest('input[type=range],textarea,select,.chlog')) { mode = 'no'; return }
     if (dlg.classList.contains('back')) { mode = 'no'; return }
     y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; dy = 0; samples = []; armed = false;
@@ -1055,12 +1159,21 @@ function swipeClose(dlg) {
       setTimeout(() => { if (!dlg.classList.contains('drag')) reset() }, 440);
     }
   };
-  dlg.addEventListener('touchend', end); dlg.addEventListener('touchcancel', end);
+  dlg.addEventListener('touchend', e => {
+    if (xb) {
+      const t = e.changedTouches[0], b = xb; xb = null;
+      if (t && Math.hypot(t.clientX - xp[0], t.clientY - xp[1]) < 40) { e.preventDefault(); b.click() }
+      mode = null; return;
+    }
+    end();
+  });
+  dlg.addEventListener('touchcancel', () => { if (xb) { xb = null; mode = null; return } end() });
 }
-for (const d of ['#sheet', '#add', '#pv', '#login', '#adm', '#chat']) swipeClose($(d));
+for (const d of ['#sheet', '#add', '#pv', '#login', '#adm', '#chat', '#bod']) swipeClose($(d));
 
 /* ---------- arranque ---------- */
 async function start() {
+  st.rkt = store.get('vino.rkt') === 'bodegas' ? 'bodegas' : 'vinos';
   st.filt = store.get('vino.filt') || 'all'; st.sort = store.get('vino.sort') || 'bodega';
   $('#filt').value = st.filt; $('#sort').value = st.sort;
   if (!$('#filt').value) { st.filt = 'all'; $('#filt').value = 'all' }
@@ -1077,7 +1190,7 @@ async function start() {
 }
 start();
 
-const VERSION = 'v25';
+const VERSION = 'v27';
 $('#ver').textContent = `Versión ${VERSION}`;
 // Buscar actualizaciones al abrir la app y cada vez que vuelve a primer plano; si hay una nueva, recargar solo.
 if ('serviceWorker' in navigator) addEventListener('load', async () => {
