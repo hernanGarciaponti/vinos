@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v41';
+const APPV = 'v42';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -577,18 +577,29 @@ function taste(w, x, pw) {
   const score = 3 * fl + 1.5 * nt + (pr == null ? (pa ? -.3 : 0) : 2 * pr) + .35 * base + (PF[x.id] ? .2 : 0);
   return { x, score, fl, nt, pr, pb, pbi, px, real: !!PF[x.id] };
 }
-// Qué nota le pondría cada uno, según lo que ha puntuado a vinos parecidos (como el «Match for You» de Vivino)
+// Qué nota le pondría cada uno (como el «Match for You» de Vivino). Mezcla dos cosas:
+//  1) los vinos MÁS parecidos que ha puntuado (los 6 primeros; el más parecido manda mucho más)
+//  2) lo que le suelen gustar los de esa bodega, esa zona y ese tipo de crianza
+const lvlName = w => ['joven', 'roble', 'crianza', 'reserva', 'gran reserva'][feat(w).lvl] || 'otro';
 function predict(w, who) {
-  const mine = all().filter(x => rt(x.id, who)); if (mine.length < 2) return null;
-  const mean = mine.reduce((a, x) => a + rt(x.id, who).s, 0) / mine.length;
+  const mine = all().filter(x => rt(x.id, who) && x.id !== w.id); if (mine.length < 2) return null;
+  const sc = x => rt(x.id, who).s, mean = mine.reduce((a, x) => a + sc(x), 0) / mine.length;
+  // (2) desviación de su media en grupos parecidos, con «encogimiento» si hay pocos vinos en el grupo
+  const grp = (ok, k0) => { const l = mine.filter(ok); if (!l.length) return null; const d = l.reduce((a, x) => a + sc(x) - mean, 0) / l.length; return { d: d * l.length / (l.length + k0), n: l.length } };
+  const gb = grp(x => norm(x.b) === norm(w.b), 1), gz = grp(x => x.r === w.r && x.c === w.c, 1.5), gc = grp(x => x.c === w.c, 2), gl = grp(x => x.c === w.c && lvlName(x) === lvlName(w), 2);
+  const bias = (gb ? gb.d * .5 : 0) + (gz ? gz.d * (gb ? .35 : .7) : 0) + (gc && !gz ? gc.d * .6 : 0) + (gl ? gl.d * .3 : 0);
+  // (1) vecinos
   const pw = PF[w.id] || localPF(w)?.p || guessPF(w);
-  let a = 0, ww = 1, n = 0;
-  for (const x of mine) {
-    const t = taste(w, x, pw); if (!t) continue;
-    const k = Math.max(0, t.score) ** 2 / 10; if (!k) continue;           // los muy parecidos pesan mucho más
-    a += (rt(x.id, who).s - mean) * k; ww += k; if (t.score >= 3.5) n++;
+  const nb = mine.map(x => [x, taste(w, x, pw)]).filter(([, t]) => t).map(([x, t]) => [x, t.score]).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  let knn = null, n = 0;
+  if (nb.length) {
+    const top = nb[0][1]; let a = 0, ww = 0;
+    for (const [x, s] of nb) { const k = Math.exp((s - top) * 1.1); a += (sc(x) - mean) * k; ww += k; if (s >= 5) n++ }
+    const c = Math.max(0, Math.min(1, (top - 3) / 3.5)); // cuánto se parece el más parecido: 0 = nada, 1 = casi igual
+    knn = { d: a / ww, c };
   }
-  return { v: Math.max(0, Math.min(10, mean + a / ww)), n, mean, conf: n >= 3 ? 'alta' : n >= 1 ? 'media' : 'baja' };
+  const d = knn ? knn.d * knn.c + bias * (1 - knn.c * .5) : bias;
+  return { v: Math.max(0, Math.min(10, mean + d)), n, mean, conf: n >= 3 ? 'alta' : n >= 1 || gz?.n >= 2 ? 'media' : 'baja' };
 }
 const pTxt = v => num(Math.round(v * 10) / 10);
 function renderAna() {
@@ -2258,4 +2269,5 @@ if (/[?&]r=/.test(location.search) && !/[?&]w=/.test(location.search)) history.r
 if (document.querySelector('meta[name=app-version]')?.content === APPV) try { sessionStorage.removeItem('vino.mix') } catch (e) { }
 // Todo ha cargado bien: fuera el aviso de «Reparar»
 window.__cavaOK = true;
+if (/[?&]debug\b/.test(location.search)) window.__cava = { predict, all, byId, taste, R };
 if (document.querySelector('meta[name=app-version]')?.content === APPV) document.getElementById('fixapp')?.remove();
