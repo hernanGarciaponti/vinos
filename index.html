@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="v44">
+<meta name="app-version" content="v47">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>La Cava</title>
 <meta name="description" content="La cata de Hernán y Baron: puntúa vinos españoles: tintos, blancos y rosados.">
@@ -810,7 +810,7 @@ a.sitx:active{opacity:.7}
 .sv.vd{font-size:19px;font-weight:800;min-width:52px;text-align:center;padding:6px 8px;border-radius:14px}
 .sv.vd.up{background:light-dark(#e3f3e1,#173a1c);color:light-dark(#22662c,#9fe0a6)}
 .sv.vd.dn{background:light-dark(#fbe4e2,#4a1714);color:light-dark(#9b2a22,#f4aaa3)}
-.pseg{grid-template-columns:1fr 1fr!important;margin-bottom:6px}
+.pseg{grid-template-columns:repeat(3,minmax(0,1fr))!important;margin-bottom:6px}
 .dish{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:6px 0 14px}
 .dish button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border-radius:18px;border:1px solid var(--line2);background:var(--surf);color:var(--ink);font:500 12.5px/1.2 inherit;text-align:center;box-shadow:var(--hl);transition:transform .15s var(--ease),background .25s,border-color .25s}
 .dish button span{font-size:26px;line-height:1.1}
@@ -900,6 +900,84 @@ a.sitx:active{opacity:.7}
 .spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--line2);border-top-color:var(--wine);animation:spin .8s linear infinite;flex:none}
 @keyframes spin{to{transform:rotate(360deg)}}
 .bodinfo .bif{border-top:0;margin-top:4px;padding-top:0}
+/* ---------- en casa ---------- */
+#casa .chips{margin-bottom:10px}
+.cstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:4px 0 12px}
+.cstats>div{display:flex;flex-direction:column;align-items:center;padding:12px 4px;border-radius:18px;background:var(--surf);border:1px solid var(--line);box-shadow:var(--hl)}
+.cstats strong{font:400 22px/1.1 var(--serif);color:var(--wine2);white-space:nowrap}
+.cstats small{font-size:11px;color:var(--mute);margin-top:3px;text-align:center}
+.cacts{display:flex;gap:8px;margin-bottom:10px}
+.cacts>*{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.cacts svg{width:20px;height:20px}
+.cacts .ghost[aria-pressed=true]{background:var(--sunk)}
+.crow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;padding-right:10px}
+.crow+.crow{border-top:1px solid var(--line)}
+.crow .row{border:0!important;box-shadow:none!important;background:none}
+.crow .cno{font-style:italic}
+.crow .scs{display:flex;gap:6px;margin-top:6px}
+.stp{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:999px;background:var(--sunk);border:1px solid var(--line2)}
+.stp button{width:32px;height:32px;border-radius:50%;border:0;background:var(--surf);color:var(--wine2);font-size:19px;font-weight:700;display:grid;place-items:center;box-shadow:var(--hl)}
+.stp button:active{transform:scale(.9)}
+.stp b{min-width:28px;text-align:center;font-size:16px;font-variant-numeric:tabular-nums}
+.stp.ro{padding:6px 12px}
+.casawb:empty{display:none}
+.casaw{display:flex;align-items:center;gap:12px;width:100%;margin:10px 0 0;padding:12px 14px;border-radius:18px;border:1px dashed var(--line2);background:transparent;color:inherit;font:inherit;text-align:start}
+.casaw.on{border-style:solid;background:color-mix(in srgb,var(--wine) 7%,var(--surf))}
+.casaw .ci{font-size:24px}
+.casaw .ct{flex:1;display:flex;flex-direction:column;min-width:0}
+.casaw .ct small{color:var(--mute);font-size:12.5px}
+.casaw .cplus{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--wine);color:#fff;font-size:20px;font-weight:700}
+.cmeta{display:grid;grid-template-columns:90px minmax(0,1fr);gap:8px;margin-top:8px}
+.cmeta input{min-height:40px;border-radius:12px;border:1px solid var(--line2);background:var(--field,var(--surf));color:var(--ink);padding:0 10px;font:inherit;font-size:15px;min-width:0}
+.scit.ok{border-color:color-mix(in srgb,#2f8a3c 45%,transparent)}
+.scno .stp{margin-left:auto}
+.okk{color:light-dark(#22662c,#9fe0a6);font-weight:700;font-size:14px}
+.scit .btn.sm,.bif>.btn.sm{color:#fff}
+.cacts .btn,.cacts .ghost{min-height:48px;padding:8px 12px;font-size:15px}
+/* ---------- comparar ---------- */
+.cmpb{display:flex;align-items:center;gap:12px;width:100%;margin:10px 0 0;padding:12px 14px;border-radius:18px;border:1px solid var(--line2);background:var(--surf);color:inherit;font:inherit;text-align:start;box-shadow:var(--hl)}
+.cmpb>span:first-child{font-size:22px}
+.cmpb>span:last-child{display:flex;flex-direction:column}.cmpb small{color:var(--mute);font-size:12.5px}
+.cxg{display:grid;grid-template-columns:minmax(0,1fr) 26px minmax(0,1fr);align-items:start;gap:4px;margin:6px 0 12px}
+.cxvs{align-self:center;text-align:center;font:italic 400 18px var(--serif);color:var(--mute)}
+.cxh{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:12px 8px;border-radius:20px;background:var(--surf);border:1px solid var(--line2);box-shadow:var(--hl);min-width:0}
+.cxh .ph{width:46px;height:96px;border-radius:12px}
+.cxh .nm{font:400 16.5px/1.15 var(--serif);margin-top:4px}
+.cxh .mt{font-size:12px;color:var(--mute)}
+.cxh .lnk{padding:4px 0 0;font-size:12.5px}
+.cxh.empty{border-style:dashed;align-items:stretch;text-align:start}
+.cxn{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.cxq{min-height:40px;border-radius:12px;border:1px solid var(--line2);background:var(--field,var(--surf));color:var(--ink);padding:0 10px;font:inherit;font-size:15px;min-width:0;width:100%}
+.cxh .ghost.sm{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;font-size:13px;color:inherit}
+.cxh .ghost.sm svg{width:17px;height:17px}
+.cxhits{display:grid;gap:4px}
+.cxhits small{color:var(--mute);font-size:11.5px}
+.cxhits button{display:flex;flex-direction:column;align-items:start;padding:7px 9px;border-radius:10px;border:1px solid var(--line);background:var(--sunk);color:inherit;font:inherit;text-align:start}
+.cxhits button b{font-size:13px;font-weight:600}.cxhits button small{font-size:11.5px}
+.cxver{padding:14px 16px;border-radius:20px;background:linear-gradient(160deg,color-mix(in srgb,var(--wine) 14%,var(--surf)),var(--surf));border:1px solid color-mix(in srgb,var(--wine) 35%,var(--line2));display:grid;gap:6px;margin-bottom:12px}
+.cxver p{margin:0;font-size:14.5px;line-height:1.4}
+.cxrows{border-radius:20px;background:var(--surf);border:1px solid var(--line);overflow:hidden;margin-bottom:12px}
+.cxr{display:grid;grid-template-columns:1fr 1.15fr 1fr;align-items:center;gap:6px;padding:10px 12px}
+.cxr+.cxr,.cxsec+.cxr,.cxr+.cxsec,.cxsec+.cxsec{border-top:1px solid var(--line)}
+.cxv{text-align:center;font-weight:600;font-size:15px;font-variant-numeric:tabular-nums;padding:4px 6px;border-radius:10px}
+.cxv.win{background:light-dark(#e3f3e1,#173a1c);color:light-dark(#22662c,#9fe0a6)}
+.cxl{text-align:center;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);display:flex;flex-direction:column}
+.cxl small{font-size:10.5px;font-weight:500;text-transform:none;letter-spacing:0}
+.cxsec{padding:12px}
+.cxsec>b{display:block;text-align:center;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);margin-bottom:8px}
+.cxlg{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 8px;font-size:12px;margin-bottom:8px}
+.cxlg i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.cxlg i.a,.cxbt i.a{background:light-dark(var(--wine),#d0607e)}.cxlg i.b,.cxbt i.b{background:#c9a24a}
+.cxb{display:grid;grid-template-columns:62px minmax(0,1fr);gap:2px 8px;align-items:center;margin:6px 0}
+.cxbl{font-size:13px;font-weight:600;grid-row:span 2}
+.cxbt{display:grid;gap:3px}
+.cxbt i{display:block;height:8px;border-radius:4px;width:max(4px,var(--v));transition:width .5s var(--ease)}
+.cxbe{display:flex;justify-content:space-between;font-size:10.5px;color:var(--mute)}
+.cxt{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cxt>div{display:flex;flex-wrap:wrap;gap:4px;align-content:start}
+.cxt .tq{min-height:24px;padding:0 8px;font-size:11.5px}
+.cxt .tq.same{border-color:var(--wine);box-shadow:0 0 0 1px var(--wine)}
+#cmpIn .acts,#plan .cxrows+.acts{display:flex;flex-wrap:wrap;gap:8px}
 </style>
 </head>
 <body>
@@ -934,7 +1012,7 @@ a.sitx:active{opacity:.7}
 </div></header>
 
 <nav class="bar"><div class="in tabs" id="tabs">
-  <a href="#rioja">Rioja</a><a href="#ribera">Ribera</a><a href="#blancos">Blancos</a><a href="#rosados">Rosados</a><a href="#todos">Todos</a><a href="#probados">Probados</a><a href="#pendientes">Pendientes</a><a href="#bodegas">Bodegas</a><a href="#ranking">Ranking</a><a href="#planes">Planes</a>
+  <a href="#rioja">Rioja</a><a href="#ribera">Ribera</a><a href="#blancos">Blancos</a><a href="#rosados">Rosados</a><a href="#todos">Todos</a><a href="#probados">Probados</a><a href="#casa">En casa</a><a href="#pendientes">Pendientes</a><a href="#bodegas">Bodegas</a><a href="#ranking">Ranking</a><a href="#planes">Planes</a>
 </div></nav>
 
 <main>
@@ -971,6 +1049,7 @@ a.sitx:active{opacity:.7}
   <div id="rank" hidden></div>
   <div id="pend" hidden></div>
   <div id="plan" hidden></div>
+  <div id="casa" hidden></div>
 <button type="button" class="ghost backup" id="backup">⬇︎ Copia de seguridad en Excel</button>
 <p class="ver" id="ver"></p>
 </main>
@@ -980,6 +1059,7 @@ a.sitx:active{opacity:.7}
 
 <dialog id="sheet" aria-label="Vino"><div class="sh" id="sheetIn"></div></dialog>
 <dialog id="bod" aria-label="Bodega"><div class="sh" id="bodIn"></div></dialog>
+<dialog id="cmp" aria-label="Comparar vinos"><div class="sh" id="cmpIn"></div></dialog>
 <dialog id="scan" aria-label="Escanear"><div class="sh" id="scanIn"></div></dialog>
 <input type="file" id="scanf" class="vh" accept="image/*" tabindex="-1" aria-hidden="true">
 

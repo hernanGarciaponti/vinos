@@ -139,5 +139,19 @@ service cloud.firestore {
         && request.resource.data.t is number
         && request.resource.data.keys().hasOnly(['b', 'z', 'j', 'who', 't']);
     }
+
+    // Botellas que tiene cada uno en casa (id = <persona>__<vino>)
+    match /casa/{id} {
+      allow read: if signed();
+      allow delete: if signed() && resource.data.who == me();
+      allow create, update: if signed() && request.resource.data.who == me()
+        && id == me() + '__' + request.resource.data.w
+        && request.resource.data.w is string && request.resource.data.w.size() <= 90
+        && request.resource.data.n is int && request.resource.data.n >= 1 && request.resource.data.n <= 999
+        && request.resource.data.y is string && request.resource.data.y.size() <= 10
+        && request.resource.data.nota is string && request.resource.data.nota.size() <= 140
+        && request.resource.data.t is number
+        && request.resource.data.keys().hasOnly(['w', 'who', 'n', 'y', 'nota', 't']);
+    }
   }
 }
