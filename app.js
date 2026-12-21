@@ -7,7 +7,8 @@ const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '
 const P = { hernan: 'Hernán', baron: 'Baron' };
 const K = { hernan: 'h', baron: 'b' };
 const COL = { T: 'Tinto', B: 'Blanco', R: 'Rosado' };
-const TABS = ['rioja', 'ribera', 'blancos', 'todos', 'probados', 'bodegas', 'ranking'];
+const CYL = new Set(['Cigales', 'Ribera del Duero', 'Toro', 'Bierzo', 'León', 'Castilla y León', 'Rueda', 'Arlanza', 'Arribes', 'Sardón de Duero', 'Tierra del Vino de Zamora', 'Valles de Benavente', 'Sierra de Salamanca']);
+const TABS = ['rioja', 'ribera', 'blancos', 'rosados', 'todos', 'probados', 'bodegas', 'ranking'];
 const num = v => v == null ? '–' : Number(v).toLocaleString('es-ES', { maximumFractionDigits: 2 });
 const r2 = v => Math.round(v * 100) / 100;
 const bslug = b => norm(b).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80);
@@ -231,15 +232,16 @@ function inTab(w, tab) {
   if (tab === 'rioja') return w.r === 'Rioja';
   if (tab === 'ribera') return w.r === 'Ribera del Duero' || w.r === 'Sardón de Duero' || (w.r === 'Castilla y León' && w.c === 'T');
   if (tab === 'blancos') return w.c === 'B';
+  if (tab === 'rosados') return w.c === 'R';
   if (tab === 'probados') return !!rt(w.id, me || 'hernan');
   return true;
 }
 function subOptions() {
   const t = st.tab, ws = all().filter(w => inTab(w, t));
   if (t === 'probados') { const o = P[other(me || 'hernan')]; return [['all', 'Todos los míos'], ['p:both', 'También los probó ' + o], ['p:solo', 'Solo yo']] }
-  if (t === 'blancos') {
+  if (t === 'blancos' || t === 'rosados') {
     const c = {}; ws.forEach(w => c[w.r] = (c[w.r] || 0) + 1);
-    return [['all', 'Todas las zonas']].concat(Object.keys(c).sort((a, b) => c[b] - c[a] || a.localeCompare(b, 'es')).map(z => ['z:' + z, z]));
+    return [['all', 'Todas las zonas']].concat(t === 'rosados' ? [['cyl', 'Castilla y León']] : []).concat(Object.keys(c).sort((a, b) => c[b] - c[a] || a.localeCompare(b, 'es')).map(z => ['z:' + z, z]));
   }
   const has = new Set(ws.map(w => w.c));
   return [['all', 'Todos']].concat(['T', 'B', 'R'].filter(c => has.has(c)).map(c => ['c:' + c, COL[c] + 's']));
@@ -255,6 +257,7 @@ function filtered() {
   const q = norm(st.q).trim(), mo = me || 'hernan', ot = other(mo);
   let ws = all().filter(w => inTab(w, st.tab));
   if (st.sub.startsWith('z:')) ws = ws.filter(w => w.r === st.sub.slice(2));
+  if (st.sub === 'cyl') ws = ws.filter(w => CYL.has(w.r));
   if (st.sub.startsWith('c:')) ws = ws.filter(w => w.c === st.sub.slice(2));
   if (st.sub === 'p:both') ws = ws.filter(w => rt(w.id, ot));
   if (st.sub === 'p:solo') ws = ws.filter(w => !rt(w.id, ot));
@@ -272,7 +275,7 @@ const pill = (id, w) => { const r = rt(id, w); return r ? `<span class="sc ${K[w
 function row(w, showB) {
   const meta = showB ? `${w.b} · ${w.r}` : (st.tab === 'rioja' || st.tab === 'ribera' ? COL[w.c] : `${COL[w.c]} · ${w.r}`);
   const pr = PR[w.id], price = pr ? [pr.copa != null ? 'copa ' + eur(pr.copa) : '', pr.botella != null ? 'botella ' + eur(pr.botella) : ''].filter(Boolean).join(' · ') : '';
-  return `<button class="row" data-id="${esc(w.id)}">${pic(w)}<span class="tx"><span class="nm">${esc(w.n)}</span><span class="mt">${esc(meta)}${w.u ? ' · añadido' : ''}</span>${price ? `<span class="mp">${esc(price)}</span>` : ''}</span><span class="scs">${pill(w.id, 'hernan')}${pill(w.id, 'baron')}</span></button>`;
+  return `<button class="row" data-id="${esc(w.id)}">${pic(w)}<span class="tx"><span class="nm">${esc(w.n)}</span><span class="mt">${esc(meta)}${w.u ? ' · añadido' : ''}</span>${price ? `<span class="mp">${esc(price)}</span>` : ''}</span><span class="scs">${R[w.id] ? pill(w.id, 'hernan') + pill(w.id, 'baron') : '<span class="sc0">Por catar</span>'}</span></button>`;
 }
 function renderList() {
   if (!base.length) return;
@@ -284,13 +287,15 @@ function renderList() {
   let h = '';
   if (sort === 'bodega') {
     const byB = list => { const g = new Map(); list.forEach(w => { if (!g.has(w.b)) g.set(w.b, []); g.get(w.b).push(w) }); return g };
-    const bodegas = list => { const g = byB(list); return [...g.keys()].sort((a, b) => a.localeCompare(b, 'es')).map(b => { const l = g.get(b); return `<div class="grp" data-bod="${esc(b)}" role="button" tabindex="0"><h2>${esc(b)}</h2><span>${l.length} ${l.length === 1 ? 'vino' : 'vinos'}</span></div>` + l.map(w => row(w, false)).join('') }).join('') };
-    if (st.tab === 'blancos' && st.sub === 'all') {
+    const bodegas = list => { const g = byB(list); return [...g.keys()].sort((a, b) => a.localeCompare(b, 'es')).map(b => { const l = g.get(b); return `<div class="grp" data-bod="${esc(b)}" role="button" tabindex="0"><h2>${esc(b)}</h2><span>${l.length} ${l.length === 1 ? 'vino' : 'vinos'}</span></div><div class="gcard">` + l.map(w => row(w, false)).join('') + '</div>' }).join('') };
+    if ((st.tab === 'blancos' || st.tab === 'rosados') && (st.sub === 'all' || st.sub === 'cyl')) {
       // Blancos: primero por zona (Rías Baixas, Rueda…) y dentro, por bodega
       const z = new Map(); ws.forEach(w => { if (!z.has(w.r)) z.set(w.r, []); z.get(w.r).push(w) });
-      [...z.keys()].sort((a, b) => z.get(b).length - z.get(a).length || a.localeCompare(b, 'es')).forEach(r => {
+      const un = st.tab === 'rosados' ? ['rosado', 'rosados'] : ['blanco', 'blancos'];
+      const rk = r => st.tab === 'rosados' && !CYL.has(r) ? 1 : 0; // en rosados, primero Castilla y León
+      [...z.keys()].sort((a, b) => rk(a) - rk(b) || z.get(b).length - z.get(a).length || a.localeCompare(b, 'es')).forEach(r => {
         const l = z.get(r);
-        h += `<section class="zsec"><div class="zh"><h2>${esc(r)}</h2><span>${l.length} ${l.length === 1 ? 'blanco' : 'blancos'}</span></div>${bodegas(l)}</section>`;
+        h += `<section class="zsec"><div class="zh"><h2>${esc(r)}</h2><span>${l.length} ${l.length === 1 ? un[0] : un[1]}</span></div>${bodegas(l)}</section>`;
       });
     } else h = bodegas(ws);
   } else {
@@ -298,7 +303,7 @@ function renderList() {
       : sort === 'recent' ? w => Math.max(rt(w.id, 'hernan')?.t || 0, rt(w.id, 'baron')?.t || 0) || null
       : w => rt(w.id, sort)?.s ?? null;
     const s = ws.map(w => [w, key(w)]).sort((a, b) => (b[1] ?? -1) - (a[1] ?? -1) || a[0].n.localeCompare(b[0].n, 'es'));
-    h = s.map(([w]) => row(w, true)).join('');
+    h = '<div class="gcard">' + s.map(([w]) => row(w, true)).join('') + '</div>';
   }
   $('#list').innerHTML = h;
 }
@@ -390,7 +395,7 @@ function renderBods() {
   $('#bchips').innerHTML = opts.map(([v, t]) => `<button data-bf="${esc(v)}" aria-pressed="${v === bst.f}">${esc(t)}</button>`).join('');
   $('#bsum').innerHTML = `<b>${l.length}</b> ${l.length === 1 ? 'bodega' : 'bodegas'}`;
   const sc = (v, n, k) => v == null ? `<span class="sc x"><i>${k.toUpperCase()}</i>–</span>` : `<span class="sc ${k}"><i>${k.toUpperCase()}</i>${num(r2(v))}</span>`;
-  $('#blist').innerHTML = l.length ? l.map(o => { const u = bodPic(o.b); return `<button class="bcard${u ? ' has' : ''}" data-bod="${esc(o.b)}"${u ? ` style="--bimg:url('${esc(u)}')"` : ''}>${u ? '' : bodThumb(o.b, 'md')}<span class="btx"><span class="bnm">${esc(o.b)}</span><span class="bmt">${esc(o.zone)} · ${o.ws.length} ${o.ws.length === 1 ? 'vino' : 'vinos'}${o.rated ? ` · ${o.rated} ${o.rated === 1 ? 'probado' : 'probados'}` : ''}</span></span><span class="scs">${sc(o.h, o.nh, 'h')}${sc(o.bb, o.nb, 'b')}</span></button>` }).join('')
+  $('#blist').innerHTML = l.length ? l.map(o => { const u = bodPic(o.b); return `<button class="bcard${u ? ' has' : ''}" data-bod="${esc(o.b)}"${u ? ` style="--bimg:url('${esc(u)}')"` : ''}>${u ? '' : bodThumb(o.b, 'md')}<span class="btx"><span class="bnm">${esc(o.b)}</span><span class="bmt">${esc(o.zone)} · ${o.ws.length} ${o.ws.length === 1 ? 'vino' : 'vinos'}${o.rated ? ` · ${o.rated} ${o.rated === 1 ? 'probado' : 'probados'}` : ''}</span></span><span class="scs">${o.h == null && o.bb == null ? '<span class="sc0">Por catar</span>' : sc(o.h, o.nh, 'h') + sc(o.bb, o.nb, 'b')}</span></button>` }).join('')
     : `<p class="empty">No hay bodegas con ese filtro.</p>`;
 }
 $('#bchips').addEventListener('click', e => { const b = e.target.closest('[data-bf]'); if (b) { bst.f = b.dataset.bf; renderBods() } });
@@ -613,14 +618,19 @@ function sitEvents() {
 /* ---------- vista ---------- */
 function render() {
   document.documentElement.dataset.tab = st.tab;
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', st.tab === 'blancos' ? '#4d380b' : ['ranking', 'todos', 'probados', 'bodegas'].includes(st.tab) ? '#4c1a15' : '#3f0a1b');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', st.tab === 'blancos' ? '#4d380b' : st.tab === 'rosados' ? '#5a1a2e' : ['ranking', 'todos', 'probados', 'bodegas'].includes(st.tab) ? '#4c1a15' : '#3f0a1b');
   const rk = st.tab === 'ranking';
   document.querySelectorAll('#tabs a').forEach(a => { if (a.getAttribute('href') === '#' + st.tab) { a.setAttribute('aria-current', 'page'); const t = $('#tabs'); t.scrollTo({ left: a.offsetLeft - (t.clientWidth - a.offsetWidth) / 2, behavior: 'smooth' }) } else a.removeAttribute('aria-current') });
   const bv = st.tab === 'bodegas';
   $('#browse').hidden = rk || bv; $('#rank').hidden = !rk; $('#bods').hidden = !bv;
   if (rk) renderRank(); else if (bv) renderBods(); else { renderChips(); renderList() }
 }
-function fromHash() { const h = location.hash.slice(1); const t = TABS.includes(h) ? h : 'rioja'; if (t !== st.tab) { st.tab = t; st.sub = 'all' } render() }
+function fromHash() {
+  const h = location.hash.slice(1); const t = TABS.includes(h) ? h : 'rioja', ch = t !== st.tab;
+  if (ch) { st.tab = t; st.sub = 'all' }
+  render();
+  if (ch) { const v = t === 'ranking' ? $('#rank') : t === 'bodegas' ? $('#blist') : $('#list'); v.classList.remove('fade'); void v.offsetWidth; v.classList.add('fade') }
+}
 addEventListener('hashchange', () => { fromHash(); scrollTo(0, 0) });
 let qt; $('#q').addEventListener('input', e => { clearTimeout(qt); qt = setTimeout(() => { st.q = e.target.value; renderList() }, 120) });
 $('#filt').addEventListener('change', e => { st.filt = e.target.value; store.set('vino.filt', st.filt); renderList() });
@@ -1388,7 +1398,7 @@ async function start() {
 }
 start();
 
-const VERSION = 'v29';
+const VERSION = 'v30';
 $('#ver').textContent = `Versión ${VERSION}`;
 // Buscar actualizaciones al abrir la app y cada vez que vuelve a primer plano; si hay una nueva, recargar solo.
 if ('serviceWorker' in navigator) addEventListener('load', async () => {

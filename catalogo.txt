@@ -758,3 +758,43 @@ Ribera del Duero|T|Carramimbre|Carramimbre Reserva
 Ribera del Duero|T|Carramimbre|Altamimbre
 Rueda|B|Carramimbre|Carramimbre Verdejo
 Cigales|R|Carramimbre|Carramimbre Rosado
+# --- ROSADOS DE CASTILLA Y LEÓN (comprobados en premios, ferias y tiendas) ---
+Cigales|R|Sinforiano|Sinfo Rosado
+Cigales|R|Sinforiano|Quelías
+Cigales|R|Sinforiano|50 Vendimias
+Cigales|R|Sinforiano|Valdesalud
+Cigales|R|Hiriart|Hiriart Élite Rosado
+Cigales|R|Salvueros|Salvueros Rosado
+Cigales|R|Mucy|Mucy Rosado
+Cigales|R|Mucy|Alpairo Rosado
+Cigales|R|Traslanzas|Traslanzas Rosado
+Cigales|R|Frutos Villar|Viña Calderona Rosado
+Cigales|R|Valdelosfrailes|Valdelosfrailes Rosado
+Cigales|R|Bodega Cooperativa de Cigales|Torondos Rosado
+Cigales|R|Herederas de Remigio de Salas|Las Luceras
+Cigales|R|Thesaurus|Domine Rosado
+Cigales|R|Lagar del Duque|Lagar del Duque Rosado
+Cigales|R|Ovidio García|Ovidio García Rosado
+Cigales|R|Concejo Bodegas|Carredueñas Rosado
+Cigales|R|Rodríguez Sanz|Rosán
+Cigales|R|Finca Museum|Vinea Rosado
+Cigales|R|Protos|Aire de Protos
+Cigales|R|Emina|Emina Rosé Prestigio
+Ribera del Duero|R|Emilio Moro|Elalba
+Ribera del Duero|R|Legaris|Legaris Rosado
+Ribera del Duero|R|Cepa 21|Hito Rosado
+Ribera del Duero|R|Arzuaga|Arzuaga Rosae
+Ribera del Duero|R|Milsetentayseis|La Peña Rosado
+Toro|R|Bodegas Riojanas|Viore Rosado
+Toro|R|Bodegas Riojanas|Peñamonte Rosado
+Toro|R|Dominio del Bendito|Perlarena
+Bierzo|R|Pittacum|Tres Obispos Rosado
+Bierzo|R|Vinos del Bierzo|Armas de Guerra Rosado Mencía
+Bierzo|R|Peique|Peique Mencía Rosado
+Bierzo|R|Merayo|Merayo Mencía Rosado
+León|R|Pardevalles|Pardevalles Rosado
+León|R|Tampesta|Tampesta Rosado
+León|R|Gordonzello|Gurdos Rosado
+León|R|Pincerna|Pincerna Rosado
+León|R|Valjunco|Valjunco Rosado
+Castilla y León|R|Frontaura|Frontaura Rosé
