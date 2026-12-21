@@ -738,3 +738,9 @@ Rioja|T|Familia Martínez Bujanda|Viña Bujanda Reserva
 Rioja|T|Vallobera|Vallobera Crianza
 Rioja|T|Sonsierra|Sonsierra Crianza
 Rioja|T|Sonsierra|Sonsierra Reserva
+Extremadura|T|Habla|Habla del Silencio
+Extremadura|T|Habla|Habla de la Tierra
+Extremadura|T|Habla|Habla Nº (serie numerada)
+Extremadura|R|Habla|Habla de Rita
+Extremadura|B|Habla|Habla de Ti
+Extremadura|B|Habla|Habla del Mar

@@ -8,11 +8,11 @@
 <meta name="theme-color" content="#3f0a1b">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Vinos">
+<meta name="apple-mobile-web-app-title" content="La Cava">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon-192.png" type="image/png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png?v=2" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&family=DM+Serif+Display&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -360,7 +360,7 @@ dialog.chat{background:var(--bg)}
 button.x{font-size:0}
 button.x svg{width:18px;height:18px;display:block}
 .inst button.x svg{width:16px;height:16px}
-dialog.drag{animation:none;transition:none}
+dialog.drag{animation:none;transition:none;will-change:transform}
 dialog.back{transition:transform .28s var(--ease)}
 .bellbtn{position:absolute;top:calc(14px + env(safe-area-inset-top));left:calc(14px + env(safe-area-inset-left));z-index:2;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;padding:0;border:1px solid rgba(233,207,134,.25);background:rgba(10,4,7,.32);color:#e9cf86;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .bellbtn svg{width:19px;height:19px}
@@ -385,6 +385,13 @@ dialog.back{transition:transform .28s var(--ease)}
 .aerr.ok{color:#a9ecc4}
 .amsg{margin:0 0 14px;color:rgba(255,255,255,.85);font-size:15px}
 .afoot{margin:18px 0 0;font-size:12.5px;color:rgba(255,255,255,.5)}
+
+/* ==== v24: blancos por zona ==== */
+.zsec{margin-top:26px}.zsec:first-child{margin-top:6px}
+.zh{display:flex;align-items:baseline;gap:12px;margin:0 -4px 4px;padding:12px 16px;border-radius:18px;
+  background:linear-gradient(120deg,color-mix(in srgb,var(--wine) 92%,#000),color-mix(in srgb,var(--wine) 70%,#c99a3e));color:#fff;box-shadow:0 10px 24px -14px color-mix(in srgb,var(--wine) 90%,transparent)}
+.zh h2{margin:0;font-size:24px;line-height:1.1}
+.zh span{margin-left:auto;font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.75)}
 </style>
 </head>
 <body>

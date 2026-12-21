@@ -723,5 +723,11 @@
 {"id": "familia-martinez-bujanda-vina-bujanda-reserva", "r": "Rioja", "c": "T", "b": "Familia Martínez Bujanda", "n": "Viña Bujanda Reserva"},
 {"id": "vallobera-vallobera-crianza", "r": "Rioja", "c": "T", "b": "Vallobera", "n": "Vallobera Crianza"},
 {"id": "sonsierra-sonsierra-crianza", "r": "Rioja", "c": "T", "b": "Sonsierra", "n": "Sonsierra Crianza"},
-{"id": "sonsierra-sonsierra-reserva", "r": "Rioja", "c": "T", "b": "Sonsierra", "n": "Sonsierra Reserva"}
+{"id": "sonsierra-sonsierra-reserva", "r": "Rioja", "c": "T", "b": "Sonsierra", "n": "Sonsierra Reserva"},
+{"id": "habla-habla-del-silencio", "r": "Extremadura", "c": "T", "b": "Habla", "n": "Habla del Silencio"},
+{"id": "habla-habla-de-la-tierra", "r": "Extremadura", "c": "T", "b": "Habla", "n": "Habla de la Tierra"},
+{"id": "habla-habla-no-serie-numerada", "r": "Extremadura", "c": "T", "b": "Habla", "n": "Habla Nº (serie numerada)"},
+{"id": "habla-habla-de-rita", "r": "Extremadura", "c": "R", "b": "Habla", "n": "Habla de Rita"},
+{"id": "habla-habla-de-ti", "r": "Extremadura", "c": "B", "b": "Habla", "n": "Habla de Ti"},
+{"id": "habla-habla-del-mar", "r": "Extremadura", "c": "B", "b": "Habla", "n": "Habla del Mar"}
 ]

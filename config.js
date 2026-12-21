@@ -11,7 +11,7 @@ export const firebaseConfig = {
 
 // Dirección del sumiller (Cloudflare Worker con Gemini gratis, ver worker/LEEME.md). Pega aquí la que te da Cloudflare,
 // por ejemplo "https://sumiller.tunombre.workers.dev". Vacío = sumiller desconectado.
-export const chatUrl = "";
+export const chatUrl = "https://polished-frog-3e84.hernangarcyy.workers.dev";
 
 // Clave pública de los avisos (no es secreta). La privada va solo en Cloudflare (VAPID_JWK).
 export const vapidKey = "BCGSmBV49n2-KCbY-PbvzMb6bzIu7mtlBLYpLm69HXTrVeCD2SXHmVps3UuUtoep0V326bCItAp_hFrcs07P1Bk";

@@ -281,8 +281,16 @@ function renderList() {
   const sort = st.tab === 'probados' && st.sort === 'bodega' ? 'recent' : st.sort;
   let h = '';
   if (sort === 'bodega') {
-    const g = new Map(); ws.forEach(w => { if (!g.has(w.b)) g.set(w.b, []); g.get(w.b).push(w) });
-    [...g.keys()].sort((a, b) => a.localeCompare(b, 'es')).forEach(b => { const l = g.get(b); h += `<div class="grp"><h2>${esc(b)}</h2><span>${l.length} ${l.length === 1 ? 'vino' : 'vinos'}</span></div>` + l.map(w => row(w, false)).join('') });
+    const byB = list => { const g = new Map(); list.forEach(w => { if (!g.has(w.b)) g.set(w.b, []); g.get(w.b).push(w) }); return g };
+    const bodegas = list => { const g = byB(list); return [...g.keys()].sort((a, b) => a.localeCompare(b, 'es')).map(b => { const l = g.get(b); return `<div class="grp"><h2>${esc(b)}</h2><span>${l.length} ${l.length === 1 ? 'vino' : 'vinos'}</span></div>` + l.map(w => row(w, false)).join('') }).join('') };
+    if (st.tab === 'blancos' && st.sub === 'all') {
+      // Blancos: primero por zona (Rías Baixas, Rueda…) y dentro, por bodega
+      const z = new Map(); ws.forEach(w => { if (!z.has(w.r)) z.set(w.r, []); z.get(w.r).push(w) });
+      [...z.keys()].sort((a, b) => z.get(b).length - z.get(a).length || a.localeCompare(b, 'es')).forEach(r => {
+        const l = z.get(r);
+        h += `<section class="zsec"><div class="zh"><h2>${esc(r)}</h2><span>${l.length} ${l.length === 1 ? 'blanco' : 'blancos'}</span></div>${bodegas(l)}</section>`;
+      });
+    } else h = bodegas(ws);
   } else {
     const key = sort === 'avg' ? w => avg(w.id)
       : sort === 'recent' ? w => Math.max(rt(w.id, 'hernan')?.t || 0, rt(w.id, 'baron')?.t || 0) || null
@@ -993,36 +1001,58 @@ function openFromLink() {
 navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.open) { pendingOpen = e.data.open; openFromLink() } });
 
 /* ---------- deslizar hacia abajo para cerrar ---------- */
+const bdStyle = document.head.appendChild(document.createElement('style'));
+const setBackdrop = o => { bdStyle.textContent = o == null ? '' : `dialog.drag::backdrop,dialog.back::backdrop{opacity:${o.toFixed(3)};transition:opacity .3s}dialog.drag::backdrop{transition:none}` };
 function swipeClose(dlg) {
-  let y0 = 0, x0 = 0, dy = 0, t0 = 0, mode = null;
+  let y0 = 0, x0 = 0, dy = 0, mode = null, raf = 0, samples = [], armed = false;
   const scrolledUp = el => { for (; el && el !== dlg.parentNode; el = el.parentElement) if (el.scrollTop > 0) return false; return true };
+  const H = () => dlg.getBoundingClientRect().height || innerHeight;
+  const paint = () => {
+    raf = 0;
+    const y = dy >= 0 ? dy : -Math.min(18, Math.sqrt(-dy) * 2.2); // hacia arriba, solo un poco de goma
+    const p = Math.max(0, Math.min(1, dy / H()));
+    dlg.style.transform = `translate3d(0,${y}px,0) scale(${1 - p * .04})`;
+    dlg.style.borderRadius = `${28 + p * 14}px ${28 + p * 14}px 0 0`;
+    setBackdrop(1 - p * .95);
+  };
+  const reset = () => { dlg.style.transform = ''; dlg.style.borderRadius = ''; dlg.style.transition = ''; dlg.classList.remove('back', 'drag'); setBackdrop(null) };
+  dlg.addEventListener('close', reset);
   dlg.addEventListener('touchstart', e => {
-    if (e.touches.length !== 1 || e.target.closest('input[type=range],textarea,select')) { mode = 'no'; return }
-    y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; dy = 0; t0 = Date.now();
+    if (e.touches.length !== 1 || e.target.closest('input[type=range],textarea,select,.chlog')) { mode = 'no'; return }
+    if (dlg.classList.contains('back')) { mode = 'no'; return }
+    y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; dy = 0; samples = []; armed = false;
     mode = scrolledUp(e.target) ? null : 'no';
   }, { passive: true });
   dlg.addEventListener('touchmove', e => {
     if (mode === 'no') return;
-    const d = e.touches[0].clientY - y0, dx = e.touches[0].clientX - x0;
+    const t = e.touches[0], d = t.clientY - y0, dx = t.clientX - x0;
     if (mode === null) {
-      if (Math.abs(d) < 8 && Math.abs(dx) < 8) return;
-      mode = d > 0 && d > Math.abs(dx) ? 'drag' : 'no';
-      if (mode === 'drag') dlg.classList.add('drag');
-      else return;
+      if (Math.abs(d) < 6 && Math.abs(dx) < 6) return;
+      if (!(d > 0 && d > Math.abs(dx) * 1.2)) { mode = 'no'; return }
+      mode = 'drag'; y0 = t.clientY; dlg.classList.add('drag'); dlg.style.animation = 'none';
     }
-    dy = Math.max(0, d); e.preventDefault();
-    dlg.style.transform = `translateY(${dy}px)`;
+    e.preventDefault();
+    dy = t.clientY - y0;
+    samples.push([e.timeStamp, dy]); if (samples.length > 6) samples.shift();
+    const over = dy > H() * .25;
+    if (over !== armed) { armed = over; if (over) navigator.vibrate?.(8) }
+    if (!raf) raf = requestAnimationFrame(paint);
   }, { passive: false });
   const end = () => {
     if (mode !== 'drag') { mode = null; return }
-    mode = null; dlg.classList.remove('drag'); dlg.classList.add('back');
-    const fast = dy > 60 && dy / (Date.now() - t0) > .6;
-    if (dy > 120 || fast) {
-      dlg.style.transform = 'translateY(110%)';
-      setTimeout(() => { dlg.close(); dlg.classList.remove('back'); dlg.style.transform = '' }, 220);
+    mode = null; cancelAnimationFrame(raf); raf = 0;
+    const [t1, y1] = samples[0] || [0, 0], [t2, y2] = samples[samples.length - 1] || [1, dy];
+    const v = (y2 - y1) / Math.max(1, t2 - t1); // px por ms
+    dlg.classList.remove('drag'); dlg.classList.add('back');
+    if ((dy > H() * .25 && v > -0.2) || (v > .45 && dy > 20)) {
+      const rest = H() - dy, ms = Math.max(160, Math.min(320, rest / Math.max(v, 1.2)));
+      dlg.style.transition = `transform ${ms}ms cubic-bezier(.25,.8,.35,1), border-radius ${ms}ms`;
+      dlg.style.transform = `translate3d(0,${H() + 40}px,0) scale(.96)`; setBackdrop(0);
+      setTimeout(() => { dlg.close(); reset() }, ms);
     } else {
-      dlg.style.transform = '';
-      setTimeout(() => dlg.classList.remove('back'), 300);
+      dlg.style.transition = 'transform .42s cubic-bezier(.34,1.45,.55,1), border-radius .42s';
+      dlg.style.transform = ''; dlg.style.borderRadius = ''; setBackdrop(1);
+      setTimeout(() => { if (!dlg.classList.contains('drag')) reset() }, 440);
     }
   };
   dlg.addEventListener('touchend', end); dlg.addEventListener('touchcancel', end);
@@ -1047,7 +1077,7 @@ async function start() {
 }
 start();
 
-const VERSION = 'v23';
+const VERSION = 'v25';
 $('#ver').textContent = `Versión ${VERSION}`;
 // Buscar actualizaciones al abrir la app y cada vez que vuelve a primer plano; si hay una nueva, recargar solo.
 if ('serviceWorker' in navigator) addEventListener('load', async () => {
