@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v37';
+const APPV = 'v38';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -1183,7 +1183,6 @@ function openSheet(id, draft) {
   pe.edit = false; sf.open = false;
   renderOther(); markDirty(); fillPrice(); fillRange(); renderPerf(); renderAna(); renderSit(); renderWant(); perfEvents(); sitEvents(); wantEvents();
   $('#ana').addEventListener('click', e => { const b = e.target.closest('[data-sim]'); if (b) { openSheet(b.dataset.sim); for (const x of [$('#sheet'), $('#sheetIn')]) x.scrollTop = 0 } });
-  if (!PF[id]) askPerf(w);
   // la nota admite hasta dos decimales (6,85); la barra va de 0,05 en 0,05
   const setS = (v, typed) => { st.draft = { s: r2(Math.min(10, Math.max(0, v))), note: $('#txt').value, y: $('#yr').value }; $('#rng').value = st.draft.s; if (!typed) $('#out').value = num(st.draft.s); fillRange(); markDirty() };
   const sync = () => setS(st.draft.s);
@@ -1887,7 +1886,7 @@ function scanRender() {
   const best = carta ? list.find(it => val(it) != null) : null;
   box.innerHTML = head + `${sc.img ? `<img class="scimg sm" src="${sc.img}" alt="">` : ''}`
     + (!items.length ? `<p class="scerr">No he encontrado ningún vino en la foto. Prueba más cerca, con luz y sin reflejos.</p>`
-      : `<p class="scsum">${sc.res.ms ? `<span class="scms">Leída en ${num(Math.round(sc.res.ms / 100) / 10)} s</span>` : ''}${carta ? `He leído <b>${items.length}</b> vinos en la carta · ${items.filter(i => i.m).length} están en vuestra lista` : items.length === 1 ? 'He leído este vino' : 'He leído estos vinos'}</p>`
+      : `<p class="scsum">${sc.res.ms ? `<span class="scms">Leída en ${num(Math.round(sc.res.ms / 100) / 10)} s${sc.res.gemma ? ' · con el modelo de reserva (cupo de Gemini gastado)' : ''}</span>` : ''}${carta ? `He leído <b>${items.length}</b> vinos en la carta · ${items.filter(i => i.m).length} están en vuestra lista` : items.length === 1 ? 'He leído este vino' : 'He leído estos vinos'}</p>`
       + list.map(it => {
         const v = it.v, w = it.m, info = [v.bodega, v.zona, v.anada].filter(Boolean).join(' · ') + (v.precio ? ` · ${esc(v.precio)} €` : '');
         const tag = it === best ? '<span class="sctag">Lo mejor para vosotros</span>' : '';
@@ -1910,13 +1909,20 @@ async function scanFile(f) {
     c.width = Math.round(bm.naturalWidth * k); c.height = Math.round(bm.naturalHeight * k);
     c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height); URL.revokeObjectURL(bm.src);
     sc.img = c.toDataURL('image/jpeg', .8); sc.step = 'Enviando la foto…'; scanRender();
-    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 50000);
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 100000);
     const up = setTimeout(() => scanStep('Leyendo la etiqueta…'), 1500), up2 = setTimeout(() => scanStep('Buscando cada vino…'), 9000), up3 = setTimeout(() => scanStep('Va lento, pero sigue leyendo…'), 20000);
-    let r;
+    let r, d;
     // va como texto plano: así el móvil no tiene que hacer la consulta previa al servidor (es más rápido)
-    try { r = await fetch(url.replace(/\/+$/, '') + '/label', { method: 'POST', headers: { 'content-type': 'text/plain' }, signal: ctl.signal, body: sc.img.split(',')[1] }) }
-    finally { clearTimeout(to); clearTimeout(up); clearTimeout(up2); clearTimeout(up3) }
-    const d = await r.json().catch(() => ({}));
+    const send = async () => { r = await fetch(url.replace(/\/+$/, '') + '/label', { method: 'POST', headers: { 'content-type': 'text/plain' }, signal: ctl.signal, body: sc.img.split(',')[1] }); d = await r.json().catch(() => ({})) };
+    try {
+      await send();
+      // Google a veces pide esperar unos segundos (cupo gratis por minuto): se espera y se reintenta solo, una vez
+      if (r.status === 429 && !d.daily && d.wait > 0 && d.wait <= 30) {
+        clearTimeout(up); clearTimeout(up2); clearTimeout(up3);
+        for (let n = d.wait + 1; n > 0; n--) { sc.step = `Google pide esperar un poco… reintento en ${n} s`; scanStep(sc.step); await new Promise(x => setTimeout(x, 1000)) }
+        sc.step = 'Leyendo la etiqueta…'; scanStep(sc.step); await send();
+      }
+    } finally { clearTimeout(to); clearTimeout(up); clearTimeout(up2); clearTimeout(up3) }
     if (!r.ok) throw new Error(r.status === 400 && d.error === 'Petición no válida' ? 'Para leer etiquetas hay que actualizar el sumiller en Cloudflare (pegar el código nuevo del Worker).' : d.error || `El sumiller ha fallado (${r.status}). Prueba otra vez.`);
     const items = (d.vinos || []).map(v => {
       const ms = matchWine(v), m = ms[0];
@@ -1925,10 +1931,10 @@ async function scanFile(f) {
     });
     sc.busy = false; clearInterval(sc.tick);
     if (items.length === 1 && items[0].ok && d.tipo !== 'carta') { $('#scan').close(); openSheet(items[0].m.id); toast('Encontrado: ' + items[0].m.n); return }
-    sc.res = { tipo: d.tipo, items, ms: d.ms };
+    sc.res = { tipo: d.tipo, items, ms: d.ms, gemma: /^gemma/.test(d.model || '') };
   } catch (e) {
     sc.busy = false; clearInterval(sc.tick);
-    sc.res = { error: e.name === 'AbortError' ? 'Ha tardado demasiado (más de 50 s). Prueba otra vez; si pasa siempre, avísame.' : navigator.onLine === false ? 'Sin conexión a internet.' : e.message === 'img' ? 'No he podido abrir esa foto.'
+    sc.res = { error: e.name === 'AbortError' ? 'Ha tardado demasiado. Prueba otra vez; si pasa siempre, avísame.' : navigator.onLine === false ? 'Sin conexión a internet.' : e.message === 'img' ? 'No he podido abrir esa foto.'
       : e instanceof TypeError ? 'No he podido conectar con el sumiller. Revisa que el código nuevo esté pegado en Cloudflare (y que le diste a Deploy).' : String(e.message || e) };
   }
   scanRender();

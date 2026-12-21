@@ -46,7 +46,23 @@ function clean(body) {
 
 // Para que responda más rápido se le pide que no "piense" antes de contestar. Si algún modelo no lo admite, se repite sin eso.
 const NOTHINK = new Set();
+// Gemma: modelo abierto de Google con un cupo gratis mucho más grande (miles de peticiones al día). Se usa de reserva
+// cuando el cupo de los Gemini se acaba. No admite instrucciones de sistema, búsqueda ni modo JSON: se adapta la petición.
+const GEMMA = 'gemma-3-27b-it';
+function gemmaBody(b) {
+  const g = { ...b.generationConfig }; delete g.thinkingConfig; delete g.responseMimeType;
+  const contents = b.contents.map(c => ({ ...c, parts: [...c.parts] }));
+  const sys = b.system_instruction?.parts?.map(p => p.text).join('\n');
+  if (sys && contents[0]) contents[0].parts.unshift({ text: 'INSTRUCCIONES (síguelas siempre):\n' + sys + '\n\n---\n' });
+  return { contents, generationConfig: g };
+}
+// Lo que dice Google al rechazar por cupo: cuántos segundos esperar y si es el cupo del día
+function quota(d) {
+  const det = d?.error?.details || [], ri = det.find(x => /RetryInfo/.test(x['@type'] || '')), qf = det.find(x => /QuotaFailure/.test(x['@type'] || ''));
+  return { wait: ri ? Math.ceil(parseFloat(ri.retryDelay) || 0) : 0, daily: (qf?.violations || []).some(v => /PerDay/i.test(v.quotaId || '')) };
+}
 async function gen(env, model, body, stream) {
+  if (/^gemma/.test(model)) body = gemmaBody(body);
   const strip = b => { const g = { ...b.generationConfig }; delete g.thinkingConfig; return { ...b, generationConfig: g } };
   const send = b => fetch(API + model + (stream ? ':streamGenerateContent?alt=sse' : ':generateContent'), {
     method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY }, body: JSON.stringify(b)
@@ -71,7 +87,7 @@ const chatBody = ({ messages, ctx }, search) => {
 async function gemini(env, model, input, search) {
   const r = await gen(env, model, chatBody(input, search));
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error(d?.error?.message || 'HTTP ' + r.status); e.status = r.status; throw e }
+  if (!r.ok) { const e = new Error(d?.error?.message || 'HTTP ' + r.status); e.status = r.status; e.q = quota(d); throw e }
   const c = d.candidates?.[0];
   const text = (c?.content?.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join('').trim();
   if (!text) { const e = new Error(c?.finishReason === 'SAFETY' ? 'blocked' : 'empty'); e.status = 0; throw e }
@@ -99,13 +115,14 @@ async function ask(env, input) {
   let last, discovered = false;
   for (let round = 0; round < 2; round++) {
     // Intentos: el modelo bueno con búsqueda en Google, el mismo sin búsqueda, y el ligero sin búsqueda.
-    const tries = [[models[0], true], [models[0], false], [models[1] || models[0], false]];
+    const tries = [[models[0], true], [models[0], false], [models[1] || models[0], false], [GEMMA, false]];
     for (const [model, search] of tries) {
       try {
         const res = await gemini(env, model, input, search);
-        if (!search) res.text += '\n\n(Esta vez no he podido buscar en internet: el cupo gratis de búsquedas está agotado o falló. Respondo con lo que sé.)';
+        if (!search) res.text += model === GEMMA ? '\n\n(Se ha acabado el cupo gratis de Gemini por ahora: te contesta un modelo más sencillo y sin buscar en internet.)' : '\n\n(Esta vez no he podido buscar en internet: el cupo gratis de búsquedas está agotado o falló. Respondo con lo que sé.)';
         return res;
       } catch (e) {
+        if (model === GEMMA) { if (e.status !== 404 && last?.status !== 429) last = e; continue }
         last = e;
         if (e.status === 404) break;
         if (e.status === 400 || e.status === 401 || e.status === 403) throw e;
@@ -125,14 +142,15 @@ async function askStream(env, o, input) {
   let models = [env.GEMINI_MODEL || 'gemini-flash-latest', 'gemini-flash-lite-latest'];
   let last, discovered = false;
   for (let round = 0; round < 2; round++) {
-    const tries = [[models[0], true], [models[0], false], [models[1] || models[0], false]];
+    const tries = [[models[0], true], [models[0], false], [models[1] || models[0], false], [GEMMA, false]];
     for (const [model, search] of tries) {
       try {
         const r = await gen(env, model, chatBody(input, search), true);
-        if (r.ok && r.body) return pipe(o, r, search);
+        if (r.ok && r.body) return pipe(o, r, search, model === GEMMA);
         const d = await r.json().catch(() => ({}));
-        const e = new Error(d?.error?.message || 'HTTP ' + r.status); e.status = r.status; throw e;
+        const e = new Error(d?.error?.message || 'HTTP ' + r.status); e.status = r.status; e.q = quota(d); throw e;
       } catch (e) {
+        if (model === GEMMA) { if (e.status !== 404 && last?.status !== 429) last = e; continue }
         last = e;
         if (e.status === 404) break;
         if (e.status === 400 || e.status === 401 || e.status === 403) throw e;
@@ -146,7 +164,7 @@ async function askStream(env, o, input) {
   }
   throw last;
 }
-function pipe(o, r, search) {
+function pipe(o, r, search, gemma) {
   const { readable, writable } = new TransformStream(), w = writable.getWriter(), te = new TextEncoder();
   const out = x => w.write(te.encode(JSON.stringify(x) + '\n'));
   (async () => {
@@ -172,12 +190,15 @@ function pipe(o, r, search) {
         }
       }
       if (!any) await out({ error: finish === 'SAFETY' ? 'Esa pregunta no la puedo contestar. Prueba a formularla de otra forma.' : 'El sumiller no ha podido responder. Inténtalo de nuevo.' });
-      else await out({ done: 1, sources: sources.slice(0, 6), note: search ? '' : '(Esta vez no he podido buscar en internet: el cupo gratis de búsquedas está agotado o falló. Respondo con lo que sé.)' });
+      else await out({ done: 1, sources: sources.slice(0, 6), note: search ? '' : gemma ? '(Se ha acabado el cupo gratis de Gemini por ahora: te contesta un modelo más sencillo y sin buscar en internet.)' : '(Esta vez no he podido buscar en internet: el cupo gratis de búsquedas está agotado o falló. Respondo con lo que sé.)' });
     } catch (e) { try { await out({ error: 'Se ha cortado la respuesta. Inténtalo de nuevo.' }) } catch { } }
     finally { try { await w.close() } catch { } }
   })();
   return new Response(readable, { headers: { 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store', ...cors(o) } });
 }
+
+const cupoTxt = q => q?.daily ? 'Se ha gastado el cupo gratis de Google de hoy. Vuelve a funcionar mañana a partir de las 9 de la mañana.'
+  : q?.wait ? `Google pide esperar ${q.wait} segundos (cupo gratis por minuto). Prueba otra vez en un momento.` : 'Se ha agotado el cupo gratis por ahora. Prueba en un minuto.';
 
 /* ===================== Escáner de etiquetas y cartas de vinos ===================== */
 const LABEL = `Eres un experto en vinos españoles. Te paso una foto. Puede ser la etiqueta de una botella (delantera o trasera, entera o solo un trozo, torcida, borrosa o con reflejos), una o varias botellas, una caja, o la carta de vinos de un bar o restaurante (impresa, en una pizarra o en una pantalla).
@@ -202,7 +223,7 @@ async function label(env, o, raw) {
   const head = '{"contents":[{"role":"user","parts":[{"inline_data":{"mime_type":"image/jpeg","data":"' + img + '"}}';
   // Primero el modelo ligero (es el más rápido leyendo texto); si falla o no ve nada, el bueno.
   const models = [env.LABEL_MODEL || 'gemini-flash-lite-latest', env.GEMINI_MODEL || 'gemini-flash-latest'].filter((m, i, a) => a.indexOf(m) === i);
-  let last, best = null;
+  let last, best = null, lastQ = null;
   for (const [i, model] of models.entries()) {
     const left = 40000 - (Date.now() - t0); if (left < 6000) break;
     try {
@@ -211,16 +232,24 @@ async function label(env, o, raw) {
       let r = await send(!NOTHINK.has(model));
       if (r.status === 400 && !NOTHINK.has(model)) { const e = await r.clone().json().catch(() => ({})); if (/think/i.test(e?.error?.message || '')) { NOTHINK.add(model); r = await send(false) } }
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { last = r.status; continue }
+      if (!r.ok) { if (last !== 429) last = r.status; if (r.status === 429) lastQ = quota(d); continue }
       const txt = (d.candidates?.[0]?.content?.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join('');
       const res = readLabel(txt);
       if (!res) { last = 'formato'; continue }
       best = res; best.model = model;
       if (res.vinos.length) break;
-    } catch (e) { last = e?.name === 'TimeoutError' ? 'lento' : 'error' }
+    } catch (e) { if (last !== 429) last = e?.name === 'TimeoutError' ? 'lento' : 'error' }
+  }
+  // Si los Gemini no han podido (casi siempre por cupo), lo intenta Gemma, que tiene mucho más cupo gratis
+  if (!best?.vinos.length && 40000 - (Date.now() - t0) > 8000) {
+    try {
+      const r = await gen(env, GEMMA, { contents: [{ role: 'user', parts: [{ inline_data: { mime_type: 'image/jpeg', data: img } }, { text: LABEL }] }], generationConfig: { maxOutputTokens: 8192, temperature: 0.1 } });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok) { const res = readLabel((d.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('')); if (res && (res.vinos.length || !best)) { best = res; best.model = GEMMA } }
+    } catch { }
   }
   if (best) return json(o, { ...best, ms: Date.now() - t0 });
-  return json(o, { error: last === 429 ? 'Se ha agotado el cupo gratis por ahora. Prueba en un rato.' : last === 'lento' ? 'Google está tardando demasiado en leer la foto. Prueba otra vez.' : 'No he podido leer la foto. Prueba otra vez con más luz o más cerca.', ms: Date.now() - t0 }, last === 429 ? 429 : 502);
+  return json(o, { ...(last === 429 ? lastQ : {}), error: last === 429 ? cupoTxt(lastQ) : last === 'lento' ? 'Google está tardando demasiado en leer la foto. Prueba otra vez.' : 'No he podido leer la foto. Prueba otra vez con más luz o más cerca.', ms: Date.now() - t0 }, last === 429 ? 429 : 502);
 }
 // Saca el JSON de la respuesta; si viene cortado, rescata los vinos que estén completos
 function readLabel(t) {
@@ -364,7 +393,7 @@ export default {
     try { return body.stream === true ? await askStream(env, o, input) : json(o, await ask(env, input)) }
     catch (e) {
       if (e.status === 400 && /API key/i.test(e.message) || e.status === 401 || e.status === 403) return json(o, { error: 'La clave de Gemini no es válida. Revísala en Cloudflare.' }, 502);
-      if (e.status === 429) return json(o, { error: 'Se ha agotado el cupo gratis por ahora. Prueba en un rato o mañana.' }, 429);
+      if (e.status === 429) return json(o, { error: cupoTxt(e.q), ...e.q }, 429);
       if (e.message === 'blocked') return json(o, { error: 'Esa pregunta no la puedo contestar. Prueba a formularla de otra forma.' }, 200);
       return json(o, { error: 'El sumiller no ha podido responder (' + (e.status || 'sin respuesta') + '). Inténtalo de nuevo.' }, 502);
     }
