@@ -14,6 +14,12 @@ for line in open(src, encoding='utf-8'):
     assert i not in seen, i
     seen.add(i)
     rows.append({"id":i,"r":r,"c":c,"b":b,"n":n})
+# conserva el precio orientativo (campo "e") que ya tuviera cada vino
+try:
+    old = {x['id']: x.get('e') for x in json.load(open(out, encoding='utf-8'))}
+    for x in rows:
+        if old.get(x['id']) is not None: x['e'] = old[x['id']]
+except FileNotFoundError: pass
 with open(out,'w',encoding='utf-8') as f:
     f.write('[\n'+',\n'.join(json.dumps(x,ensure_ascii=False) for x in rows)+'\n]\n')
 from collections import Counter

@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v39';
+const APPV = 'v41';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -288,7 +288,8 @@ function filtered() {
 const pill = (id, w) => { const r = rt(id, w); return r ? `<span class="sc ${K[w]}"><i>${K[w].toUpperCase()}</i>${num(r.s)}</span>` : `<span class="sc x" aria-label="${P[w]} sin nota"><i>${K[w].toUpperCase()}</i>–</span>` };
 function row(w, showB) {
   const meta = showB ? `${w.b} · ${w.r}` : (st.tab === 'rioja' || st.tab === 'ribera' ? COL[w.c] : `${COL[w.c]} · ${w.r}`);
-  const pr = PR[w.id], price = pr ? [pr.copa != null ? 'copa ' + eur(pr.copa) : '', pr.botella != null ? 'botella ' + eur(pr.botella) : ''].filter(Boolean).join(' · ') : '';
+  const pr = PR[w.id], e = pr?.botella != null ? null : estPrice(w);
+  const price = [pr?.copa != null ? 'copa ' + eur(pr.copa) : '', pr?.botella != null ? 'botella ' + eur(pr.botella) : e ? 'botella ≈ ' + eur(e) : ''].filter(Boolean).join(' · ');
   return `<button class="row" data-id="${esc(w.id)}">${pic(w)}<span class="tx"><span class="nm">${esc(w.n)}</span><span class="mt">${esc(meta)}${w.u ? ' · añadido' : ''}</span>${price ? `<span class="mp">${esc(price)}</span>` : ''}</span><span class="scs">${R[w.id] ? pill(w.id, 'hernan') + pill(w.id, 'baron') : '<span class="sc0">Por catar</span>'}</span></button>`;
 }
 function renderList() {
@@ -468,11 +469,14 @@ const FAM = {
   verde: 'hierba,heno,herbaceo,monte bajo,tomillo,romero,aromatica,pimiento',
   seco: 'frutos secos,almendra,avellana,nuez,miel'
 };
-const famOf = t => { const n = norm(t); for (const [k, v] of Object.entries(FAM)) if (v.split(',').some(x => n.includes(x))) return k; return '' };
+const FAMC = new Map(), FAML = Object.entries(FAM).map(([k, v]) => [k, v.split(',')]);
+const famOf = t => { let f = FAMC.get(t); if (f !== undefined) return f; const n = norm(t); f = ''; for (const [k, l] of FAML) if (l.some(x => n.includes(x))) { f = k; break } FAMC.set(t, f); return f };
 const SUGN = ['Cereza', 'Fresa', 'Frambuesa', 'Mora', 'Ciruela', 'Fruta madura', 'Manzana', 'Pera', 'Melocotón', 'Cítricos', 'Fruta tropical', 'Flores blancas', 'Violeta', 'Vainilla', 'Tostado', 'Roble', 'Café', 'Cacao', 'Caramelo', 'Regaliz', 'Pimienta', 'Especias', 'Balsámico', 'Cuero', 'Tabaco', 'Tierra', 'Mineral', 'Hierba', 'Hinojo', 'Frutos secos', 'Miel', 'Mantequilla', 'Salino'];
 
 // Aproximación mientras no hay perfil guardado (por color, zona y crianza)
-function guessPF(w) {
+const GPF = new Map();
+function guessPF(w) { const k = w.id + '|' + w.n + '|' + w.r + '|' + w.c; let p = GPF.get(k); if (!p) { p = guessPF0(w); GPF.set(k, p) } return { ...p, notas: [...p.notas] } }
+function guessPF0(w) {
   const n = norm(w.n), c = w.c, r = w.r;
   if (c === 'B') {
     const bar = /barrica|fermentado|fb\b|lias|sobre lias|crianza/.test(n);
@@ -545,7 +549,20 @@ function localPF(w) {
 const DIMS = ['cuerpo', 'tanino', 'dulce', 'acidez'];
 const profOf = w => PF[w.id] || guessPF(w);
 // precio de la botella: el que habéis puesto o, si no, el de los sitios donde lo venden
-const priceOf = w => { const p = PR[w.id]?.botella; if (p > 0) return p; const l = SITES.filter(x => x.w === w.id && x.pb > 0).map(x => x.pb).sort((a, b) => a - b); return l.length ? l[l.length >> 1] : null };
+// Precio orientativo en tienda (estimado, viene en wines.json). Para los vinos que añadís vosotros, el de sus parecidos.
+const ESTC = new Map();
+function estPrice(w) {
+  if (w.e > 0) return w.e;
+  if (ESTC.has(w.id)) return ESTC.get(w.id);
+  const nb = near(w, x => x.e > 0, 5), l = nb.map(([x]) => x.e).sort((a, b) => a - b);
+  const v = l.length ? l[l.length >> 1] : null; ESTC.set(w.id, v); return v;
+}
+const ownPrice = w => { const p = PR[w.id]?.botella; if (p > 0) return p; const l = SITES.filter(x => x.w === w.id && x.pb > 0).map(x => x.pb).sort((a, b) => a - b); return l.length ? l[l.length >> 1] : null };
+// el vuestro si lo habéis puesto; si no, el orientativo (est = true)
+const priceInfo = w => { const o = ownPrice(w); if (o) return { v: o, est: false }; const e = estPrice(w); return e ? { v: e, est: true } : null };
+const priceOf = w => priceInfo(w)?.v ?? null;
+const hprHtml = w => { const pi = priceInfo(w); return pi ? `${esc(ptxt(pi))} <small>${pi.est ? 'en tienda' : 'botella'}</small>` : '' };
+const ptxt = pi => pi ? (pi.est ? '≈ ' : '') + eur(pi.v) : '';
 function taste(w, x, pw) {
   if (w.id === x.id || w.c !== x.c) return null;
   const px = profOf(x); let d = 0, n = 0;
@@ -554,11 +571,11 @@ function taste(w, x, pw) {
   const fa = new Set((pw.notas || []).map(famOf).filter(Boolean)), fb = new Set((px.notas || []).map(famOf).filter(Boolean));
   let fc = 0; fa.forEach(f => { if (fb.has(f)) fc++ });
   const nt = fa.size && fb.size ? fc / Math.max(fa.size, fb.size) : 0;  // toques de la misma familia (fruta negra, madera…)
-  const pa = priceOf(w), pb = priceOf(x);
+  const pa = priceOf(w), pbi = priceInfo(x), pb = pbi?.v;
   const pr = pa && pb ? 1 - Math.min(1, Math.abs(Math.log(pa / pb)) / Math.log(2)) : null; // 1 = mismo precio; 0 = el doble o la mitad
   const base = Math.max(-1, Math.min(6, sim(w, x)));
   const score = 3 * fl + 1.5 * nt + (pr == null ? (pa ? -.3 : 0) : 2 * pr) + .35 * base + (PF[x.id] ? .2 : 0);
-  return { x, score, fl, nt, pr, pb, px, real: !!PF[x.id] };
+  return { x, score, fl, nt, pr, pb, pbi, px, real: !!PF[x.id] };
 }
 // Qué nota le pondría cada uno, según lo que ha puntuado a vinos parecidos (como el «Match for You» de Vivino)
 function predict(w, who) {
@@ -584,23 +601,27 @@ function renderAna() {
   for (const t of ts) { const k = norm(t.x.b); if (seenB.has(k)) continue; seenB.add(k); pick.push(t); if (pick.length === 3) break }
   if (!pr.length && !pick.length) { box.hidden = true; return }
   box.hidden = false;
+  // motivos del parecido, en chips
   const why = t => {
     const r = [], lb = { cuerpo: 'cuerpo', tanino: 'tanino', acidez: 'acidez', dulce: 'dulzor' };
     const eq = DIMS.filter(k => typeof pw[k] === 'number' && typeof t.px[k] === 'number' && Math.abs(pw[k] - t.px[k]) <= 8 && (k !== 'dulce' || pw[k] > 30)).map(k => lb[k]);
-    if (eq.length) r.push((eq.length > 1 ? 'Mismo ' + eq.slice(0, -1).join(', ') + ' y ' + eq.at(-1) : 'Mismo ' + eq[0]).replace('Mismo acidez', 'Misma acidez'));
-    else if (t.fl >= .6) r.push('Sabor parecido');
-    const tq = (pw.notas || []).filter(n => (t.px.notas || []).includes(n)).slice(0, 2); if (tq.length) r.push(tq.join(' y ').toLowerCase());
-    if (t.pb) r.push(`botella ${eur(t.pb)}${t.pr != null && t.pr >= .7 ? ' (precio parecido)' : ''}`);
-    return r.join(' · ');
+    if (eq.length) r.push(`<span class="chp">${esc(eq.length > 1 ? 'Igual de ' + eq.slice(0, -1).join(', ') + ' y ' + eq.at(-1) : 'Igual de ' + eq[0])}</span>`);
+    else if (t.fl >= .6) r.push('<span class="chp">Sabor parecido</span>');
+    (pw.notas || []).filter(n => (t.px.notas || []).includes(n)).slice(0, 2).forEach(n => r.push(`<span class="tq ${famOf(n)}">${esc(n)}</span>`));
+    if (t.pb) r.push(`<span class="chp eur">${esc(ptxt(t.pbi))}${t.pr != null && t.pr >= .7 ? ' · precio parecido' : ''}</span>`);
+    return r.join('');
   };
-  const ctxt = { alta: '', media: ' · aún pocos parecidos', baja: ' · estimación con pocos datos' };
-  box.innerHTML = (pr.length ? `<label>Lo que os parecería</label><div class="pred">${pr.map(([k, x]) => {
+  const pct = t => Math.max(50, Math.min(99, Math.round(40 + t.score * 7.5)));
+  const ctxt = { alta: '', media: ' · aún pocos parecidos', baja: ' · con pocos datos todavía' };
+  const star = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.2 6.3 6.6.2-5.2 4.1 1.9 6.4L12 15.7l-5.5 3.8 1.9-6.4-5.2-4.1 6.6-.2z"/></svg>';
+  box.innerHTML = `<div class="anah"><span class="spk">${star}</span><div><h3>${pr.length ? 'Para vosotros' : 'Si os gusta este'}</h3><p>${pr.length ? 'La nota que le pondríais, según vuestros gustos' : 'Vinos con un sabor y precio parecidos'}</p></div></div>`
+    + (pr.length ? `<div class="pred">${pr.map(([k, x]) => {
       const d = x.v - x.mean, yo = k === me, su = yo ? 'tu' : 'su';
       const tag = d >= .6 ? `Muy de ${su} estilo` : d >= .15 ? (yo ? 'Te pega' : 'Le pega') : d <= -.6 ? `Poco de ${su} estilo` : d <= -.15 ? `Regular para ${su} gusto` : `En ${su} media`;
-      const base = x.n ? `Según ${x.n} ${x.n === 1 ? 'vino parecido' : 'vinos parecidos'} que ${yo ? 'has' : 'ha'} puntuado` : `Según ${yo ? 'tus notas' : 'sus notas'} (${yo ? 'tu' : 'su'} media es ${pTxt(x.mean)})`;
-      return `<div class="prd ${K[k]}"><b>≈ ${pTxt(x.v)}</b><span><strong>${yo ? 'A ti' : 'A ' + P[k]}</strong> · ${tag}</span><small>${base}${ctxt[x.conf]}</small></div>` }).join('')}</div>` : '')
-    + (pick.length ? `<label class="simh">Vinos parecidos</label><div class="sims">${pick.map(t => `<button type="button" class="simr" data-sim="${esc(t.x.id)}"><span class="tx"><span class="nm">${esc(t.x.n)}</span><span class="mt">${esc(t.x.b)} · ${esc(t.x.r)}</span><span class="why">${esc(why(t))}</span></span><span class="scs">${R[t.x.id] ? pill(t.x.id, 'hernan') + pill(t.x.id, 'baron') : '<span class="sc0">Por catar</span>'}</span></button>`).join('')}</div>` : '')
-    + `<small class="anaf">Calculado en el móvil con el perfil de sabor (cuerpo, tanino, acidez, dulzor y toques), el precio de la botella y vuestras notas.</small>`;
+      const base = x.n ? `Según ${x.n} ${x.n === 1 ? 'vino parecido' : 'vinos parecidos'} que ${yo ? 'has' : 'ha'} puntuado` : `Según ${yo ? 'tus' : 'sus'} notas (media ${pTxt(x.mean)})`;
+      return `<div class="prd ${K[k]}"><div class="gauge" style="--to:${Math.round(x.v * 10)}"><span><i>≈</i><b>${pTxt(x.v)}</b></span></div><span class="who">${yo ? 'A ti' : 'A ' + P[k]}</span><span class="tagc">${tag}</span><small>${base}${ctxt[x.conf]}</small></div>` }).join('')}</div>` : '')
+    + (pick.length ? `<div class="simh"><b>${pr.length ? 'Si os gusta este, probad' : 'Os pueden gustar'}</b><span>Desliza →</span></div><div class="sims">${pick.map(t => `<button type="button" class="simc" data-sim="${esc(t.x.id)}">${pic(t.x)}<span class="pct">${pct(t)}% parecido</span><span class="nm">${esc(t.x.n)}</span><span class="mt">${esc(t.x.b)} · ${esc(t.x.r)}</span><span class="chs">${why(t)}</span><span class="scs">${R[t.x.id] ? pill(t.x.id, 'hernan') + pill(t.x.id, 'baron') : '<span class="sc0">Por catar</span>'}</span></button>`).join('')}</div>` : '')
+    + `<small class="anaf">Calculado en el móvil con el sabor (cuerpo, tanino, acidez, dulzor y toques), el precio y vuestras notas.</small>`;
 }
 
 function renderPerf() {
@@ -1134,8 +1155,8 @@ function backupSheets() {
       rows: Object.entries(pf).map(([id, x]) => { const w = byId(id); return w ? [w.n, w.b, x.cuerpo, x.tanino, x.dulce, x.acidez, (x.notas || []).join(', '), src[x.src] || ''] : null }).filter(Boolean).sort((a, b) => a[0].localeCompare(b[0], 'es')) },
     { name: 'Bodegas', cols: [['Bodega', 30], ['Zona', 20], ['Vinos en la lista', 15, 'num'], ['Probados', 10, 'num'], ['Media Hernán', 13, 'num'], ['Media Baron', 13, 'num']],
       rows: bodegas().sort((a, b) => a.b.localeCompare(b.b, 'es')).map(o => [o.b, o.zone, o.ws.length, o.rated, o.h != null ? r2(o.h) : null, o.bb != null ? r2(o.bb) : null]) },
-    { name: 'Catálogo completo', cols: [['Vino', 34], ['Bodega', 24], ['Zona', 18], ['Tipo', 9], ['Añadido por vosotros', 12], ['Precio copa', 12, 'eur'], ['Precio botella', 13, 'eur'], ['Nota Hernán', 11, 'num'], ['Nota Baron', 11, 'num']],
-      rows: ws.slice().sort((a, b) => a.b.localeCompare(b.b, 'es') || a.n.localeCompare(b.n, 'es')).map(w => [w.n, w.b, w.r, tipo(w), w.u ? 'Sí' : '', PR[w.id]?.copa ?? null, PR[w.id]?.botella ?? null, r(w.id, 'hernan').s, r(w.id, 'baron').s]) },
+    { name: 'Catálogo completo', cols: [['Vino', 34], ['Bodega', 24], ['Zona', 18], ['Tipo', 9], ['Añadido por vosotros', 12], ['Precio copa', 12, 'eur'], ['Precio botella', 13, 'eur'], ['Precio orientativo en tienda', 16, 'eur'], ['Nota Hernán', 11, 'num'], ['Nota Baron', 11, 'num']],
+      rows: ws.slice().sort((a, b) => a.b.localeCompare(b.b, 'es') || a.n.localeCompare(b.n, 'es')).map(w => [w.n, w.b, w.r, tipo(w), w.u ? 'Sí' : '', PR[w.id]?.copa ?? null, PR[w.id]?.botella ?? null, estPrice(w), r(w.id, 'hernan').s, r(w.id, 'baron').s]) },
   ];
 }
 $('#backup')?.addEventListener('click', async () => {
@@ -1187,7 +1208,7 @@ function openSheet(id, draft) {
   $('#sheetIn').innerHTML =
     `<div class="hero${bgOf(w) ? ' has-bg' : ''}" id="hero"${bgOf(w) ? ` style="--bgimg:url('${bgOf(w)}')"` : ''}>${bgOf(w) ? `<div class="bgph" aria-hidden="true"><img id="bgimg" src="${bgOf(w)}" alt=""></div>` : ''}<button class="x" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       <div class="stage"><span id="shpic">${pic(w, 'lg')}</span></div>
-      <div class="ht"><span class="eyebrow">${esc(COL[w.c] || '')} · ${esc(w.r)}</span><h2>${esc(w.n)}</h2><p>${esc(w.b)}</p></div>
+      <div class="ht"><span class="eyebrow">${esc(COL[w.c] || '')} · ${esc(w.r)}</span><h2>${esc(w.n)}</h2><p>${esc(w.b)}</p><span class="hpr" id="hpr">${hprHtml(w)}</span></div>
       <div class="hsc">${pill(w.id, 'hernan')}${pill(w.id, 'baron')}</div>
     </div>
     <div class="pendw" id="pendw"></div>
@@ -1251,7 +1272,8 @@ function fillPrice() {
   if (!$('#pc') || prDirty) return;
   const p = PR[st.open], f = v => v == null ? '' : String(v).replace('.', ',');
   $('#pc').value = f(p?.copa); $('#pb').value = f(p?.botella);
-  $('#prinfo').textContent = p ? `Lo puso ${P[p.by] || 'alguien'}${p.t ? ' el ' + day(p.t) : ''}. Lo veis los dos.` : 'Aún sin precio. Lo que pongas lo veréis los dos.';
+  const e = estPrice(byId(st.open) || {});
+  $('#prinfo').textContent = (p ? `Lo puso ${P[p.by] || 'alguien'}${p.t ? ' el ' + day(p.t) : ''}. Lo veis los dos.` : 'Aún sin precio. Lo que pongas lo veréis los dos.') + (e ? ` Precio orientativo en tienda: ≈ ${eur(e)} (cambia según añada y tienda).` : '');
 }
 function parseEur(v) {
   v = String(v || '').replace(/[\s€]/g, '').replace(',', '.');
@@ -1670,9 +1692,16 @@ function fail(e) {
   toast(e?.code === 'permission-denied' ? 'La base de datos lo ha rechazado: revisa que las reglas nuevas estén publicadas' : 'No se pudo guardar. Inténtalo otra vez.');
 }
 $('#sheet').addEventListener('close', () => { st.open = null; st.draft = null; if (unPh) { unPh(); unPh = null } ph = []; scheduleRefresh() });
+// Cerrar con una bajada suave (en vez de desaparecer de golpe)
+function animClose(d) {
+  if (!d?.open || d.classList.contains('closing')) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { d.close(); return }
+  d.classList.add('closing');
+  setTimeout(() => { d.classList.remove('closing'); d.close() }, 190);
+}
 for (const d of ['#sheet', '#add', '#pv', '#login', '#adm', '#chat', '#bod']) $(d).addEventListener('click', e => {
-  if (e.target === e.currentTarget) e.currentTarget.close();
-  if (e.target.closest('[data-close]')) e.target.closest('dialog').close();
+  if (e.target === e.currentTarget) { animClose(e.currentTarget); return }
+  if (e.target.closest('[data-close]')) animClose(e.target.closest('dialog'));
 });
 
 /* ---------- añadir vino ---------- */
@@ -1774,7 +1803,7 @@ function scheduleRefresh() { if (!rq) rq = requestAnimationFrame(() => { rq = 0;
 function refresh() {
   $('#tot').textContent = `${all().length} vinos`;
   render();
-  if (st.open && $('#sheet').open) { renderOther(); markDirty(); if (!pe.edit) renderPerf(); renderAna(); if (!sf.open) renderSit(); if (document.activeElement?.id !== 'wantn') renderWant() }
+  if (st.open && $('#sheet').open) { renderOther(); markDirty(); if (!pe.edit) renderPerf(); renderAna(); { const h = $('#hpr'), w = byId(st.open); if (h && w) h.innerHTML = hprHtml(w) } if (!sf.open) renderSit(); if (document.activeElement?.id !== 'wantn') renderWant() }
 }
 
 /* ---------- sumiller (chat) ---------- */
@@ -1816,17 +1845,18 @@ function chCtx() {
   // Con detalle solo los vinos de los que hay algo (notas, precio, sitios, toques); el resto, agrupado por bodega: así pesa mucho menos y responde antes
   const has = w => R[w.id] || PR[w.id] || PF[w.id]?.notas?.length || SITES.some(x => x.w === w.id) || PEN.some(x => x.k === 'v' && x.ref === w.id);
   const rest = new Map();
-  for (const w of all()) if (!has(w)) { const k = w.b + ' [' + w.r + ']'; if (!rest.has(k)) rest.set(k, []); rest.get(k).push(w.n + (w.c !== 'T' ? ' (' + COL[w.c].toLowerCase() + ')' : '')) }
+  for (const w of all()) if (!has(w)) { const k = w.b + ' [' + w.r + ']'; if (!rest.has(k)) rest.set(k, []); const e = estPrice(w); rest.get(k).push(w.n + (w.c !== 'T' ? ' (' + COL[w.c].toLowerCase() + ')' : '') + (e ? ' ~' + e + '€' : '')) }
   const lines = all().filter(has).map(w => {
     const parts = [`${w.b} — ${w.n} (${w.r}, ${COL[w.c].toLowerCase()})`];
     for (const k of ['hernan', 'baron']) { const r = rt(w.id, k); if (r) parts.push(`${P[k]} ${num(r.s)}${r.note ? ' «' + r.note.replace(/\s+/g, ' ').slice(0, 160) + '»' : ''}`) }
     const sv = SITES.filter(x => x.w === w.id); if (sv.length) parts.push('lo venden en: ' + sv.map(x => x.lugar + (x.zona ? ' (' + x.zona + ')' : '') + ' ' + [x.copa ? 'copa' + (x.pc != null ? ' ' + eur(x.pc) : '') : '', x.botella ? 'botella' + (x.pb != null ? ' ' + eur(x.pb) : '') : ''].filter(Boolean).join('/')).join('; '));
     const pf = PF[w.id]; if (pf?.notas?.length) parts.push('toques: ' + pf.notas.join(', '));
     const pr = PR[w.id]; if (pr) parts.push([pr.copa != null ? 'copa ' + eur(pr.copa) : '', pr.botella != null ? 'botella ' + eur(pr.botella) : ''].filter(Boolean).join(', '));
+    if (PR[w.id]?.botella == null && estPrice(w)) parts.push('precio orientativo en tienda ~' + estPrice(w) + ' €');
     const pn = PEN.filter(x => x.k === 'v' && x.ref === w.id && !x.hecho).map(x => P[x.who]); if (pn.length) parts.push('lo quiere probar: ' + pn.join(' y '));
     return parts.join(' | ');
   });
-  return `Vinos con notas o datos (${lines.length}; notas del 0 al 10):\n${lines.join('\n')}\n\nResto del catálogo, aún sin catar (bodega [zona]: vinos):\n${[...rest].map(([k, v]) => k + ': ' + v.join('; ')).join('\n')}\n\nQuien pregunta ahora: ${me ? P[me] : 'no indicado'}.`;
+  return `Vinos con notas o datos (${lines.length}; notas del 0 al 10):\n${lines.join('\n')}\n\nResto del catálogo, aún sin catar (bodega [zona]: vinos, ~precio orientativo de la botella en tienda):\n${[...rest].map(([k, v]) => k + ': ' + v.join('; ')).join('\n')}\n\nQuien pregunta ahora: ${me ? P[me] : 'no indicado'}.`;
 }
 async function chAsk(q) {
   q = q.trim(); if (!q || CH.busy) return;
@@ -1980,7 +2010,7 @@ async function scanFile(f) {
 $('#scanbtn')?.addEventListener('click', scanOpen);
 $('#scanf')?.addEventListener('change', e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) scanFile(f) });
 $('#scan')?.addEventListener('click', e => {
-  if (e.target === e.currentTarget || e.target.closest('[data-close]')) { e.currentTarget.close(); return }
+  if (e.target === e.currentTarget || e.target.closest('[data-close]')) { animClose(e.currentTarget); return }
   const t = e.target.closest('button'); if (!t || sc.busy) return;
   if (t.id === 'scango') { $('#scanf').click(); return }
   if (t.dataset.scopen) { $('#scan').close(); openSheet(t.dataset.scopen); return }
