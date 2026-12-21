@@ -58,6 +58,33 @@ service cloud.firestore {
         && (!('mask' in request.resource.data) || (request.resource.data.mask is string && request.resource.data.mask.size() < 80000))
         && request.resource.data.keys().hasOnly(['w', 'img', 'mask', 'p', 'manual', 't']);
     }
+
+    // Perfil de sabor de cada vino (barras de 0 a 100 y toques), compartido
+    match /perfiles/{id} {
+      allow read, delete: if signed();
+      allow create, update: if signed() && request.resource.data.who == me()
+        && request.resource.data.cuerpo is number && request.resource.data.cuerpo >= 0 && request.resource.data.cuerpo <= 100
+        && (request.resource.data.tanino == null || (request.resource.data.tanino is number && request.resource.data.tanino >= 0 && request.resource.data.tanino <= 100))
+        && request.resource.data.dulce is number && request.resource.data.dulce >= 0 && request.resource.data.dulce <= 100
+        && request.resource.data.acidez is number && request.resource.data.acidez >= 0 && request.resource.data.acidez <= 100
+        && request.resource.data.notas is list && request.resource.data.notas.size() <= 12
+        && request.resource.data.src in ['ia', 'mano']
+        && request.resource.data.keys().hasOnly(['cuerpo', 'tanino', 'dulce', 'acidez', 'notas', 'src', 'who', 't']);
+    }
+    // Sitios donde venden cada vino (en copa y/o botella)
+    match /sitios/{id} {
+      allow read, delete: if signed();
+      allow create, update: if signed() && request.resource.data.who == me()
+        && request.resource.data.w is string && request.resource.data.w.size() <= 90
+        && request.resource.data.lugar is string && request.resource.data.lugar.size() > 0 && request.resource.data.lugar.size() <= 80
+        && request.resource.data.zona is string && request.resource.data.zona.size() <= 60
+        && request.resource.data.copa is bool && request.resource.data.botella is bool
+        && (request.resource.data.pc == null || (request.resource.data.pc is number && request.resource.data.pc >= 0 && request.resource.data.pc < 100000))
+        && (request.resource.data.pb == null || (request.resource.data.pb is number && request.resource.data.pb >= 0 && request.resource.data.pb < 100000))
+        && (!('lat' in request.resource.data) || request.resource.data.lat is number)
+        && (!('lng' in request.resource.data) || request.resource.data.lng is number)
+        && request.resource.data.keys().hasOnly(['w', 'lugar', 'zona', 'copa', 'botella', 'pc', 'pb', 'lat', 'lng', 'who', 't']);
+    }
   
     // Móviles que quieren recibir avisos
     match /subs/{id} {

@@ -153,6 +153,8 @@ const IC = {
   paste: svgi('<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4.5V3h6v1.5M9 10h6M9 14h4"/>'),
   cam: svgi('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
   del: svgi('<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>'),
+  pen: svgi('<path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M14 6l4 4"/>'),
+  pin: svgi('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>'),
 };
 function bottle(w, cls) {
   const c = ['T', 'B', 'R'].includes(w.c) ? w.c : 'T', cap = { T: '#150a0d', B: '#c4a14a', R: '#d9d4cc' }[c];
@@ -381,11 +383,10 @@ function renderBods() {
   const q = norm(bst.q).trim();
   if (q) { const p = q.split(/\s+/); l = l.filter(o => { const s = norm(o.b + ' ' + o.zone + ' ' + o.ws.map(w => w.n).join(' ')); return p.every(x => s.includes(x)) }) }
   if (bst.f === 'rated') l = l.filter(o => o.rated);
-  if (bst.f === 'photo') l = l.filter(o => bodPic(o.b));
   if (bst.f.startsWith('z:')) l = l.filter(o => o.zone === bst.f.slice(2));
   l.sort((a, b) => a.b.localeCompare(b.b, 'es'));
   const zc = {}; bodegas().forEach(o => zc[o.zone] = (zc[o.zone] || 0) + 1);
-  const opts = [['all', 'Todas'], ['rated', 'Probadas'], ['photo', 'Con foto']].concat(Object.keys(zc).sort((a, b) => zc[b] - zc[a]).slice(0, 6).map(z => ['z:' + z, z]));
+  const opts = [['all', 'Todas'], ['rated', 'Probadas']].concat(Object.keys(zc).sort((a, b) => zc[b] - zc[a]).slice(0, 6).map(z => ['z:' + z, z]));
   $('#bchips').innerHTML = opts.map(([v, t]) => `<button data-bf="${esc(v)}" aria-pressed="${v === bst.f}">${esc(t)}</button>`).join('');
   $('#bsum').innerHTML = `<b>${l.length}</b> ${l.length === 1 ? 'bodega' : 'bodegas'}`;
   const sc = (v, n, k) => v == null ? `<span class="sc x"><i>${k.toUpperCase()}</i>–</span>` : `<span class="sc ${k}"><i>${k.toUpperCase()}</i>${num(r2(v))}</span>`;
@@ -428,6 +429,187 @@ $('#bod').addEventListener('click', e => {
   const id = r.dataset.id; $('#bod').close(); openSheet(id);
 });
 
+/* ---------- perfil de sabor (barras + toques) ---------- */
+let PF = {}, SITES = [];
+const FB = [['cuerpo', 'Ligero', 'Poderoso'], ['tanino', 'Suave', 'Tánico'], ['dulce', 'Seco', 'Dulce'], ['acidez', 'Débil', 'Ácido']];
+const fbFor = w => FB.filter(f => f[0] !== 'tanino' || w.c === 'T');
+// familia de cada toque, para darle color
+const FAM = {
+  roja: 'cereza,fresa,frambuesa,grosella,fruta roja,guinda,arandano rojo,granada,frutos rojos',
+  negra: 'mora,ciruela,fruta negra,casis,arandano,higo,fruta madura,pasas,confitura,mermelada,frutos negros',
+  citr: 'limon,pomelo,naranja,lima,citric,mandarina',
+  blanca: 'manzana,pera,melocoton,albaricoque,fruta blanca,fruta de hueso,pina,tropical,mango,maracuya,platano,melon',
+  flor: 'flor,violeta,rosa,azahar,jazmin',
+  madera: 'tostado,vainilla,roble,madera,cafe,cacao,chocolate,caramelo,coco,ahumado,mantequilla,brioche,pan,bolleria,tofe',
+  esp: 'regaliz,pimienta,clavo,canela,especia,balsamico,menta,eucalipto,anis,hinojo',
+  tierra: 'cuero,tabaco,tierra,mineral,sotobosque,champinon,trufa,grafito,salino,tiza,pedernal,hidrocarburo',
+  verde: 'hierba,heno,herbaceo,monte bajo,tomillo,romero,aromatica,pimiento',
+  seco: 'frutos secos,almendra,avellana,nuez,miel'
+};
+const famOf = t => { const n = norm(t); for (const [k, v] of Object.entries(FAM)) if (v.split(',').some(x => n.includes(x))) return k; return '' };
+const SUGN = ['Cereza', 'Fresa', 'Frambuesa', 'Mora', 'Ciruela', 'Fruta madura', 'Manzana', 'Pera', 'Melocotón', 'Cítricos', 'Fruta tropical', 'Flores blancas', 'Violeta', 'Vainilla', 'Tostado', 'Roble', 'Café', 'Cacao', 'Caramelo', 'Regaliz', 'Pimienta', 'Especias', 'Balsámico', 'Cuero', 'Tabaco', 'Tierra', 'Mineral', 'Hierba', 'Hinojo', 'Frutos secos', 'Miel', 'Mantequilla', 'Salino'];
+
+// Aproximación mientras no hay perfil guardado (por color, zona y crianza)
+function guessPF(w) {
+  const n = norm(w.n), c = w.c, r = w.r;
+  if (c === 'B') {
+    const bar = /barrica|fermentado|fb\b|lias|sobre lias|crianza/.test(n);
+    const p = { cuerpo: bar ? 55 : 38, dulce: /dulce|semi/.test(n) ? 65 : 12, acidez: r === 'Rías Baixas' || r === 'Txakoli' ? 78 : 66 };
+    p.notas = r === 'Rías Baixas' ? ['Cítricos', 'Manzana', 'Flores blancas', 'Salino'] : r === 'Rueda' ? ['Hierba', 'Manzana', 'Cítricos', 'Hinojo'] : r === 'Valdeorras' || r === 'Bierzo' ? ['Pera', 'Melocotón', 'Mineral'] : ['Manzana', 'Fruta blanca', 'Flores blancas'];
+    if (bar) p.notas.push('Vainilla', 'Mantequilla');
+    return p;
+  }
+  if (c === 'R') return { cuerpo: 32, dulce: 18, acidez: 62, notas: ['Fresa', 'Frambuesa', 'Cereza', 'Flores'] };
+  const gr = /gran reserva/.test(n), rs = !gr && /reserva/.test(n), cr = /crianza/.test(n), rb = /roble/.test(n), jv = /joven|tempranillo$|cosecha|maceracion/.test(n);
+  const p = { cuerpo: 62, tanino: 58, dulce: 10, acidez: r === 'Rioja' ? 56 : 50 };
+  if (/ribera|toro|sardon|castilla/i.test(norm(r))) { p.cuerpo += 10; p.tanino += 10 }
+  if (r === 'Toro') { p.cuerpo += 6; p.tanino += 6 }
+  if (jv) { p.cuerpo -= 18; p.tanino -= 18 } else if (rb) { p.cuerpo -= 8; p.tanino -= 6 } else if (rs) { p.cuerpo += 4 } else if (gr) { p.cuerpo += 2; p.tanino -= 8; p.acidez += 6 }
+  p.notas = jv ? ['Cereza', 'Fresa', 'Fruta roja'] : rb ? ['Cereza', 'Mora', 'Vainilla'] : gr ? ['Cuero', 'Tabaco', 'Ciruela', 'Especias'] : rs ? ['Ciruela', 'Vainilla', 'Cuero', 'Tostado'] : ['Cereza', 'Vainilla', 'Roble', 'Regaliz'];
+  if (/ribera/i.test(r) && !jv) p.notas.push('Mora');
+  return p;
+}
+const clamp = v => Math.max(0, Math.min(100, Math.round(v)));
+const pe = { edit: false, draft: null, busy: {}, tried: {} };
+
+function renderPerf() {
+  const box = $('#perf'), w = byId(st.open); if (!box || !w) return;
+  const saved = PF[w.id], p = pe.edit ? pe.draft : saved || guessPF(w);
+  const bars = fbFor(w).map(([k, a, b]) => {
+    const v = p[k] == null ? 50 : p[k];
+    return pe.edit
+      ? `<div class="fbe"><div class="fbl"><span>${a}</span><span>${b}</span></div><input type="range" min="0" max="100" step="1" value="${v}" data-fb="${k}" style="--p:${v}%" aria-label="${a} a ${b}"></div>`
+      : `<div class="fb" style="--v:${v}"><span class="${v < 50 ? 'on' : ''}">${a}</span><i></i><span class="${v >= 50 ? 'on' : ''}">${b}</span></div>`;
+  }).join('');
+  const notes = (p.notas || []);
+  const chips = pe.edit
+    ? `<div class="tqs ed">${[...new Set(notes.concat(SUGN))].map(t => `<button type="button" class="tq ${famOf(t)}" data-tq="${esc(t)}" aria-pressed="${notes.includes(t)}">${esc(t)}</button>`).join('')}</div>
+       <div class="tqadd"><input id="tqin" maxlength="30" placeholder="Otro toque (p. ej. Higo)" autocomplete="off"><button type="button" class="ghost" id="tqok">Añadir</button></div>`
+    : notes.length ? `<div class="tqs">${notes.map(t => `<span class="tq ${famOf(t)}">${esc(t)}</span>`).join('')}</div>` : '';
+  const busy = pe.busy[w.id];
+  const src = pe.edit ? 'Mueve las barras y marca los toques que notéis.'
+    : saved ? (saved.src === 'ia' ? 'Según fichas de cata y reseñas, buscado por el sumiller' : `Ajustado por ${P[saved.who] || 'vosotros'}`) + (saved.t ? ' · ' + day(saved.t) : '')
+    : busy ? 'Aproximado por el tipo de vino · el sumiller está buscando el perfil real…' : 'Aproximado por el tipo de vino.';
+  box.innerHTML = `<div class="pfh"><label>Características de sabor</label>${pe.edit ? '' : `<button type="button" class="pen" id="pfed" aria-label="Editar">${IC.pen}</button>`}</div>
+    <div class="fbs${saved || pe.edit ? '' : ' est'}">${bars}</div>
+    <div class="pfh2"><label>Toques</label></div>${chips}
+    <small class="pfsrc${busy ? ' busy' : ''}">${src}</small>
+    ${pe.edit ? `<div class="acts"><button class="btn" id="pfsave" type="button">Guardar</button><button class="ghost" id="pfcan" type="button">Cancelar</button></div><button class="lnk" id="pfai" type="button">${busy ? 'Buscando…' : 'Volver a pedírselo al sumiller'}</button>`
+      : !saved && !busy ? `<button class="lnk" id="pfai" type="button">Buscar el perfil real</button>` : ''}`;
+}
+function perfEvents() {
+  $('#perf').addEventListener('click', e => {
+    const w = byId(st.open); if (!w) return;
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.id === 'pfed') { const s = PF[w.id] || guessPF(w); pe.edit = true; pe.draft = { ...s, notas: [...(s.notas || [])] }; renderPerf(); return }
+    if (t.id === 'pfcan') { pe.edit = false; renderPerf(); return }
+    if (t.id === 'pfai') { pe.edit = false; askPerf(w, true); return }
+    if (t.dataset.tq) { const n = pe.draft.notas, v = t.dataset.tq, i = n.indexOf(v); if (i < 0) { if (n.length < 12) n.push(v) } else n.splice(i, 1); t.setAttribute('aria-pressed', String(i < 0 && n.includes(v))); return }
+    if (t.id === 'tqok') { const v = $('#tqin').value.trim().replace(/\s+/g, ' ').slice(0, 30); if (v) { const cap = v[0].toUpperCase() + v.slice(1); if (!pe.draft.notas.includes(cap) && pe.draft.notas.length < 12) pe.draft.notas.push(cap); renderPerf() } return }
+    if (t.id === 'pfsave') savePerf(w, pe.draft, 'mano');
+  });
+  $('#perf').addEventListener('input', e => { const k = e.target.dataset.fb; if (k) { pe.draft[k] = Number(e.target.value); e.target.style.setProperty('--p', e.target.value + '%') } });
+  $('#perf').addEventListener('keydown', e => { if (e.target.id === 'tqin' && e.key === 'Enter') { e.preventDefault(); $('#tqok').click() } });
+}
+function savePerf(w, p, src) {
+  if (!fs || !me) return;
+  const d = { cuerpo: clamp(p.cuerpo ?? 50), tanino: w.c === 'T' ? clamp(p.tanino ?? 50) : null, dulce: clamp(p.dulce ?? 10), acidez: clamp(p.acidez ?? 50),
+    notas: (p.notas || []).map(x => String(x).slice(0, 30)).filter(Boolean).slice(0, 12), src, who: me, t: Date.now() };
+  PF[w.id] = d; pe.edit = false; renderPerf();
+  api.setDoc(api.doc(fs, 'perfiles', w.id), d).then(() => { if (src === 'mano') toast('Perfil guardado') })
+    .catch(e => { if (e?.code === 'permission-denied') toast('Falta actualizar las reglas de Firebase para guardar el perfil'); else fail(e) });
+}
+// Le pide al sumiller (Gemini con búsqueda en Google) el perfil del vino, en JSON
+async function askPerf(w, manual) {
+  const url = (CFG.chatUrl || '').trim();
+  if (!url || pe.busy[w.id] || (!manual && pe.tried[w.id])) return;
+  pe.busy[w.id] = 1; pe.tried[w.id] = 1; if (st.open === w.id) renderPerf();
+  const tipo = COL[w.c].toLowerCase();
+  const q = `Necesito el perfil de sabor del vino «${w.n}» de la bodega ${w.b} (${w.r}, ${tipo}). Busca su ficha de cata y reseñas (web de la bodega, Vivino, tiendas, guías).
+Responde SOLO con un objeto JSON en una línea, sin texto antes ni después y sin markdown, con este formato:
+{"cuerpo":N,"tanino":N,"dulce":N,"acidez":N,"notas":["…"]}
+- cuerpo: 0 = ligero, 100 = poderoso. tanino: 0 = suave, 100 = tánico${w.c === 'T' ? '' : ' (pon null, no es tinto)'}. dulce: 0 = seco, 100 = dulce. acidez: 0 = débil, 100 = ácido. Números enteros.
+- notas: de 4 a 8 toques de aroma y sabor en español, de 1 o 2 palabras y con mayúscula inicial (p. ej. "Cereza", "Tostado", "Vainilla", "Regaliz", "Fruta negra").`;
+  try {
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 90000);
+    const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: ctl.signal, body: JSON.stringify({ messages: [{ role: 'user', content: q }], ctx: '' }) });
+    clearTimeout(to);
+    const d = await r.json().catch(() => ({}));
+    const m = String(d.text || '').match(/\{[\s\S]*\}/); if (!r.ok || !m) throw new Error(d.error || 'sin perfil');
+    const j = JSON.parse(m[0]), okN = v => typeof v === 'number' && v >= 0 && v <= 100;
+    if (!okN(j.cuerpo) || !okN(j.dulce) || !okN(j.acidez) || !Array.isArray(j.notas)) throw new Error('formato');
+    const notas = j.notas.filter(x => typeof x === 'string').map(x => x.trim().replace(/\.$/, '')).filter(x => x && x.length <= 30).map(x => x[0].toUpperCase() + x.slice(1));
+    delete pe.busy[w.id];
+    if (PF[w.id]?.src === 'mano' && !manual) return;
+    savePerf(w, { ...j, tanino: okN(j.tanino) ? j.tanino : null, notas: [...new Set(notas)] }, 'ia');
+  } catch (e) {
+    delete pe.busy[w.id];
+    if (manual) toast(String(e?.message || '').includes('cupo') ? e.message : 'El sumiller no ha podido sacar el perfil ahora. Prueba más tarde.');
+    if (st.open === w.id) renderPerf();
+  }
+}
+
+/* ---------- dónde lo venden ---------- */
+const sf = { open: false, lat: null, lng: null };
+const siteMap = s => s.lat != null ? `https://www.google.com/maps/search/${encodeURIComponent(s.lugar)}/@${s.lat},${s.lng},17z` : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(s.lugar + (s.zona ? ', ' + s.zona : ''));
+function renderSit() {
+  const box = $('#sit'), w = byId(st.open); if (!box || !w) return;
+  const l = SITES.filter(s => s.w === w.id).sort((a, b) => b.t - a.t);
+  const known = [...new Set(SITES.map(s => s.lugar))].sort((a, b) => a.localeCompare(b, 'es'));
+  const zonas = [...new Set(SITES.map(s => s.zona).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+  box.innerHTML = `<label>Dónde lo venden</label>
+    ${l.length ? `<div class="sits">${l.map(s => `<div class="sitr"><a class="sitm" href="${esc(siteMap(s))}" target="_blank" rel="noopener" aria-label="Ver ${esc(s.lugar)} en el mapa">${IC.pin}</a>
+      <div class="sitx"><b>${esc(s.lugar)}</b>${s.zona ? `<small>${esc(s.zona)}</small>` : ''}
+      <div class="sitt">${s.copa ? `<span class="tg copa">Copa${s.pc != null ? ' · ' + eur(s.pc) : ''}</span>` : ''}${s.botella ? `<span class="tg bot">Botella${s.pb != null ? ' · ' + eur(s.pb) : ''}</span>` : ''}</div>
+      <small class="sitw">${esc(P[s.who] || '')} · ${day(s.t)}</small></div>
+      <button type="button" class="sitdel" data-sdel="${esc(s.id)}" aria-label="Quitar ${esc(s.lugar)}">${IC.del}</button></div>`).join('')}</div>`
+      : `<small class="mt0">Aún no habéis apuntado ningún sitio. Cuando lo veáis en un bar o una tienda, añadidlo aquí.</small>`}
+    ${sf.open ? `<form class="sitf" id="sitf" novalidate>
+      <div class="fld"><label class="lb" for="sl">Sitio</label><input id="sl" list="sitlist" maxlength="80" placeholder="Ej. Bar Debla" autocomplete="off" required><datalist id="sitlist">${known.map(k => `<option value="${esc(k)}">`).join('')}</datalist></div>
+      <div class="fld"><label class="lb" for="sz">Ciudad o barrio (opcional)</label><input id="sz" list="sitz" maxlength="60" placeholder="Ej. Madrid, Chamberí" autocomplete="off"><datalist id="sitz">${zonas.map(k => `<option value="${esc(k)}">`).join('')}</datalist></div>
+      <div class="sopt"><label class="tgl"><input type="checkbox" id="scopa" checked><span>En copa</span></label><input id="spc" inputmode="decimal" placeholder="€ copa" autocomplete="off" aria-label="Precio de la copa"></div>
+      <div class="sopt"><label class="tgl"><input type="checkbox" id="sbot"><span>La botella</span></label><input id="spb" inputmode="decimal" placeholder="€ botella" autocomplete="off" aria-label="Precio de la botella"></div>
+      <button type="button" class="lnk" id="sgeo">${sf.lat != null ? '📍 Ubicación guardada · quitar' : '📍 Estoy aquí: guardar mi ubicación'}</button>
+      <small id="serr" class="err"></small>
+      <div class="acts"><button class="btn" type="submit">Guardar sitio</button><button class="ghost" type="button" id="scan">Cancelar</button></div>
+    </form>` : `<div class="acts"><button class="ghost" type="button" id="sadd">+ Añadir sitio</button></div>`}`;
+}
+function sitEvents() {
+  $('#sit').addEventListener('click', e => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.id === 'sadd') { sf.open = true; sf.lat = sf.lng = null; renderSit(); setTimeout(() => $('#sl')?.focus(), 50); return }
+    if (t.id === 'scan') { sf.open = false; renderSit(); return }
+    if (t.id === 'sgeo') {
+      if (sf.lat != null) { sf.lat = sf.lng = null; t.textContent = '📍 Estoy aquí: guardar mi ubicación'; return }
+      if (!navigator.geolocation) { toast('Este móvil no deja usar la ubicación'); return }
+      t.textContent = 'Buscando dónde estás…';
+      navigator.geolocation.getCurrentPosition(p => { sf.lat = Math.round(p.coords.latitude * 1e5) / 1e5; sf.lng = Math.round(p.coords.longitude * 1e5) / 1e5; t.textContent = '📍 Ubicación guardada · quitar' },
+        () => { t.textContent = '📍 Estoy aquí: guardar mi ubicación'; toast('No se ha podido saber dónde estás (revisa el permiso de ubicación)') }, { enableHighAccuracy: true, timeout: 15000 });
+      return;
+    }
+    if (t.dataset.sdel) {
+      if (t.dataset.sure !== '1') { t.dataset.sure = '1'; t.classList.add('sure'); setTimeout(() => { t.dataset.sure = ''; t.classList.remove('sure') }, 2500); toast('Toca otra vez para quitarlo'); return }
+      const id = t.dataset.sdel; SITES = SITES.filter(s => s.id !== id); renderSit();
+      api.deleteDoc(api.doc(fs, 'sitios', id)).catch(fail);
+    }
+  });
+  $('#sit').addEventListener('submit', e => {
+    e.preventDefault();
+    const w = byId(st.open); if (!w || !fs || !me) return;
+    const lugar = $('#sl').value.trim().replace(/\s+/g, ' '), zona = $('#sz').value.trim().replace(/\s+/g, ' ');
+    const copa = $('#scopa').checked, botella = $('#sbot').checked, pc = parseEur($('#spc').value), pb = parseEur($('#spb').value);
+    const err = t => { $('#serr').textContent = t };
+    if (!lugar) return err('Pon el nombre del sitio.');
+    if (!copa && !botella) return err('Marca si lo venden en copa, la botella o las dos.');
+    if (Number.isNaN(pc) || Number.isNaN(pb)) return err('Revisa los precios (por ejemplo 4,50).');
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const d = { w: w.id, lugar: lugar.slice(0, 80), zona: zona.slice(0, 60), copa, botella, pc: copa ? pc : null, pb: botella ? pb : null, who: me, t: Date.now() };
+    if (sf.lat != null) { d.lat = sf.lat; d.lng = sf.lng }
+    SITES.push({ id, ...d }); sf.open = false; renderSit(); toast('Sitio guardado');
+    api.setDoc(api.doc(fs, 'sitios', id), d).catch(e => { if (e?.code === 'permission-denied') toast('Falta actualizar las reglas de Firebase para guardar sitios'); else fail(e) });
+  });
+}
+
 /* ---------- vista ---------- */
 function render() {
   document.documentElement.dataset.tab = st.tab;
@@ -468,12 +650,14 @@ function openSheet(id, draft) {
       <div class="acts"><button class="btn" id="save">${mine ? 'Actualizar nota' : 'Guardar nota'}</button>${mine ? '<button class="ghost" id="del">Quitar mi nota</button>' : ''}</div>
     </div>
     <div class="box ${K[o]} oth" id="oth"></div>
+    <div class="box n perf" id="perf"></div>
     <button class="box n bodlink" id="bodlink" type="button">${bodThumb(w.b, 'md')}<span><small>La bodega</small><b>${esc(w.b)}</b><span>Fotos, ubicación y sus vinos</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
     <div class="box n"><label>Precio</label>
       <div class="two2"><div><label class="lb" for="pc">Por copa (€)</label><input id="pc" inputmode="decimal" placeholder="4,50" autocomplete="off"></div>
       <div><label class="lb" for="pb">La botella (€)</label><input id="pb" inputmode="decimal" placeholder="22" autocomplete="off"></div></div>
       <div class="acts"><button class="ghost" id="prsave">Guardar precio</button></div><small id="prinfo"></small>
     </div>
+    <div class="box n sit" id="sit"></div>
     <div class="box n"><label>Fotos de cuando lo tomamos</label>
       <div class="phs" id="phs"></div><small id="phinfo"></small>
       <input type="file" id="pf" class="vh" accept="image/*" multiple tabindex="-1" aria-hidden="true">
@@ -481,7 +665,9 @@ function openSheet(id, draft) {
     </div>
     ${w.u ? `<button class="rmw" id="rmw">Borrar este vino de la lista</button>` : ''}`;
   $('#txt').value = d.note; $('#yr').value = d.y;
-  renderOther(); markDirty(); fillPrice(); fillRange();
+  pe.edit = false; sf.open = false;
+  renderOther(); markDirty(); fillPrice(); fillRange(); renderPerf(); renderSit(); perfEvents(); sitEvents();
+  if (!PF[id]) askPerf(w);
   // la nota admite hasta dos decimales (6,85); la barra va de 0,05 en 0,05
   const setS = (v, typed) => { st.draft = { s: r2(Math.min(10, Math.max(0, v))), note: $('#txt').value, y: $('#yr').value }; $('#rng').value = st.draft.s; if (!typed) $('#out').value = num(st.draft.s); fillRange(); markDirty() };
   const sync = () => setS(st.draft.s);
@@ -883,6 +1069,16 @@ function listen() {
     BG = m; admRender(); const w = st.open && byId(st.open), h = $('#hero');
     if (w && h && bgOf(w) !== ($('#bgimg')?.getAttribute('src') || '')) openSheet(w.id, st.draft);
   }, e => console.error(e));
+  api.onSnapshot(api.collection(fs, 'perfiles'), s => {
+    const m = {}, okN = v => typeof v === 'number' && v >= 0 && v <= 100;
+    s.docs.forEach(d => { const x = d.data() || {}; if (okN(x.cuerpo) && okN(x.dulce) && okN(x.acidez)) m[d.id] = { cuerpo: x.cuerpo, tanino: okN(x.tanino) ? x.tanino : null, dulce: x.dulce, acidez: x.acidez, notas: Array.isArray(x.notas) ? x.notas.filter(t => typeof t === 'string').slice(0, 12) : [], src: x.src === 'ia' ? 'ia' : 'mano', who: P[x.who] ? x.who : '', t: typeof x.t === 'number' ? x.t : 0 } });
+    PF = m; scheduleRefresh();
+  }, e => console.error(e));
+  api.onSnapshot(api.collection(fs, 'sitios'), s => {
+    const pn = v => typeof v === 'number' && v >= 0 && v < 100000 ? v : null;
+    SITES = s.docs.map(d => { const x = d.data() || {}; return typeof x.w === 'string' && typeof x.lugar === 'string' && x.lugar ? { id: d.id, w: x.w, lugar: x.lugar, zona: typeof x.zona === 'string' ? x.zona : '', copa: !!x.copa, botella: !!x.botella, pc: pn(x.pc), pb: pn(x.pb), lat: typeof x.lat === 'number' ? x.lat : null, lng: typeof x.lng === 'number' ? x.lng : null, who: x.who, t: typeof x.t === 'number' ? x.t : 0 } : null }).filter(Boolean);
+    scheduleRefresh();
+  }, e => console.error(e));
   api.onSnapshot(api.collection(fs, 'prices'), s => {
     const m = {}, ok = v => v === null || (typeof v === 'number' && v >= 0 && v < 100000);
     s.docs.forEach(d => { const x = d.data() || {}; if (ok(x.copa ?? null) && ok(x.botella ?? null)) m[d.id] = { copa: x.copa ?? null, botella: x.botella ?? null, by: P[x.by] ? x.by : '', t: typeof x.t === 'number' ? x.t : 0 } });
@@ -896,7 +1092,7 @@ function scheduleRefresh() { if (!rq) rq = requestAnimationFrame(() => { rq = 0;
 function refresh() {
   $('#tot').textContent = `${all().length} vinos`;
   render();
-  if (st.open && $('#sheet').open) { renderOther(); markDirty() }
+  if (st.open && $('#sheet').open) { renderOther(); markDirty(); if (!pe.edit) renderPerf(); if (!sf.open) renderSit() }
 }
 
 /* ---------- sumiller (chat) ---------- */
@@ -938,6 +1134,8 @@ function chCtx() {
   const lines = all().map(w => {
     const parts = [`${w.b} — ${w.n} (${w.r}, ${w.c === 'B' ? 'blanco' : 'tinto'})`];
     for (const k of ['hernan', 'baron']) { const r = rt(w.id, k); if (r) parts.push(`${P[k]} ${num(r.s)}${r.note ? ' «' + r.note.replace(/\s+/g, ' ').slice(0, 160) + '»' : ''}`) }
+    const sv = SITES.filter(x => x.w === w.id); if (sv.length) parts.push('lo venden en: ' + sv.map(x => x.lugar + (x.zona ? ' (' + x.zona + ')' : '') + ' ' + [x.copa ? 'copa' + (x.pc != null ? ' ' + eur(x.pc) : '') : '', x.botella ? 'botella' + (x.pb != null ? ' ' + eur(x.pb) : '') : ''].filter(Boolean).join('/')).join('; '));
+    const pf = PF[w.id]; if (pf?.notas?.length) parts.push('toques: ' + pf.notas.join(', '));
     const pr = PR[w.id]; if (pr) parts.push([pr.copa != null ? 'copa ' + eur(pr.copa) : '', pr.botella != null ? 'botella ' + eur(pr.botella) : ''].filter(Boolean).join(', '));
     return parts.join(' | ');
   });
@@ -1190,7 +1388,7 @@ async function start() {
 }
 start();
 
-const VERSION = 'v27';
+const VERSION = 'v29';
 $('#ver').textContent = `Versión ${VERSION}`;
 // Buscar actualizaciones al abrir la app y cada vez que vuelve a primer plano; si hay una nueva, recargar solo.
 if ('serviceWorker' in navigator) addEventListener('load', async () => {

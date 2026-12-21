@@ -744,3 +744,17 @@ Extremadura|T|Habla|Habla Nº (serie numerada)
 Extremadura|R|Habla|Habla de Rita
 Extremadura|B|Habla|Habla de Ti
 Extremadura|B|Habla|Habla del Mar
+# --- AMPLIACIÓN 4: Faustino Rivero Ulecia (Arnedo) y Carramimbre (Peñafiel) ---
+Rioja|T|Faustino Rivero Ulecia|Faustino Rivero Ulecia Tempranillo
+Rioja|T|Faustino Rivero Ulecia|Faustino Rivero Ulecia Crianza
+Rioja|T|Faustino Rivero Ulecia|Faustino Rivero Ulecia Reserva
+Rioja|T|Faustino Rivero Ulecia|Faustino Rivero Ulecia Gran Reserva
+Rioja|R|Faustino Rivero Ulecia|Faustino Rivero Ulecia Rosado
+Rioja|T|Faustino Rivero Ulecia|Chitón Reserva
+Rías Baixas|B|Faustino Rivero Ulecia|Faustino Rivero Ulecia Albariño
+Ribera del Duero|T|Carramimbre|Carramimbre Roble
+Ribera del Duero|T|Carramimbre|Carramimbre Crianza
+Ribera del Duero|T|Carramimbre|Carramimbre Reserva
+Ribera del Duero|T|Carramimbre|Altamimbre
+Rueda|B|Carramimbre|Carramimbre Verdejo
+Cigales|R|Carramimbre|Carramimbre Rosado

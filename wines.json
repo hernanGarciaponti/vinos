@@ -729,5 +729,18 @@
 {"id": "habla-habla-no-serie-numerada", "r": "Extremadura", "c": "T", "b": "Habla", "n": "Habla Nº (serie numerada)"},
 {"id": "habla-habla-de-rita", "r": "Extremadura", "c": "R", "b": "Habla", "n": "Habla de Rita"},
 {"id": "habla-habla-de-ti", "r": "Extremadura", "c": "B", "b": "Habla", "n": "Habla de Ti"},
-{"id": "habla-habla-del-mar", "r": "Extremadura", "c": "B", "b": "Habla", "n": "Habla del Mar"}
+{"id": "habla-habla-del-mar", "r": "Extremadura", "c": "B", "b": "Habla", "n": "Habla del Mar"},
+{"id": "faustino-rivero-ulecia-faustino-rivero-ulecia-tempranillo", "r": "Rioja", "c": "T", "b": "Faustino Rivero Ulecia", "n": "Faustino Rivero Ulecia Tempranillo"},
+{"id": "faustino-rivero-ulecia-faustino-rivero-ulecia-crianza", "r": "Rioja", "c": "T", "b": "Faustino Rivero Ulecia", "n": "Faustino Rivero Ulecia Crianza"},
+{"id": "faustino-rivero-ulecia-faustino-rivero-ulecia-reserva", "r": "Rioja", "c": "T", "b": "Faustino Rivero Ulecia", "n": "Faustino Rivero Ulecia Reserva"},
+{"id": "faustino-rivero-ulecia-faustino-rivero-ulecia-gran-reserva", "r": "Rioja", "c": "T", "b": "Faustino Rivero Ulecia", "n": "Faustino Rivero Ulecia Gran Reserva"},
+{"id": "faustino-rivero-ulecia-faustino-rivero-ulecia-rosado", "r": "Rioja", "c": "R", "b": "Faustino Rivero Ulecia", "n": "Faustino Rivero Ulecia Rosado"},
+{"id": "faustino-rivero-ulecia-chiton-reserva", "r": "Rioja", "c": "T", "b": "Faustino Rivero Ulecia", "n": "Chitón Reserva"},
+{"id": "faustino-rivero-ulecia-faustino-rivero-ulecia-albarino", "r": "Rías Baixas", "c": "B", "b": "Faustino Rivero Ulecia", "n": "Faustino Rivero Ulecia Albariño"},
+{"id": "carramimbre-carramimbre-roble", "r": "Ribera del Duero", "c": "T", "b": "Carramimbre", "n": "Carramimbre Roble"},
+{"id": "carramimbre-carramimbre-crianza", "r": "Ribera del Duero", "c": "T", "b": "Carramimbre", "n": "Carramimbre Crianza"},
+{"id": "carramimbre-carramimbre-reserva", "r": "Ribera del Duero", "c": "T", "b": "Carramimbre", "n": "Carramimbre Reserva"},
+{"id": "carramimbre-altamimbre", "r": "Ribera del Duero", "c": "T", "b": "Carramimbre", "n": "Altamimbre"},
+{"id": "carramimbre-carramimbre-verdejo", "r": "Rueda", "c": "B", "b": "Carramimbre", "n": "Carramimbre Verdejo"},
+{"id": "carramimbre-carramimbre-rosado", "r": "Cigales", "c": "R", "b": "Carramimbre", "n": "Carramimbre Rosado"}
 ]
