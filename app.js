@@ -558,6 +558,7 @@ Responde SOLO con un objeto JSON en una línea, sin texto antes ni después y si
 const sf = { open: false, lat: null, lng: null, pick: null, sess: '' };
 // Enlace a Google Maps: con el id de Google va directo a la ficha del sitio; si no, busca nombre + dirección
 const siteMap = s => {
+  if (s.url) return s.url;
   if (s.pid) return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(s.lugar) + '&query_place_id=' + encodeURIComponent(s.pid);
   if (s.lat != null) return `https://www.google.com/maps/search/${encodeURIComponent(s.lugar + (s.dir ? ', ' + s.dir : ''))}/@${s.lat},${s.lng},17z`;
   return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(s.lugar + (s.dir ? ', ' + s.dir : s.zona ? ', ' + s.zona : ''));
@@ -584,7 +585,11 @@ function savedSug(q) {
   return l.slice(0, n ? 4 : 3);
 }
 // "Calle Mayor, 5, 28013 Madrid, España" -> zona "Madrid"
-const zonaDe = dir => { const p = dir.split(',').map(x => x.trim().replace(/^\d{5}\s*/, '')).filter(x => x && !/^(españa|spain)$/i.test(x) && !/^\d+$/.test(x)); return p.length ? p[p.length - 1] : '' };
+const zonaDe = dir => {
+  const parts = dir.split(',').map(x => x.trim()), cp = parts.find(x => /^\d{5}\s+\S/.test(x));
+  if (cp) return cp.replace(/^\d{5}\s*/, ''); // "49800 Toro" -> Toro (el pueblo, no la provincia)
+  const p = parts.filter(x => x && !/^(españa|spain)$/i.test(x) && !/^\d+$/.test(x)); return p.length ? p[p.length - 1] : '';
+};
 async function googleSug(q) {
   const url = (CFG.chatUrl || '').trim(); if (!url || geo.gOff || !auth?.currentUser) return null;
   try {
@@ -605,7 +610,9 @@ async function googleSug(q) {
 const POI = new Set(['amenity', 'shop', 'tourism', 'leisure', 'craft', 'club']);
 async function osmSug(q) {
   let u = 'https://photon.komoot.io/api/?limit=15&q=' + encodeURIComponent(q);
-  u += geo.pos ? `&lat=${geo.pos.lat}&lon=${geo.pos.lng}&zoom=14&location_bias_scale=0.1` : '&countrycode=ES';
+  // solo dentro de un recuadro de unos 15 km a tu alrededor (o de España si no hay ubicación): nada de bares a 5000 km
+  if (geo.pos) { const { lat, lng } = geo.pos; u += `&lat=${lat}&lon=${lng}&zoom=14&location_bias_scale=0.1&bbox=${(lng - .19).toFixed(4)},${(lat - .14).toFixed(4)},${(lng + .19).toFixed(4)},${(lat + .14).toFixed(4)}` }
+  else u += '&bbox=-9.6,35.9,4.4,43.9';
   const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status);
   const d = await r.json();
   const l = (d.features || []).map(f => {
@@ -617,8 +624,8 @@ async function osmSug(q) {
       pid: '', lat, lng, m: geo.pos ? distM(geo.pos.lat, geo.pos.lng, lat, lng) : null, poi: POI.has(p.osm_key), src: 'osm' };
   }).filter(Boolean);
   let out = l.filter(x => x.poi); if (!out.length) out = l;
-  // si hay alguno cerca (menos de 40 km), fuera los de otras provincias
-  const cerca = out.filter(x => x.m != null && x.m < 40000); if (cerca.length) out = cerca;
+  // por si el servidor no respeta el recuadro: fuera lo que esté a más de 25 km (o fuera de España)
+  out = out.filter(x => x.m != null ? x.m < 25000 : x.lat > 27 && x.lat < 44.5 && x.lng > -18.5 && x.lng < 4.6);
   return out.sort((a, b) => (a.m ?? 1e9) - (b.m ?? 1e9)).slice(0, 6);
 }
 async function placeSug(q) {
@@ -647,15 +654,60 @@ function findSug() {
       const seen = new Set(mine.map(x => normQ(x.name))), more = l.filter(x => !seen.has(normQ(x.name)));
       const by = src === 'google' ? 'Sugerencias de Google Maps' : 'Sugerencias de © OpenStreetMap';
       const where = geo.pos ? 'cerca de ti' : geo.denied ? 'en España (activa la ubicación para ver los de cerca)' : 'en España';
-      showSug([...mine, ...more], more.length ? `${by} · ${where}` : `No encuentro «${esc(q)}» ${where}. Puedes guardarlo igualmente con ese nombre.`);
+      showSug([...mine, ...more], more.length ? `${by} · ${where}` : `No encuentro «${esc(q)}» ${where} en la lista. Búscalo en el mapa de Google de abajo.`);
     } catch (e) { if (seq === geo.seq) showSug(mine, 'No se pueden buscar sitios ahora. Puedes escribirlo a mano.') }
   }, 280);
+}
+/* mapa de Google dentro del formulario y enlace compartido desde la app de Google Maps */
+const MAPS_RE = /https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps|(?:www\.|maps\.)?google\.[a-z.]{2,6}\/maps|maps\.google\.[a-z.]{2,6})[^\s"'<>]*/i;
+const MAPS_OK = /^https:\/\/(maps[.]app[.]goo[.]gl|goo[.]gl\/maps|(www[.]|maps[.])?google[.](com|es|[a-z]{2}|com[.][a-z]{2}|co[.][a-z]{2})\/maps|maps[.]google[.](com|es|[a-z]{2}|com[.][a-z]{2}|co[.][a-z]{2}))([\/?#][^\s"'<>]*)?$/;
+function parseMaps(txt) {
+  const m = String(txt || '').match(MAPS_RE); if (!m) return null;
+  let url = m[0].replace(/^http:/i, 'https:').replace(/[).,;]+$/, '');
+  if (url.length > 300) url = url.split('?')[0];
+  if (url.length > 300) url = url.replace(/\/data=.*$/, '');
+  if (url.length > 300 || !MAPS_OK.test(url)) return null;
+  const rest = String(txt).replace(m[0], '\n').split(/\n|\s·\s/).map(x => x.trim()).filter(x => x && !/^https?:/i.test(x));
+  let name = rest[0] || '', dir = rest[1] || '', lat = null, lng = null;
+  const pl = url.match(/\/maps\/place\/([^/@?]+)/); if (!name && pl) { try { name = decodeURIComponent(pl[1].replace(/\+/g, ' ')) } catch (e) { } }
+  const c = url.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || url.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+  if (c) { lat = Math.round(Number(c[1]) * 1e5) / 1e5; lng = Math.round(Number(c[2]) * 1e5) / 1e5 }
+  return { url, name: name.slice(0, 80), dir: dir.replace(/,\s*(España|Spain)$/i, '').slice(0, 120), lat, lng };
+}
+function mapQuery() {
+  const q = ($('#sl')?.value || '').trim(), z = ($('#sz')?.value || '').trim();
+  if (sf.pick?.lat != null) return { q: sf.pick.name, lat: sf.pick.lat, lng: sf.pick.lng, z: 17 };
+  if (geo.pos) return { q: q || 'bares y restaurantes', lat: geo.pos.lat, lng: geo.pos.lng, z: 15 };
+  return { q: [q, z].filter(Boolean).join(', ') || 'bares y restaurantes, ' + (z || 'España'), z: q || z ? 14 : 5 };
+}
+const mapEmbed = m => `https://www.google.com/maps?q=${encodeURIComponent(m.lat != null ? m.q + ' near ' + m.lat + ',' + m.lng : m.q)}${m.lat != null ? `&ll=${m.lat},${m.lng}` : ''}&z=${m.z}&hl=es&output=embed`;
+const mapOpen = m => m.lat != null ? `https://www.google.com/maps/search/${encodeURIComponent(m.q)}/@${m.lat},${m.lng},${m.z}z` : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(m.q);
+let mapT;
+function updMap(now) {
+  clearTimeout(mapT);
+  mapT = setTimeout(() => {
+    const f = $('#smapf'), a = $('#sopen'); if (!f) return;
+    const m = mapQuery(), src = mapEmbed(m);
+    if (f.dataset.src !== src) { f.dataset.src = src; f.src = src }
+    if (a) a.href = mapOpen(m);
+  }, now ? 0 : 700);
+}
+function setLink(x) {
+  sf.link = x;
+  const b = $('#slink'); if (!b) return;
+  if (!x) { b.hidden = true; b.innerHTML = ''; return }
+  if (x.name && (!$('#sl').value.trim() || !sf.pick)) $('#sl').value = x.name;
+  if (x.dir) { sf.pick = { name: $('#sl').value.trim(), dir: x.dir, zona: zonaDe(x.dir), lat: x.lat, lng: x.lng, pid: '' }; if (!$('#sz').value.trim()) $('#sz').value = zonaDe(x.dir).slice(0, 60) }
+  if (x.lat != null) { sf.lat = x.lat; sf.lng = x.lng }
+  b.hidden = false;
+  b.innerHTML = `<span>✓ Enlace de Google Maps puesto: al tocar el sitio se abrirá justo ahí.</span><button type="button" class="lnk" id="sunlink">Quitar</button>`;
+  $('#surlw').hidden = true; updMap(true);
 }
 function pickSug(x) {
   sf.pick = x;
   $('#sl').value = x.name; if (x.zona) $('#sz').value = x.zona;
   if (x.lat != null) { sf.lat = x.lat; sf.lng = x.lng }
-  $('#sug').hidden = true;
+  $('#sug').hidden = true; updMap(true);
   const pk = $('#spick'); if (pk) { pk.hidden = false; pk.innerHTML = `${IC.pin}<span>${esc(x.dir || x.zona || 'Sitio elegido')}</span>` }
   const g = $('#sgeo'); if (g) g.hidden = x.lat != null || !!x.pid;
 }
@@ -673,6 +725,11 @@ function renderSit() {
     ${sf.open ? `<form class="sitf" id="sitf" novalidate>
       <div class="fld sfind"><label class="lb" for="sl">Sitio</label><input id="sl" maxlength="80" placeholder="Escribe: bar, restaurante, vinoteca…" autocomplete="off" autocapitalize="sentences" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-controls="sug" required>
         <div class="sug" id="sug" role="listbox" hidden></div><div class="spick" id="spick" hidden></div></div>
+      <div class="smap"><iframe id="smapf" title="Mapa de Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe></div>
+      <div class="smacts"><a class="ghost sm" id="sopen" href="https://www.google.com/maps" target="_blank" rel="noopener">Abrir en Google Maps ↗</a><button type="button" class="ghost sm" id="spaste">Pegar enlace de Maps</button></div>
+      <small class="shelp">¿No sale en la lista? Búscalo en el mapa, tócalo, y en la app de Google Maps pulsa <b>Compartir → Copiar</b>. Vuelve aquí y pulsa «Pegar enlace de Maps».</small>
+      <div class="fld" id="surlw" hidden><label class="lb" for="surl">Enlace de Google Maps</label><input id="surl" inputmode="url" autocomplete="off" placeholder="Mantén pulsado aquí y elige Pegar"></div>
+      <div class="spick slink" id="slink" hidden></div>
       <div class="fld"><label class="lb" for="sz">Ciudad o barrio (opcional)</label><input id="sz" list="sitz" maxlength="60" placeholder="Ej. Madrid, Chamberí" autocomplete="off"><datalist id="sitz">${zonas.map(k => `<option value="${esc(k)}">`).join('')}</datalist></div>
       <div class="sopt"><label class="tgl"><input type="checkbox" id="scopa" checked><span>En copa</span></label><input id="spc" inputmode="decimal" placeholder="€ copa" autocomplete="off" aria-label="Precio de la copa"></div>
       <div class="sopt"><label class="tgl"><input type="checkbox" id="sbot"><span>La botella</span></label><input id="spb" inputmode="decimal" placeholder="€ botella" autocomplete="off" aria-label="Precio de la botella"></div>
@@ -686,8 +743,11 @@ function sugEvents() {
   inp.addEventListener('focus', () => { askGeo(() => { if (document.activeElement === inp) findSug() }); findSug() });
   inp.addEventListener('input', () => {
     if (sf.pick && inp.value.trim() !== sf.pick.name) { sf.pick = null; const pk = $('#spick'); if (pk) pk.hidden = true; const g = $('#sgeo'); if (g) g.hidden = false }
-    findSug();
+    findSug(); updMap();
   });
+  $('#sz').addEventListener('input', () => updMap());
+  $('#surl').addEventListener('input', e => { const x = parseMaps(e.target.value); if (x) setLink(x); else if (e.target.value.trim()) $('#serr').textContent = 'Eso no parece un enlace de Google Maps.' });
+  updMap(true); askGeo(() => updMap(true));
   inp.addEventListener('keydown', e => { if (e.key === 'Escape') $('#sug').hidden = true; if (e.key === 'Enter') { e.preventDefault(); inp.blur() } });
   inp.addEventListener('blur', () => setTimeout(() => { const b = $('#sug'); if (b && !b.contains(document.activeElement)) b.hidden = true }, 180));
   // que tocar una sugerencia no cierre el teclado antes de elegirla
@@ -696,8 +756,16 @@ function sugEvents() {
 function sitEvents() {
   $('#sit').addEventListener('click', e => {
     const t = e.target.closest('button'); if (!t) return;
-    if (t.id === 'sadd') { sf.open = true; sf.lat = sf.lng = null; sf.pick = null; sf.sess = ''; renderSit(); sugEvents(); setTimeout(() => $('#sl')?.focus(), 50); return }
+    if (t.id === 'sadd') { sf.open = true; sf.lat = sf.lng = null; sf.pick = null; sf.link = null; sf.sess = ''; renderSit(); sugEvents(); setTimeout(() => $('#sl')?.focus(), 50); return }
     if (t.id === 'scan') { sf.open = false; renderSit(); return }
+    if (t.id === 'sunlink') { sf.link = null; setLink(null); return }
+    if (t.id === 'spaste') {
+      $('#serr').textContent = '';
+      const manual = () => { $('#surlw').hidden = false; $('#surl').focus() };
+      if (!navigator.clipboard?.readText) { manual(); return }
+      navigator.clipboard.readText().then(txt => { const x = parseMaps(txt); if (x) { setLink(x); toast('Enlace de Google Maps puesto') } else { manual(); toast('No hay un enlace de Google Maps copiado') } }, manual);
+      return;
+    }
     if (t.dataset.sg != null) { const x = sf.items?.[Number(t.dataset.sg)]; if (x) pickSug(x); return }
     if (t.id === 'sgeo') {
       if (sf.lat != null) { sf.lat = sf.lng = null; t.textContent = '📍 Estoy aquí: guardar mi ubicación'; return }
@@ -728,6 +796,7 @@ function sitEvents() {
     const pk = sf.pick && sf.pick.name === lugar ? sf.pick : null;
     if (pk?.pid) d.pid = pk.pid;
     if (pk?.dir) d.dir = pk.dir.slice(0, 120);
+    if (sf.link?.url && MAPS_OK.test(sf.link.url)) d.url = sf.link.url;
     sf.sess = '';
     SITES.push({ id, ...d }); sf.open = false; renderSit(); toast('Sitio guardado');
     api.setDoc(api.doc(fs, 'sitios', id), d).catch(e => { if (e?.code === 'permission-denied') toast('Falta actualizar las reglas de Firebase para guardar sitios'); else fail(e) });
@@ -1205,7 +1274,7 @@ function listen() {
   }, e => console.error(e));
   api.onSnapshot(api.collection(fs, 'sitios'), s => {
     const pn = v => typeof v === 'number' && v >= 0 && v < 100000 ? v : null;
-    SITES = s.docs.map(d => { const x = d.data() || {}; return typeof x.w === 'string' && typeof x.lugar === 'string' && x.lugar ? { id: d.id, w: x.w, lugar: x.lugar, zona: typeof x.zona === 'string' ? x.zona : '', copa: !!x.copa, botella: !!x.botella, pc: pn(x.pc), pb: pn(x.pb), lat: typeof x.lat === 'number' ? x.lat : null, lng: typeof x.lng === 'number' ? x.lng : null, pid: typeof x.pid === 'string' ? x.pid : '', dir: typeof x.dir === 'string' ? x.dir : '', who: x.who, t: typeof x.t === 'number' ? x.t : 0 } : null }).filter(Boolean);
+    SITES = s.docs.map(d => { const x = d.data() || {}; return typeof x.w === 'string' && typeof x.lugar === 'string' && x.lugar ? { id: d.id, w: x.w, lugar: x.lugar, zona: typeof x.zona === 'string' ? x.zona : '', copa: !!x.copa, botella: !!x.botella, pc: pn(x.pc), pb: pn(x.pb), lat: typeof x.lat === 'number' ? x.lat : null, lng: typeof x.lng === 'number' ? x.lng : null, pid: typeof x.pid === 'string' ? x.pid : '', dir: typeof x.dir === 'string' ? x.dir : '', url: typeof x.url === 'string' && MAPS_OK.test(x.url) ? x.url : '', who: x.who, t: typeof x.t === 'number' ? x.t : 0 } : null }).filter(Boolean);
     scheduleRefresh();
   }, e => console.error(e));
   api.onSnapshot(api.collection(fs, 'prices'), s => {
@@ -1517,7 +1586,7 @@ async function start() {
 }
 start();
 
-const VERSION = 'v31';
+const VERSION = 'v32';
 $('#ver').textContent = `Versión ${VERSION}`;
 // Buscar actualizaciones al abrir la app y cada vez que vuelve a primer plano; si hay una nueva, recargar solo.
 if ('serviceWorker' in navigator) addEventListener('load', async () => {

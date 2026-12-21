@@ -85,7 +85,9 @@ service cloud.firestore {
         && (!('lng' in request.resource.data) || request.resource.data.lng is number)
         && (!('pid' in request.resource.data) || (request.resource.data.pid is string && request.resource.data.pid.size() <= 300))
         && (!('dir' in request.resource.data) || (request.resource.data.dir is string && request.resource.data.dir.size() <= 120))
-        && request.resource.data.keys().hasOnly(['w', 'lugar', 'zona', 'copa', 'botella', 'pc', 'pb', 'lat', 'lng', 'pid', 'dir', 'who', 't']);
+        && (!('url' in request.resource.data) || (request.resource.data.url is string && request.resource.data.url.size() <= 300
+            && request.resource.data.url.matches('https://(maps[.]app[.]goo[.]gl|goo[.]gl/maps|(www[.]|maps[.])?google[.](com|es|[a-z]{2}|com[.][a-z]{2}|co[.][a-z]{2})/maps|maps[.]google[.](com|es|[a-z]{2}|com[.][a-z]{2}|co[.][a-z]{2}))([/?#][^ ]*)?')))
+        && request.resource.data.keys().hasOnly(['w', 'lugar', 'zona', 'copa', 'botella', 'pc', 'pb', 'lat', 'lng', 'pid', 'dir', 'url', 'who', 't']);
     }
   
     // Móviles que quieren recibir avisos
