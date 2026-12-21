@@ -23,6 +23,7 @@ const store = {
 };
 
 let base = [], custom = [], R = {}, api = null, fs = null, dbState = 'wait', pending = false;
+let auth = null, fdb = null, creating = false, pendingOpen = null;
 let TH = {}, THm = {}, PR = {}, ph = [], unPh = null, prDirty = false, pv = null;
 const validImg = s => typeof s === 'string' && s.length < 700000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s);
 const eur = v => v == null ? '' : Number(v).toLocaleString('es-ES', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' €';
@@ -205,21 +206,23 @@ function renderInstall() {
   const txt = installEvt ? 'Instala la app para abrirla desde su icono.'
     : ios ? 'Para tenerla como app: botón Compartir de Safari → «Añadir a pantalla de inicio».'
     : 'Para tenerla como app: menú ⋮ del navegador → «Instalar app» o «Añadir a pantalla de inicio».';
-  box.innerHTML = `<div class="inst"><p>${txt}</p>${installEvt ? '<button class="btn" id="instgo">Instalar</button>' : ''}<button class="x" id="instno" aria-label="Ocultar">×</button></div>`;
+  box.innerHTML = `<div class="inst"><p>${txt}</p>${installEvt ? '<button class="btn" id="instgo">Instalar</button>' : ''}<button class="x" id="instno" aria-label="Ocultar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>`;
   $('#instgo')?.addEventListener('click', async () => { installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; renderInstall() });
   $('#instno').addEventListener('click', () => { store.set('vino.inst', 'no'); renderInstall() });
 }
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; renderInstall() });
 addEventListener('appinstalled', () => { installEvt = null; renderInstall() });
 
-/* ---------- quién soy ---------- */
+/* ---------- quién soy (según la sesión) ---------- */
 function setMe(w) {
   me = w; store.set('vino.who', w);
   document.querySelectorAll('[data-me]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.me === w)));
   render(); if (st.open) openSheet(st.open);
 }
-document.querySelectorAll('[data-me]').forEach(b => b.addEventListener('click', () => setMe(b.dataset.me)));
-document.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => { $('#who').close(); setMe(b.dataset.pick) }));
+document.querySelectorAll('[data-me]').forEach(b => b.addEventListener('click', () => {
+  if (!auth?.currentUser) return;
+  if (confirm(`Has entrado como ${P[me]}. ¿Quieres cerrar la sesión en este móvil?`)) api.signOut(auth).then(() => location.reload());
+}));
 
 /* ---------- filtros ---------- */
 function inTab(w, tab) {
@@ -339,12 +342,12 @@ $('#sort').addEventListener('change', e => { st.sort = e.target.value; store.set
 function openSheet(id, draft) {
   const w = byId(id); if (!w) return;
   st.open = id;
-  if (!me) { $('#who').showModal(); return }
+  if (!me || !fs) { toast('Primero inicia sesión'); return }
   const mine = rt(id, me), o = other(me);
   const d = draft || { s: mine?.s ?? 7, note: mine?.note || '', y: mine?.y || '' };
   st.draft = d; prDirty = false;
   $('#sheetIn').innerHTML =
-    `<div class="hero${bgOf(w) ? ' has-bg' : ''}" id="hero"${bgOf(w) ? ` style="--bgimg:url('${bgOf(w)}')"` : ''}>${bgOf(w) ? `<div class="bgph" aria-hidden="true"><img id="bgimg" src="${bgOf(w)}" alt=""></div>` : ''}<button class="x" data-close aria-label="Cerrar">×</button>
+    `<div class="hero${bgOf(w) ? ' has-bg' : ''}" id="hero"${bgOf(w) ? ` style="--bgimg:url('${bgOf(w)}')"` : ''}>${bgOf(w) ? `<div class="bgph" aria-hidden="true"><img id="bgimg" src="${bgOf(w)}" alt=""></div>` : ''}<button class="x" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       <div class="stage"><span id="shpic">${pic(w, 'lg')}</span></div>
       <div class="ht"><span class="eyebrow">${esc(COL[w.c] || '')} · ${esc(w.r)}</span><h2>${esc(w.n)}</h2><p>${esc(w.b)}</p></div>
       <div class="hsc">${pill(w.id, 'hernan')}${pill(w.id, 'baron')}</div>
@@ -506,7 +509,7 @@ const setThumb = (w, t, p, manual) => {
   }
   delete info.dataset.busy; btn.disabled = false;
   renderPhotos(); refreshPic();
-  if (ok) toast(ok === 1 ? 'Foto subida' : `${ok} fotos subidas`);
+  if (ok) { toast(ok === 1 ? 'Foto subida' : `${ok} fotos subidas`); notify('photo', id) }
 }
 // Enfoque suave para que la etiqueta se lea nítida tras reducir la foto
 function sharpen(c, amt = 0.32) {
@@ -674,6 +677,7 @@ function save() {
   const y = String(d.y || '').replace(/\D/g, '').slice(0, 4);
   // Firestore guarda primero en el móvil y lo envía en cuanto hay conexión
   api.setDoc(rref(id, who), { w: id, who, s: d.s, note: String(d.note || '').slice(0, 1000), y, t: Date.now() }).catch(fail);
+  notify('rate', id, d.s);
   toast(`Nota guardada: ${num(d.s)}`); $('#sheet').close();
 }
 function unrate() {
@@ -697,8 +701,8 @@ function fail(e) {
   toast(e?.code === 'permission-denied' ? 'La base de datos lo ha rechazado: revisa que las reglas nuevas estén publicadas' : 'No se pudo guardar. Inténtalo otra vez.');
 }
 $('#sheet').addEventListener('close', () => { st.open = null; st.draft = null; if (unPh) { unPh(); unPh = null } ph = []; scheduleRefresh() });
-for (const d of ['#sheet', '#add', '#who', '#pv', '#login', '#adm', '#chat']) $(d).addEventListener('click', e => {
-  if (e.target === e.currentTarget && d !== '#who') e.currentTarget.close();
+for (const d of ['#sheet', '#add', '#pv', '#login', '#adm', '#chat']) $(d).addEventListener('click', e => {
+  if (e.target === e.currentTarget) e.currentTarget.close();
   if (e.target.closest('[data-close]')) e.target.closest('dialog').close();
 });
 
@@ -731,9 +735,16 @@ async function connect() {
   try {
     api = await import('./vendor/firebase.js');
     const app = api.initializeApp(firebaseConfig);
-    try { fs = api.initializeFirestore(app, { localCache: api.persistentLocalCache({ tabManager: api.persistentMultipleTabManager() }) }) }
-    catch (e) { fs = api.initializeFirestore(app, {}) }
+    try { fdb = api.initializeFirestore(app, { localCache: api.persistentLocalCache({ tabManager: api.persistentMultipleTabManager() }) }) }
+    catch (e) { fdb = api.initializeFirestore(app, {}) }
+    auth = api.initializeAuth(app, { persistence: [api.indexedDBLocalPersistence, api.browserLocalPersistence] });
+    auth.languageCode = 'es';
   } catch (e) { console.error(e); setLive('err'); return }
+  api.onAuthStateChanged(auth, onUser);
+}
+function listen() {
+  if (fs) return;
+  fs = fdb;
   let timer = setTimeout(() => { if (dbState === 'wait') setLive('off') }, 10000);
   const live = meta => {
     pending = meta.hasPendingWrites;
@@ -854,6 +865,170 @@ chq.addEventListener('input', chGrow);
 chq.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(hover:hover)').matches) { e.preventDefault(); $('#chf').requestSubmit() } });
 $('#chf').addEventListener('submit', e => { e.preventDefault(); const q = chq.value; chq.value = ''; chGrow(); chAsk(q) });
 
+/* ---------- acceso con correo ---------- */
+// Huellas (SHA-256) de los dos correos permitidos: así los correos no aparecen escritos en la web.
+const USERS = {
+  '45776b0a07916b6c8cd16de439459cc774b1e9a4cbf944448aabae44e3b16ec1': 'hernan',
+  '8c61af2e0f474bd5796591074876eaa742bb9af25cb0e967fa0c1bc99512771d': 'baron'
+};
+const whoOf = async email => USERS[await sha(String(email || '').trim().toLowerCase())] || null;
+const showAuth = v => {
+  $('#auth').hidden = !v;
+  if (v) { $('#authlogin').hidden = v !== 'login'; $('#authverify').hidden = v !== 'verify' }
+  document.documentElement.classList.toggle('locked', !!v);
+};
+async function onUser(u) {
+  if (creating) return;
+  if (!u) { showAuth('login'); return }
+  const who = await whoOf(u.email);
+  if (!who) { await api.signOut(auth); showAuth('login'); aerr('Este correo no tiene acceso a la app.'); return }
+  if (!u.emailVerified) { showAuth('verify'); return }
+  showAuth(false); setMe(who); listen(); pushState(true); openFromLink();
+}
+const aerr = (t, ok) => { const e = $('#aerr'); e.textContent = t || ''; e.classList.toggle('ok', !!ok) };
+const authMsg = e => ({
+  'auth/invalid-credential': 'Correo o contraseña incorrectos.', 'auth/wrong-password': 'Correo o contraseña incorrectos.',
+  'auth/user-not-found': 'Aún no tienes contraseña: pulsa «Recibir correo».', 'auth/invalid-email': 'Ese correo no es válido.',
+  'auth/too-many-requests': 'Demasiados intentos. Espera unos minutos.', 'auth/network-request-failed': 'Sin conexión a internet.',
+  'auth/operation-not-allowed': 'Falta activar «Correo/contraseña» en Firebase (Authentication).',
+  'auth/configuration-not-found': 'Falta activar Authentication en la consola de Firebase.'
+}[e?.code] || 'No se pudo completar. Inténtalo otra vez.');
+$('#authf').addEventListener('submit', async e => {
+  e.preventDefault(); if (!auth) return;
+  const em = $('#ae').value.trim().toLowerCase(), pw = $('#ap').value;
+  if (!(await whoOf(em))) { aerr('Este correo no tiene acceso a la app.'); return }
+  if (!pw) { aerr('Escribe tu contraseña o pulsa «Recibir correo».'); return }
+  $('#ago').disabled = true; aerr('');
+  try { await api.signInWithEmailAndPassword(auth, em, pw) } catch (err) { console.error(err); aerr(authMsg(err)) }
+  $('#ago').disabled = false;
+});
+async function resetMail(em) {
+  const url = location.origin + location.pathname;
+  try { await api.sendPasswordResetEmail(auth, em, { url }) }
+  catch (e) { if (/continue-uri|unauthorized/.test(e?.code || '')) await api.sendPasswordResetEmail(auth, em); else throw e }
+}
+$('#areset').addEventListener('click', async () => {
+  if (!auth) return;
+  const em = $('#ae').value.trim().toLowerCase();
+  if (!em) { aerr('Escribe primero tu correo arriba.'); $('#ae').focus(); return }
+  if (!(await whoOf(em))) { aerr('Este correo no tiene acceso a la app.'); return }
+  const b = $('#areset'); b.disabled = true; aerr('Enviando…', true);
+  try {
+    creating = true;
+    try {
+      // Primera vez: se crea la cuenta con una clave al azar y se envía el correo para poner la tuya
+      const rnd = [...crypto.getRandomValues(new Uint8Array(24))].map(x => x.toString(16).padStart(2, '0')).join('') + 'Aa1!';
+      await api.createUserWithEmailAndPassword(auth, em, rnd);
+      await api.signOut(auth);
+    } catch (e) { if (e?.code !== 'auth/email-already-in-use') throw e }
+    await resetMail(em);
+    aerr(`Te hemos enviado un correo a ${em}. Ábrelo, elige tu contraseña y vuelve aquí para entrar. Si no llega, mira en spam.`, true);
+  } catch (e) { console.error(e); aerr(authMsg(e)) }
+  finally { creating = false; b.disabled = false }
+});
+$('#vdone').addEventListener('click', async () => {
+  const u = auth?.currentUser; if (!u) return;
+  try { await api.reload(u); await u.getIdToken(true) } catch (e) { }
+  if (auth.currentUser?.emailVerified) onUser(auth.currentUser);
+  else $('#verr').textContent = 'Todavía no aparece confirmado. Abre el enlace del correo y vuelve a pulsar.';
+});
+$('#vsend').addEventListener('click', async () => {
+  try { await api.sendEmailVerification(auth.currentUser); $('#verr').textContent = 'Correo reenviado.' } catch (e) { $('#verr').textContent = authMsg(e) }
+});
+$('#vout').addEventListener('click', () => api.signOut(auth));
+
+/* ---------- avisos (notificaciones) ---------- */
+const pushOK = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const keyBytes = k => Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((k.length + 3) % 4)), c => c.charCodeAt(0));
+async function currentSub() { if (!pushOK()) return null; try { const r = await navigator.serviceWorker.ready; return await r.pushManager.getSubscription() } catch { return null } }
+async function pushState(resave) {
+  const sub = await currentSub(), on = !!sub && Notification.permission === 'granted' && !!store.get('vino.push');
+  $('#bell').classList.toggle('on', on); $('#bell').setAttribute('aria-label', on ? 'Avisos activados' : 'Activar avisos');
+  if (resave && on && fs) saveSub(sub); // por si la suscripción cambió
+}
+async function saveSub(sub) {
+  const j = sub.toJSON(), id = me + '__' + (await sha(j.endpoint)).slice(0, 24);
+  store.set('vino.push', id);
+  await api.setDoc(api.doc(fs, 'subs', id), { who: me, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, t: Date.now() });
+}
+$('#bell').addEventListener('click', async () => {
+  if (!fs || !me) { toast('Primero inicia sesión'); return }
+  if (!CFG.vapidKey || !CFG.chatUrl) { toast('Faltan los datos de avisos en config.js'); return }
+  if (!pushOK()) { toast(isIOS() && !standalone() ? 'En iPhone: añade la app a la pantalla de inicio (Compartir → Añadir a pantalla de inicio) y ábrela desde el icono.' : 'Este navegador no permite avisos.'); return }
+  const sub = await currentSub();
+  if (sub && store.get('vino.push')) {
+    if (!confirm('¿Desactivar los avisos en este móvil?')) return;
+    const id = store.get('vino.push'); localStorage.removeItem('vino.push');
+    await sub.unsubscribe().catch(() => {}); api.deleteDoc(api.doc(fs, 'subs', id)).catch(() => {});
+    toast('Avisos desactivados'); pushState(); return;
+  }
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') { toast('Has bloqueado los avisos. Actívalos en los ajustes del móvil para esta app.'); return }
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const s2 = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(CFG.vapidKey) });
+    await saveSub(s2);
+    toast(`Avisos activados: te avisaremos cuando ${P[other(me)]} puntúe o suba una foto`);
+  } catch (e) { console.error(e); toast('No se pudieron activar los avisos') }
+  pushState();
+});
+async function notify(kind, id, s) {
+  try {
+    if (!CFG.chatUrl || !auth?.currentUser) return;
+    const w = byId(id); if (!w) return;
+    const token = await auth.currentUser.getIdToken();
+    fetch(CFG.chatUrl.replace(/\/+$/, '') + '/push', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token, who: me, kind, id, s, wine: (w.b && !norm(w.n).includes(norm(w.b)) ? w.b + ' ' : '') + w.n }) }).catch(() => {});
+  } catch (e) { console.error(e) }
+}
+// Abrir el vino del aviso (?w=id)
+function openFromLink() {
+  const id = new URLSearchParams(location.search).get('w') || pendingOpen;
+  if (!id) return;
+  if (!me || !fs || !byId(id)) { pendingOpen = id; return }
+  pendingOpen = null; history.replaceState(null, '', location.pathname + location.hash);
+  openSheet(id);
+}
+navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.open) { pendingOpen = e.data.open; openFromLink() } });
+
+/* ---------- deslizar hacia abajo para cerrar ---------- */
+function swipeClose(dlg) {
+  let y0 = 0, x0 = 0, dy = 0, t0 = 0, mode = null;
+  const scrolledUp = el => { for (; el && el !== dlg.parentNode; el = el.parentElement) if (el.scrollTop > 0) return false; return true };
+  dlg.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1 || e.target.closest('input[type=range],textarea,select')) { mode = 'no'; return }
+    y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; dy = 0; t0 = Date.now();
+    mode = scrolledUp(e.target) ? null : 'no';
+  }, { passive: true });
+  dlg.addEventListener('touchmove', e => {
+    if (mode === 'no') return;
+    const d = e.touches[0].clientY - y0, dx = e.touches[0].clientX - x0;
+    if (mode === null) {
+      if (Math.abs(d) < 8 && Math.abs(dx) < 8) return;
+      mode = d > 0 && d > Math.abs(dx) ? 'drag' : 'no';
+      if (mode === 'drag') dlg.classList.add('drag');
+      else return;
+    }
+    dy = Math.max(0, d); e.preventDefault();
+    dlg.style.transform = `translateY(${dy}px)`;
+  }, { passive: false });
+  const end = () => {
+    if (mode !== 'drag') { mode = null; return }
+    mode = null; dlg.classList.remove('drag'); dlg.classList.add('back');
+    const fast = dy > 60 && dy / (Date.now() - t0) > .6;
+    if (dy > 120 || fast) {
+      dlg.style.transform = 'translateY(110%)';
+      setTimeout(() => { dlg.close(); dlg.classList.remove('back'); dlg.style.transform = '' }, 220);
+    } else {
+      dlg.style.transform = '';
+      setTimeout(() => dlg.classList.remove('back'), 300);
+    }
+  };
+  dlg.addEventListener('touchend', end); dlg.addEventListener('touchcancel', end);
+}
+for (const d of ['#sheet', '#add', '#pv', '#login', '#adm', '#chat']) swipeClose($(d));
+
 /* ---------- arranque ---------- */
 async function start() {
   st.filt = store.get('vino.filt') || 'all'; st.sort = store.get('vino.sort') || 'bodega';
@@ -868,11 +1043,11 @@ async function start() {
   catch (e) { $('#list').innerHTML = '<p class="empty">No se pudo cargar el catálogo. Vuelve a abrir la app.</p>'; return }
   $('#tot').textContent = `${all().length} vinos`;
   render();
-  if (!me) $('#who').showModal();
+  openFromLink();
 }
 start();
 
-const VERSION = 'v21';
+const VERSION = 'v23';
 $('#ver').textContent = `Versión ${VERSION}`;
 // Buscar actualizaciones al abrir la app y cada vez que vuelve a primer plano; si hay una nueva, recargar solo.
 if ('serviceWorker' in navigator) addEventListener('load', async () => {

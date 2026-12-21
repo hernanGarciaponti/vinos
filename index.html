@@ -355,6 +355,36 @@ dialog.chat{background:var(--bg)}
 .chf textarea{flex:1;resize:none;max-height:120px;min-height:48px;border:1px solid var(--line2);background:var(--surf);border-radius:24px;padding:12px 16px;font-size:16px;line-height:1.4}
 .chf button{flex:none;width:48px;height:48px;border-radius:50%;border:0;background:var(--wine);color:#fff;display:grid;place-items:center;padding:0}
 .chf button svg{width:22px;height:22px}.chf button:disabled{opacity:.45}
+
+/* ==== v23: cruz centrada, deslizar para cerrar, acceso y avisos ==== */
+button.x{font-size:0}
+button.x svg{width:18px;height:18px;display:block}
+.inst button.x svg{width:16px;height:16px}
+dialog.drag{animation:none;transition:none}
+dialog.back{transition:transform .28s var(--ease)}
+.bellbtn{position:absolute;top:calc(14px + env(safe-area-inset-top));left:calc(14px + env(safe-area-inset-left));z-index:2;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;padding:0;border:1px solid rgba(233,207,134,.25);background:rgba(10,4,7,.32);color:#e9cf86;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.bellbtn svg{width:19px;height:19px}
+.bellbtn i{position:absolute;top:7px;right:7px;width:8px;height:8px;border-radius:50%;background:#6fe3a0;box-shadow:0 0 0 2px rgba(10,4,7,.6);display:none}
+.bellbtn.on i{display:block}
+.auth{position:fixed;inset:0;z-index:40;overflow-y:auto;color:#fff;
+  background:radial-gradient(80% 60% at 100% 0,#b8335d 0,transparent 60%),radial-gradient(70% 60% at 0 100%,#33081a 0,transparent 65%),linear-gradient(165deg,#6d1430,#1a0610)}
+.auth[hidden]{display:none}
+.authin{min-height:100%;max-width:420px;margin:auto;padding:calc(40px + env(safe-area-inset-top)) 24px calc(30px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.authin .crest{width:104px;margin:0 0 18px}
+.authin .eyb{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:10.5px;font-weight:600;letter-spacing:.32em;text-transform:uppercase;color:#e9cf86}
+.authin .eyb i{width:22px;height:1px;background:#e9cf86;opacity:.7}
+.authin h1{font-family:var(--serif);font-weight:400;font-size:56px;line-height:1;margin:0 0 26px;background:linear-gradient(180deg,#fff 30%,#f3dfd0);-webkit-background-clip:text;background-clip:text;color:transparent}
+.authcard{width:100%;text-align:left;background:rgba(15,4,9,.42);border:1px solid rgba(233,207,134,.2);border-radius:24px;padding:20px 18px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 30px 60px -30px rgba(0,0,0,.6)}
+.authcard .lb{color:rgba(255,255,255,.7)}
+.authcard input{width:100%;margin:6px 0 14px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#fff;border-radius:14px;min-height:50px;padding:0 14px;font-size:16px}
+.authcard input::placeholder{color:rgba(255,255,255,.4)}
+.authcard .btn{width:100%;background:linear-gradient(180deg,#f3d98c,#c99a3e);color:#2a0a14;margin-top:4px}
+.alink{display:block;width:100%;margin-top:12px;border:0;background:none;color:rgba(255,255,255,.72);font-size:14px;padding:6px;text-align:center}
+.alink b{color:#e9cf86;font-weight:600}
+.aerr{min-height:0;margin:0 0 8px;color:#ffb4a8;font-size:14px}.aerr:empty{display:none}
+.aerr.ok{color:#a9ecc4}
+.amsg{margin:0 0 14px;color:rgba(255,255,255,.85);font-size:15px}
+.afoot{margin:18px 0 0;font-size:12.5px;color:rgba(255,255,255,.5)}
 </style>
 </head>
 <body>
@@ -366,6 +396,7 @@ dialog.chat{background:var(--bg)}
 </defs></svg>
 <div class="sb" aria-hidden="true"></div>
 <header class="band"><div class="in">
+  <button class="bellbtn" id="bell" type="button" aria-label="Avisos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 1.8h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg><i></i></button>
   <button class="admbtn" id="admbtn" type="button" aria-label="Área personal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><circle cx="12" cy="10" r="3.2"/><path d="M6.2 18.4c1.3-2.3 3.4-3.4 5.8-3.4s4.5 1.1 5.8 3.4"/></svg><span>Área personal</span></button>
   <div class="brand">
     <p class="eyb"><i></i>Colección privada</p>
@@ -426,7 +457,7 @@ dialog.chat{background:var(--bg)}
 <dialog id="sheet" aria-label="Vino"><div class="sh" id="sheetIn"></div></dialog>
 
 <dialog id="add" aria-label="Añadir vino"><form class="sh" id="addf" novalidate>
-  <div class="shh"><div><h2>Añadir vino</h2><p>Lo veréis los dos en la lista.</p></div><button type="button" class="x" data-close aria-label="Cerrar">×</button></div>
+  <div class="shh"><div><h2>Añadir vino</h2><p>Lo veréis los dos en la lista.</p></div><button type="button" class="x" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
   <div class="fld"><label class="lb" for="an">Nombre del vino</label><input id="an" required placeholder="Ej. Viña Ardanza Reserva" autocomplete="off"></div>
   <div class="fld"><label class="lb" for="ab">Bodega</label><input id="ab" list="bodegas" required placeholder="Ej. La Rioja Alta" autocomplete="off"><datalist id="bodegas"></datalist></div>
   <div class="two"><div><label class="lb" for="ar">Zona / D.O.</label><input id="ar" list="zonas" required placeholder="Ej. Rioja" autocomplete="off"><datalist id="zonas"></datalist></div>
@@ -434,26 +465,21 @@ dialog.chat{background:var(--bg)}
   <div class="acts"><button class="btn" id="addsave">Guardar vino</button></div>
 </form></dialog>
 
-<dialog id="who" aria-label="Quién eres"><div class="sh whoq">
-  <h2>¿Quién eres?</h2><p>Tus notas se guardarán con tu nombre. Puedes cambiarlo arriba.</p>
-  <div class="acts"><button class="btn" data-pick="hernan">Hernán</button><button class="btn" data-pick="baron" style="background:var(--b)">Baron</button></div>
-</div></dialog>
-
 <dialog id="pv" aria-label="Foto"><div class="sh">
-  <div class="shh"><div><p id="pvcap"></p></div><button type="button" class="x" data-close aria-label="Cerrar">×</button></div>
+  <div class="shh"><div><p id="pvcap"></p></div><button type="button" class="x" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
   <img id="pvimg" alt="Foto del vino">
   <div class="acts"><button class="btn" id="pvcov">Usar como foto del vino</button><button class="ghost" id="pvdel">Borrar foto</button></div>
 </div></dialog>
 
 <dialog id="login" aria-label="Área personal"><form class="sh" id="loginf" autocomplete="on">
-  <div class="shh"><div><h2>Área personal</h2><p>Para poner las fotos de bodegas y botellas.</p></div><button type="button" class="x" data-close aria-label="Cerrar">×</button></div>
+  <div class="shh"><div><h2>Área personal</h2><p>Para poner las fotos de bodegas y botellas.</p></div><button type="button" class="x" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
   <div class="fld"><label class="lb" for="lu">Usuario</label><input id="lu" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
   <div class="fld"><label class="lb" for="lp">Contraseña</label><input id="lp" name="password" type="password" autocomplete="current-password" required></div>
   <p class="lerr" id="lerr" role="alert"></p>
   <div class="acts"><button class="btn" type="submit">Entrar</button></div>
 </form></dialog>
 <dialog id="adm" class="full" aria-label="Área personal"><div class="sh admin">
-  <div class="shh"><div><h2>Área personal</h2><p id="adminfo"></p></div><button type="button" class="x" data-close aria-label="Cerrar">×</button></div>
+  <div class="shh"><div><h2>Área personal</h2><p id="adminfo"></p></div><button type="button" class="x" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
   <div class="rkseg" id="admseg" role="tablist"><button role="tab" data-at="bodegas">Bodegas</button><button role="tab" data-at="vinos">Vinos</button></div>
   <input type="search" id="admq" autocomplete="off" aria-label="Buscar">
   <p class="ahelp">Toca <b>Buscar</b>, abre la foto en grande en Google, mantenla pulsada y toca <b>Copiar</b>. Vuelve aquí y toca <b>Pegar</b>.</p>
@@ -466,11 +492,34 @@ dialog.chat{background:var(--bg)}
     <span class="chlogo"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10 5h12c.7 5 .9 9.3-.8 12.4C19.8 20 18 21.2 16 21.2s-3.8-1.2-5.2-3.8C9.1 14.3 9.3 10 10 5z" fill="none" stroke="url(#gGold)" stroke-width="1.6"/><path d="M10.3 11h11.4c.1 2.6-.2 4.6-1.1 6.2-1.1 2.2-2.8 3.2-4.6 3.2s-3.5-1-4.6-3.2c-.9-1.6-1.2-3.6-1.1-6.2z" fill="url(#gGold)"/><path d="M16 21.2V27m-4 .2h8" stroke="url(#gGold)" stroke-width="1.6" stroke-linecap="round"/></svg></span>
     <div><h2>Sumiller</h2><p>Compara, marida y busca reseñas en internet</p></div>
     <button class="chclr" id="chclr" type="button" aria-label="Borrar conversación"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M9 7V4.8h6V7m-8.5 0 .8 12.2h9.4l.8-12.2"/></svg></button>
-    <button class="x" type="button" id="chx" aria-label="Cerrar">×</button>
+    <button class="x" type="button" id="chx" aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
   </div>
   <div class="chlog" id="chlog" aria-live="polite"></div>
   <form class="chf" id="chf"><textarea id="chq" rows="1" placeholder="Pregunta por un vino…" aria-label="Tu pregunta" enterkeyhint="send"></textarea><button type="submit" id="chsend" aria-label="Enviar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button></form>
 </div></dialog>
+
+<div class="auth" id="auth" hidden><div class="authin">
+  <svg class="crest" viewBox="0 0 120 120" aria-hidden="true"><defs><path id="ring2" d="M60 60m-44 0a44 44 0 1 1 88 0a44 44 0 1 1-88 0"/></defs><circle cx="60" cy="60" r="57" fill="none" stroke="url(#gGold)" stroke-width="1.2"/><circle cx="60" cy="60" r="53.5" fill="rgba(0,0,0,.18)" stroke="url(#gGold)" stroke-width=".6" stroke-opacity=".7"/><circle cx="60" cy="60" r="35" fill="none" stroke="url(#gGold)" stroke-width=".8"/><text class="ring"><textPath href="#ring2">HERNÁN · BARON · CUADERNO DE CATA · MMXXVI ·</textPath></text><text x="60" y="66.5" text-anchor="middle" class="mono">H<tspan class="amp" dx="1" dy="-2">&amp;</tspan><tspan dx="1" dy="2">B</tspan></text><path d="M47 79h26" stroke="url(#gGold)" stroke-width=".8"/><circle cx="60" cy="79" r="1.6" fill="url(#gGold)"/></svg>
+  <p class="eyb"><i></i>Colección privada<i></i></p>
+  <h1>La Cava</h1>
+  <form id="authf" class="authcard" novalidate>
+    <div id="authlogin">
+      <label class="lb" for="ae">Correo</label><input id="ae" type="email" autocomplete="username" inputmode="email" placeholder="tu@correo.com" required>
+      <label class="lb" for="ap">Contraseña</label><input id="ap" type="password" autocomplete="current-password" placeholder="••••••••">
+      <p class="aerr" id="aerr" role="alert"></p>
+      <button class="btn" id="ago" type="submit">Entrar</button>
+      <button class="alink" id="areset" type="button">¿Primera vez o no recuerdas la contraseña? <b>Recibir correo</b></button>
+    </div>
+    <div id="authverify" hidden>
+      <p class="amsg">Falta confirmar tu correo. Te hemos enviado un enlace: ábrelo y vuelve aquí.</p>
+      <p class="aerr" id="verr" role="alert"></p>
+      <button class="btn" id="vdone" type="button">Ya lo he confirmado</button>
+      <button class="alink" id="vsend" type="button">Reenviar el correo</button>
+      <button class="alink" id="vout" type="button">Usar otro correo</button>
+    </div>
+  </form>
+  <p class="afoot">Solo para Hernán y Baron. Inicias sesión una vez en cada móvil.</p>
+</div></div>
 
 <div class="toast" id="toast" role="status"></div>
 

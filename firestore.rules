@@ -1,10 +1,17 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Solo Hernán y Baron, con sesión iniciada y el correo confirmado
+    function signed() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && request.auth.token.email in ['CORREO_HERNAN', 'CORREO_BARON'];
+    }
+    function me() { return request.auth.token.email == 'CORREO_HERNAN' ? 'hernan' : 'baron'; }
+
     // Notas: una por vino y persona (id = <vino>__<persona>)
     match /ratings/{id} {
-      allow read, delete: if true;
-      allow create, update: if request.resource.data.who in ['hernan', 'baron']
+      allow read, delete: if signed();
+      allow create, update: if signed() && request.resource.data.who == me()
         && id == request.resource.data.w + '__' + request.resource.data.who
         && request.resource.data.s is number
         && request.resource.data.s >= 0 && request.resource.data.s <= 10
@@ -13,8 +20,8 @@ service cloud.firestore {
     }
     // Vinos añadidos a mano
     match /wines/{id} {
-      allow read, delete: if true;
-      allow create, update: if request.resource.data.n is string && request.resource.data.n.size() <= 120
+      allow read, delete: if signed();
+      allow create, update: if signed() && request.resource.data.n is string && request.resource.data.n.size() <= 120
         && request.resource.data.b is string && request.resource.data.b.size() <= 80
         && request.resource.data.r is string && request.resource.data.r.size() <= 60
         && request.resource.data.c in ['T', 'B', 'R']
@@ -22,8 +29,8 @@ service cloud.firestore {
     }
     // Precio por vino (copa y botella, en euros)
     match /prices/{id} {
-      allow read, delete: if true;
-      allow create, update: if (request.resource.data.copa == null
+      allow read, delete: if signed();
+      allow create, update: if signed() && (request.resource.data.copa == null
           || (request.resource.data.copa is number && request.resource.data.copa >= 0 && request.resource.data.copa < 100000))
         && (request.resource.data.botella == null
           || (request.resource.data.botella is number && request.resource.data.botella >= 0 && request.resource.data.botella < 100000))
@@ -31,25 +38,36 @@ service cloud.firestore {
     }
     // Fotos de cuando tomamos el vino (JPEG reducido en base64)
     match /photos/{id} {
-      allow read, delete: if true;
-      allow create: if request.resource.data.who in ['hernan', 'baron']
+      allow read, delete: if signed();
+      allow create: if signed() && request.resource.data.who == me()
         && request.resource.data.w is string
         && request.resource.data.img is string && request.resource.data.img.size() < 700000
         && request.resource.data.keys().hasOnly(['w', 'who', 'img', 't']);
     }
     // Foto de la bodega (sale de fondo detrás de la botella)
     match /bodegas/{id} {
-      allow read, delete: if true;
-      allow create, update: if request.resource.data.img is string && request.resource.data.img.size() < 400000
+      allow read, delete: if signed();
+      allow create, update: if signed() && request.resource.data.img is string && request.resource.data.img.size() < 400000
         && request.resource.data.b is string && request.resource.data.b.size() <= 80
         && request.resource.data.keys().hasOnly(['b', 'img', 't']);
     }
     // Foto de la botella que sale junto al nombre del vino, y su silueta (mask) para recortarla
     match /thumbs/{id} {
-      allow read, delete: if true;
-      allow create, update: if request.resource.data.img is string && request.resource.data.img.size() < 160000
+      allow read, delete: if signed();
+      allow create, update: if signed() && request.resource.data.img is string && request.resource.data.img.size() < 160000
         && (!('mask' in request.resource.data) || (request.resource.data.mask is string && request.resource.data.mask.size() < 80000))
         && request.resource.data.keys().hasOnly(['w', 'img', 'mask', 'p', 'manual', 't']);
+    }
+  
+    // Móviles que quieren recibir avisos
+    match /subs/{id} {
+      allow read, delete: if signed();
+      allow create, update: if signed() && request.resource.data.who == me()
+        && id.matches(me() + '__[a-f0-9]{24}')
+        && request.resource.data.endpoint is string && request.resource.data.endpoint.size() < 1000
+        && request.resource.data.p256dh is string && request.resource.data.p256dh.size() < 200
+        && request.resource.data.auth is string && request.resource.data.auth.size() < 100
+        && request.resource.data.keys().hasOnly(['who', 'endpoint', 'p256dh', 'auth', 't']);
     }
   }
 }

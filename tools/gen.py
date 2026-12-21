@@ -7,8 +7,10 @@ rows, seen = [], set()
 for line in open(src, encoding='utf-8'):
     line=line.strip()
     if not line or line.startswith('#'): continue
-    r,c,b,n = [x.strip() for x in line.split('|')]
-    i = slug(b+'-'+n)[:80]
+    parts = [x.strip() for x in line.split('|')]
+    r,c,b,n = parts[:4]
+    # 5.º campo opcional: id fijo, para no perder notas si se renombra la bodega
+    i = parts[4] if len(parts) > 4 and parts[4] else slug(b+'-'+n)[:80]
     assert i not in seen, i
     seen.add(i)
     rows.append({"id":i,"r":r,"c":c,"b":b,"n":n})

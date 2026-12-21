@@ -589,8 +589,8 @@ Ribera del Duero|T|Casajús|Casajús Crianza
 Ribera del Duero|T|Casajús|Casajús Reserva
 Ribera del Duero|T|Neo|Neo
 Ribera del Duero|T|Neo|Neo Punta Esencia
-Ribera del Duero|T|Prado Rey|Real Sitio de Ventosilla Crianza
-Ribera del Duero|T|Prado Rey|Real Sitio de Ventosilla Reserva
+Ribera del Duero|T|PradoRey|Real Sitio de Ventosilla Crianza|prado-rey-real-sitio-de-ventosilla-crianza
+Ribera del Duero|T|PradoRey|Real Sitio de Ventosilla Reserva|prado-rey-real-sitio-de-ventosilla-reserva
 Ribera del Duero|T|Conde de San Cristóbal|Conde de San Cristóbal
 Rioja|T|Marqués de Riscal|Riscal 1860 Tempranillo
 Rioja|T|Marqués de Riscal|Marqués de Riscal Proximo

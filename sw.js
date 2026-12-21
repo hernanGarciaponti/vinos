@@ -1,6 +1,6 @@
 // Service worker: permite abrir la app sin conexión.
 // Sube la versión cuando cambien los archivos para limpiar la caché vieja.
-const V = 'vinos-v21';
+const V = 'vinos-v23';
 const SHELL = ['./', 'index.html', 'app.js', 'config.js', 'wines.json', 'manifest.webmanifest',
   'vendor/firebase.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
@@ -38,3 +38,23 @@ function put(req, res) {
 function timeout(p, ms) {
   return new Promise((ok, ko) => { const t = setTimeout(() => ko(new Error('timeout')), ms); p.then(r => { clearTimeout(t); ok(r); }, err => { clearTimeout(t); ko(err); }); });
 }
+
+// Avisos: cuando el otro puntúa o sube una foto
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {} } catch { d = { title: 'La Cava', body: e.data?.text() || '' } }
+  e.waitUntil(self.registration.showNotification(d.title || 'La Cava', {
+    body: d.body || '', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
+    tag: d.tag, data: { url: d.url || './' }
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = new URL(e.notification.data?.url || './', self.registration.scope);
+  const id = url.searchParams.get('w');
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
+    const c = cs.find(x => x.url.startsWith(self.registration.scope));
+    if (c) { if (id) c.postMessage({ open: id }); return c.focus() }
+    return self.clients.openWindow(url.href);
+  }));
+});

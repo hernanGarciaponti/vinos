@@ -10,3 +10,6 @@ Funciona con Gemini de Google en su plan gratuito (con límites diarios) y un se
 6. En GitHub abre **config.js**, lápiz, pega la dirección entre las comillas de `chatUrl = ""` y *Commit changes*.
 
 Si se acaba el cupo de búsquedas en Google, el sumiller sigue respondiendo sin buscar y lo avisa. Si se acaba todo el cupo, dice que lo intentes más tarde.
+
+## Avisos (notificaciones)
+En el mismo Worker añade otro Secret: nombre `VAPID_JWK`, valor = el contenido de la clave privada de avisos (archivo aparte, no está en GitHub).
