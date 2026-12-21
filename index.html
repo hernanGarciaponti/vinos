@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="v42">
+<meta name="app-version" content="v43">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>La Cava</title>
 <meta name="description" content="La cata de Hernán y Baron: puntúa vinos españoles: tintos, blancos y rosados.">
@@ -441,7 +441,8 @@ dialog.back{transition:transform .28s var(--ease)}
 .rkt{margin-bottom:8px}
 .rkt+.rkseg{margin-top:0}
 .rkt button[aria-selected=true]{color:var(--wine2)}
-.rkseg.rkt{grid-template-columns:1fr 1fr}
+.rkseg.rkt{grid-template-columns:repeat(3,minmax(0,1fr))}
+.rkseg.rkt button{padding-inline:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .grp[data-bod]{cursor:pointer}
 .grp[data-bod] h2::after{content:" ›";color:var(--mute);font-family:var(--sans,inherit);font-size:20px}
 /* ficha de la bodega */
@@ -800,6 +801,58 @@ a.sitx:active{opacity:.7}
 /* aparición suave al cambiar de pestaña */
 .fade{animation:fadein .38s var(--ease)}
 @keyframes fadein{from{opacity:0;transform:translateY(6px)}}
+/* ---------- calidad-precio y planes ---------- */
+.vh{font:400 21px/1.2 var(--serif);margin:22px 4px 8px}
+.rk .mt b.eu{color:light-dark(#7a5c12,#f3dc9a);font-weight:700}
+.vtag{display:inline-flex;margin-top:5px;font-size:11px;font-weight:700;letter-spacing:.02em;padding:2px 8px;border-radius:999px;background:var(--sunk);color:var(--mute)}
+.vtag.up{background:light-dark(#e3f3e1,#173a1c);color:light-dark(#22662c,#9fe0a6)}
+.vtag.dn{background:light-dark(#fbe4e2,#4a1714);color:light-dark(#9b2a22,#f4aaa3)}
+.sv.vd{font-size:19px;font-weight:800;min-width:52px;text-align:center;padding:6px 8px;border-radius:14px}
+.sv.vd.up{background:light-dark(#e3f3e1,#173a1c);color:light-dark(#22662c,#9fe0a6)}
+.sv.vd.dn{background:light-dark(#fbe4e2,#4a1714);color:light-dark(#9b2a22,#f4aaa3)}
+.pseg{grid-template-columns:1fr 1fr!important;margin-bottom:6px}
+.dish{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:6px 0 14px}
+.dish button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border-radius:18px;border:1px solid var(--line2);background:var(--surf);color:var(--ink);font:500 12.5px/1.2 inherit;text-align:center;box-shadow:var(--hl);transition:transform .15s var(--ease),background .25s,border-color .25s}
+.dish button span{font-size:26px;line-height:1.1}
+.dish button[aria-pressed=true]{background:linear-gradient(160deg,var(--wine),var(--wine2));border-color:transparent;color:#fff;box-shadow:0 10px 22px -12px var(--wine)}
+.dish button:active{transform:scale(.95)}
+.qrow{display:flex;align-items:center;gap:10px;margin:2px 0}
+.qrow .chips{padding-top:6px;margin:0;padding-inline:0;flex:1;min-width:0}
+.ql{flex:none;width:78px;line-height:1.25;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
+.qrow select{flex:1;min-height:38px;border-radius:12px;border:1px solid var(--line2);background:var(--field,var(--surf));color:var(--ink);padding:0 10px;font:inherit;font-size:15px}
+.qtog{display:flex;align-items:center;gap:10px;margin:12px 2px 4px;font-size:14px}
+.qtog input{width:20px;height:20px;accent-color:var(--wine)}
+.qtog small{color:var(--mute)}
+.rk.qo,.rk.vq{align-items:start}
+.rk .chs{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.rk .chs .tq{min-height:24px;padding:0 9px;font-size:11.5px}
+.chp.ok{background:light-dark(#e3f3e1,#173a1c);color:light-dark(#22662c,#9fe0a6)}
+.sv.qpct{font-size:20px;font-weight:800;padding:6px 9px;border-radius:14px;background:linear-gradient(135deg,#f6e3a8,#c9a24a);color:#3b2608}
+.sv.qpct small{font-size:11px;font-weight:700}
+.rfrom{margin:4px 0 6px}
+.rfrom .ql{display:block;width:auto;margin:0 0 6px 2px}
+.rfi{display:flex;gap:8px}
+.rfi input{flex:1;min-width:0;min-height:42px;border-radius:14px;border:1px solid var(--line2);background:var(--field,var(--surf));color:var(--ink);padding:0 12px;font:inherit;font-size:16px}
+.rplan{margin:16px 0 4px;padding:16px;border-radius:22px;background:linear-gradient(160deg,color-mix(in srgb,var(--wine) 14%,var(--surf)),var(--surf));border:1px solid color-mix(in srgb,var(--wine) 35%,var(--line2));box-shadow:var(--shadow)}
+.rplan>b{font:400 19px/1.2 var(--serif)}
+.rplan ol{margin:10px 0 8px;padding-left:22px;display:grid;gap:5px}
+.rplan li small,.rplan>small{color:var(--mute);font-size:12.5px}
+.rplan .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.rplan .btn{text-decoration:none;display:inline-flex;align-items:center}
+.rstop{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px 12px 10px 10px;margin-bottom:8px;border-radius:20px;background:var(--surf);border:1px solid var(--line);box-shadow:var(--shadow),var(--hl);transition:border-color .2s,background .2s}
+.rstop.on{border-color:color-mix(in srgb,var(--wine) 55%,transparent);background:color-mix(in srgb,var(--wine) 7%,var(--surf))}
+.rchk{width:36px;height:36px;border-radius:50%;border:1.5px dashed var(--line2);background:transparent;color:var(--wine2);font-size:18px;font-weight:700;display:grid;place-items:center}
+.rstop.on .rchk{border:0;background:var(--wine);color:#fff;font-size:15px}
+.rbod{display:flex;align-items:center;gap:10px;min-width:0;background:none;border:0;padding:0;text-align:start;color:inherit;font:inherit}
+.rbod>span{min-width:0}
+.rbod .nm{display:block;font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis}
+.rbod .mt{display:block;color:var(--mute);font-size:12.5px;margin-top:2px}
+.rbod .rpv{color:var(--wine2)}
+.rpen{color:#c9a24a}
+.rstop .rt{display:flex;flex-direction:column;align-items:end;gap:4px;white-space:nowrap}
+.rstop .rt b{font-size:14px}
+.rstop .rt a{font-size:12px;color:var(--wine2);font-weight:600}
+@media(hover:hover) and (pointer:fine){.dish button:hover{border-color:var(--wine)}.rstop:hover{border-color:var(--line2)}}
 </style>
 </head>
 <body>
@@ -834,7 +887,7 @@ a.sitx:active{opacity:.7}
 </div></header>
 
 <nav class="bar"><div class="in tabs" id="tabs">
-  <a href="#rioja">Rioja</a><a href="#ribera">Ribera</a><a href="#blancos">Blancos</a><a href="#rosados">Rosados</a><a href="#todos">Todos</a><a href="#probados">Probados</a><a href="#pendientes">Pendientes</a><a href="#bodegas">Bodegas</a><a href="#ranking">Ranking</a>
+  <a href="#rioja">Rioja</a><a href="#ribera">Ribera</a><a href="#blancos">Blancos</a><a href="#rosados">Rosados</a><a href="#todos">Todos</a><a href="#probados">Probados</a><a href="#pendientes">Pendientes</a><a href="#bodegas">Bodegas</a><a href="#ranking">Ranking</a><a href="#planes">Planes</a>
 </div></nav>
 
 <main>
@@ -870,6 +923,7 @@ a.sitx:active{opacity:.7}
   </div>
   <div id="rank" hidden></div>
   <div id="pend" hidden></div>
+  <div id="plan" hidden></div>
 <button type="button" class="ghost backup" id="backup">⬇︎ Copia de seguridad en Excel</button>
 <p class="ver" id="ver"></p>
 </main>

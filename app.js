@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v42';
+const APPV = 'v43';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -21,7 +21,7 @@ const P = { hernan: 'Hernán', baron: 'Baron' };
 const K = { hernan: 'h', baron: 'b' };
 const COL = { T: 'Tinto', B: 'Blanco', R: 'Rosado' };
 const CYL = new Set(['Cigales', 'Ribera del Duero', 'Toro', 'Bierzo', 'León', 'Castilla y León', 'Rueda', 'Arlanza', 'Arribes', 'Sardón de Duero', 'Tierra del Vino de Zamora', 'Valles de Benavente', 'Sierra de Salamanca']);
-const TABS = ['rioja', 'ribera', 'blancos', 'rosados', 'todos', 'probados', 'pendientes', 'bodegas', 'ranking'];
+const TABS = ['rioja', 'ribera', 'blancos', 'rosados', 'todos', 'probados', 'pendientes', 'bodegas', 'ranking', 'planes'];
 const num = v => v == null ? '–' : Number(v).toLocaleString('es-ES', { maximumFractionDigits: 2 });
 const r2 = v => Math.round(v * 100) / 100;
 const bslug = b => norm(b).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80);
@@ -328,8 +328,9 @@ $('#list').addEventListener('click', e => { const g = e.target.closest('[data-bo
 function renderRank() {
   const ws = all(), rated = ws.filter(w => R[w.id]);
   if (!rated.length) { $('#rank').innerHTML = `<p class="empty">Todavía no hay notas. Abre cualquier vino y ponle nota: aquí saldrán vuestros favoritos.</p>`; return }
-  const seg = `<div class="rkseg rkt" role="tablist">${[['vinos', 'Vinos'], ['bodegas', 'Bodegas']].map(([k, t]) => `<button role="tab" data-rkt="${k}" aria-selected="${st.rkt === k}">${t}</button>`).join('')}</div>` +
+  const seg = `<div class="rkseg rkt" role="tablist">${[['vinos', 'Vinos'], ['bodegas', 'Bodegas'], ['calidad', 'Calidad-precio']].map(([k, t]) => `<button role="tab" data-rkt="${k}" aria-selected="${st.rkt === k}">${t}</button>`).join('')}</div>` +
     `<div class="rkseg" role="tablist">${[['both', 'Conjunto'], ['hernan', 'Hernán'], ['baron', 'Baron']].map(([k, t]) => `<button role="tab" data-rk="${k}" aria-selected="${st.rk === k}" class="${k === 'both' ? '' : K[k]}">${t}</button>`).join('')}</div>`;
+  if (st.rkt === 'calidad') { $('#rank').innerHTML = seg + renderValue(); return }
   if (st.rkt === 'bodegas') {
     const bl = bodRank(st.rk);
     $('#rank').innerHTML = seg +
@@ -366,6 +367,48 @@ $('#rank').addEventListener('click', e => {
   const d = e.target.closest('[data-bod]'); if (d) { openBod(d.dataset.bod); return }
   const b = e.target.closest('[data-id]'); if (b) openSheet(b.dataset.id);
 });
+
+/* ---------- calidad-precio ----------
+   Cuánto mejor (o peor) es la nota de lo que «tocaría» por lo que cuesta la botella.
+   Lo que toca por precio sale de vuestras propias notas: una curva nota ~ log(precio) ajustada a lo que habéis puntuado
+   (con una curva de partida razonable, para que con pocos vinos no haga cosas raras). */
+const PCM = new Map(); let PCK = null, PCF = null;
+function predC(w, who) { // predict() con caché (se borra cuando cambian las notas o los perfiles)
+  if (PCK !== R || PCF !== PF) { PCM.clear(); PCK = R; PCF = PF }
+  const k = w.id + '|' + who; if (!PCM.has(k)) PCM.set(k, predict(w, who)); return PCM.get(k);
+}
+const scoreFor = (w, who) => who === 'both' ? (R[w.id] ? avg(w.id) : null) : rt(w.id, who)?.s ?? null;
+function valueModel(who) {
+  const l = all().map(w => [w, scoreFor(w, who), priceOf(w)]).filter(([, s, p]) => s != null && p > 0);
+  const n = l.length, xs = l.map(([, , p]) => Math.log(p)), ys = l.map(([, s]) => s);
+  const mx = n ? xs.reduce((a, b) => a + b, 0) / n : Math.log(15), my = n ? ys.reduce((a, b) => a + b, 0) / n : 7;
+  let sxx = 0, sxy = 0; for (let i = 0; i < n; i++) { sxx += (xs[i] - mx) ** 2; sxy += (xs[i] - mx) * (ys[i] - my) }
+  const bd = n >= 6 && sxx > .5 ? Math.max(.2, Math.min(2.2, sxy / sxx)) : .9;
+  const b = (bd * n + .9 * 8) / (n + 8);                // de partida: cada vez que el precio se duplica, unos 0,6 puntos más
+  const a = n ? my - b * mx : 6 - .9 * Math.log(10);
+  return { l, exp: p => Math.max(0, Math.min(10, a + b * Math.log(p))), n };
+}
+const sgn = v => { const r = Math.round(v * 10) / 10; return r === 0 ? '±0' : (r > 0 ? '+' : '−') + num(Math.abs(r)) };
+function renderValue() {
+  const who = st.rk, m = valueModel(who), nm = who === 'both' ? 'vuestra media' : 'la nota de ' + P[who];
+  if (!m.l.length) return `<p class="empty">${who === 'both' ? 'Aún no hay vinos puntuados' : P[who] + ' aún no ha puntuado ningún vino'}. En cuanto haya notas, aquí saldrán las mejores compras.</p>`;
+  const l = m.l.map(([w, s, p]) => ({ w, s, p, pi: priceInfo(w), d: s - m.exp(p) })).sort((a, b) => b.d - a.d || a.p - b.p);
+  const tag = d => d >= 1.5 ? 'Una ganga' : d >= .7 ? 'Muy buena compra' : d >= .2 ? 'Buena compra' : d > -.2 ? 'Lo que vale' : d > -.8 ? 'Algo caro' : 'Caro para lo que es';
+  const item = (o, i) => `<button class="rk vq${i < 3 && o.d > 0 ? ' top' + (i + 1) : ''}" data-id="${esc(o.w.id)}"><span class="n">${i + 1}</span>${pic(o.w, 'xs')}<span><span class="nm">${esc(o.w.n)}</span><span class="mt">${esc(o.w.b)} · <b class="eu">${esc(ptxt(o.pi))}</b> · nota ${num(Math.round(o.s * 10) / 10)}</span><span class="vtag ${o.d >= .2 ? 'up' : o.d <= -.2 ? 'dn' : ''}">${tag(o.d)}</span></span><span class="sv vd ${o.d >= 0 ? 'up' : 'dn'}">${sgn(o.d)}</span></button>`;
+  const good = l.filter(o => o.d > -.2), bad = l.filter(o => o.d <= -.2).reverse().slice(0, 5);
+  // gangas por probar: los que aún no ha probado, con la nota prevista
+  const whos = who === 'both' ? ['hernan', 'baron'] : [who];
+  const cand = all().filter(w => whos.every(k => !rt(w.id, k)) && priceOf(w) > 0).map(w => {
+    const ps = whos.map(k => predC(w, k)); if (ps.some(x => !x)) return null;
+    const v = ps.reduce((a, x) => a + x.v, 0) / ps.length, p = priceOf(w);
+    return { w, v, p, pi: priceInfo(w), d: v - m.exp(p), c: ps.every(x => x.conf !== 'baja') };
+  }).filter(o => o && o.c && o.d > .3).sort((a, b) => b.d - a.d);
+  const gp = [], sb = new Set(); for (const o of cand) { const k = norm(o.w.b); if (sb.has(k)) continue; sb.add(k); gp.push(o); if (gp.length === 6) break }
+  return `<p class="rkhelp">Compara ${nm} con lo que «tocaría» por el precio de la botella, según vuestras propias notas${m.n < 6 ? ' (con pocos vinos aún, es orientativo)' : ''}. <b>+1</b> = un punto mejor de lo que cuesta. Si no habéis puesto precio, se usa el orientativo de tienda (≈).</p>
+    <h3 class="vh">Las mejores compras</h3>${good.length ? good.slice(0, 25).map(item).join('') : '<p class="empty">Ninguno sale bien de precio todavía.</p>'}
+    ${gp.length ? `<h3 class="vh">Gangas por probar</h3><p class="rkhelp">Aún sin probar${who === 'both' ? ' por ninguno de los dos' : ''}: la nota que ${who === 'both' ? 'os' : who === me ? 'te' : 'le'} pondría${who === 'both' ? 'is' : ''} según ${who === 'both' ? 'vuestros' : who === me ? 'tus' : 'sus'} gustos, frente a su precio.</p>` + gp.map((o, i) => `<button class="rk vq" data-id="${esc(o.w.id)}"><span class="n">${i + 1}</span>${pic(o.w, 'xs')}<span><span class="nm">${esc(o.w.n)}</span><span class="mt">${esc(o.w.b)} · <b class="eu">${esc(ptxt(o.pi))}</b> · nota prevista ≈ ${pTxt(o.v)}</span><span class="vtag up">Por probar</span></span><span class="sv vd up">${sgn(o.d)}</span></button>`).join('') : ''}
+    ${bad.length ? `<h3 class="vh">Los que menos valen lo que cuestan</h3>` + bad.map(item).join('') : ''}`;
+}
 
 /* ---------- bodegas ---------- */
 const bodPic = b => BG[bslug(b)] || BG0[bslug(b)] || '';
@@ -983,6 +1026,7 @@ function penSet(k, ref, on, extra) {
 }
 function refreshPen() {
   if (st.tab === 'pendientes') renderPend();
+  if (st.tab === 'planes') renderPlan();
   if (st.open && $('#sheet').open) renderWant();
   if (bodOpen && $('#bod').open) renderBodPend();
 }
@@ -1190,18 +1234,18 @@ $('#backup')?.addEventListener('click', async () => {
 /* ---------- vista ---------- */
 function render() {
   document.documentElement.dataset.tab = st.tab;
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', st.tab === 'blancos' ? '#4d380b' : st.tab === 'rosados' ? '#5a1a2e' : ['ranking', 'todos', 'probados', 'bodegas', 'pendientes'].includes(st.tab) ? '#4c1a15' : '#3f0a1b');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', st.tab === 'blancos' ? '#4d380b' : st.tab === 'rosados' ? '#5a1a2e' : ['ranking', 'todos', 'probados', 'bodegas', 'pendientes', 'planes'].includes(st.tab) ? '#4c1a15' : '#3f0a1b');
   const rk = st.tab === 'ranking';
   document.querySelectorAll('#tabs a').forEach(a => { if (a.getAttribute('href') === '#' + st.tab) { a.setAttribute('aria-current', 'page'); const t = $('#tabs'); t.scrollTo({ left: a.offsetLeft - (t.clientWidth - a.offsetWidth) / 2, behavior: 'smooth' }) } else a.removeAttribute('aria-current') });
-  const bv = st.tab === 'bodegas', pv2 = st.tab === 'pendientes';
-  $('#browse').hidden = rk || bv || pv2; $('#rank').hidden = !rk; $('#bods').hidden = !bv; if ($('#pend')) $('#pend').hidden = !pv2;
-  if (rk) renderRank(); else if (bv) renderBods(); else if (pv2) renderPend(); else { renderChips(); renderList() }
+  const bv = st.tab === 'bodegas', pv2 = st.tab === 'pendientes', pl = st.tab === 'planes';
+  $('#browse').hidden = rk || bv || pv2 || pl; $('#rank').hidden = !rk; $('#bods').hidden = !bv; if ($('#pend')) $('#pend').hidden = !pv2; if ($('#plan')) $('#plan').hidden = !pl;
+  if (rk) renderRank(); else if (bv) renderBods(); else if (pv2) renderPend(); else if (pl) renderPlan(); else { renderChips(); renderList() }
 }
 function fromHash() {
   const h = location.hash.slice(1); const t = TABS.includes(h) ? h : 'rioja', ch = t !== st.tab;
   if (ch) { st.tab = t; st.sub = 'all' }
   render();
-  if (ch) { const v = t === 'ranking' ? $('#rank') : t === 'bodegas' ? $('#blist') : t === 'pendientes' ? $('#pend') : $('#list'); if (v) { v.classList.remove('fade'); void v.offsetWidth; v.classList.add('fade') } }
+  if (ch) { const v = t === 'ranking' ? $('#rank') : t === 'bodegas' ? $('#blist') : t === 'pendientes' ? $('#pend') : t === 'planes' ? $('#plan') : $('#list'); if (v) { v.classList.remove('fade'); void v.offsetWidth; v.classList.add('fade') } }
 }
 addEventListener('hashchange', () => { fromHash(); scrollTo(0, 0) });
 let qt; $('#q').addEventListener('input', e => { clearTimeout(qt); qt = setTimeout(() => { st.q = e.target.value; renderList() }, 120) });
@@ -1817,6 +1861,193 @@ function refresh() {
   if (st.open && $('#sheet').open) { renderOther(); markDirty(); if (!pe.edit) renderPerf(); renderAna(); { const h = $('#hpr'), w = byId(st.open); if (h && w) h.innerHTML = hprHtml(w) } if (!sf.open) renderSit(); if (document.activeElement?.id !== 'wantn') renderWant() }
 }
 
+/* ---------- planes: «Qué abro hoy» y «Ruta de bodegas» ---------- */
+const plan = { k: store.get('vino.plan') === 'ruta' ? 'ruta' : 'hoy' };
+const jget = (k, d) => { try { return { ...d, ...JSON.parse(store.get(k) || '{}') } } catch { return { ...d } } };
+const qo = jget('vino.qo', { dish: 'carne', who: 'both', max: 0, nuevos: true });
+const ru = jget('vino.ruta', { from: 'Palencia', lat: 42.010, lng: -4.528, h: 2, col: 'all', zona: 'all', pend: false });
+ru.sel = []; ru.busy = false;
+const saveQo = () => store.set('vino.qo', JSON.stringify(qo));
+const saveRu = () => { const { sel, busy, ...o } = ru; store.set('vino.ruta', JSON.stringify(o)) };
+// Cada plato: qué color le va (0 a 1), cómo tiene que ser el vino (0-100) y qué toques le van bien
+const PLATOS = [
+  ['carne', '🥩', 'Carne roja', { T: 1, R: .15 }, { cuerpo: 75, tanino: 65, acidez: 50 }, ['negra', 'madera', 'esp', 'tierra']],
+  ['cordero', '🍖', 'Cordero o lechazo', { T: 1, R: .2 }, { cuerpo: 65, tanino: 55, acidez: 55 }, ['roja', 'tierra', 'esp', 'madera']],
+  ['cerdo', '🥓', 'Cerdo e ibéricos', { T: 1, R: .6, B: .3 }, { cuerpo: 55, tanino: 45, acidez: 55 }, ['roja', 'esp', 'madera']],
+  ['aves', '🍗', 'Pollo y aves', { T: .7, R: .85, B: .8 }, { cuerpo: 45, tanino: 30, acidez: 58 }, ['roja', 'blanca', 'flor']],
+  ['pescado', '🐟', 'Pescado blanco', { B: 1, R: .4 }, { cuerpo: 35, acidez: 72, dulce: 10 }, ['citr', 'blanca', 'tierra', 'verde']],
+  ['marisco', '🦐', 'Marisco', { B: 1, R: .3 }, { cuerpo: 30, acidez: 78, dulce: 8 }, ['citr', 'tierra', 'verde']],
+  ['azul', '🍣', 'Atún, salmón o sushi', { B: .85, R: 1, T: .35 }, { cuerpo: 45, tanino: 25, acidez: 66 }, ['citr', 'roja', 'blanca']],
+  ['arroz', '🥘', 'Arroz o paella', { B: .8, R: 1, T: .5 }, { cuerpo: 45, tanino: 30, acidez: 62 }, ['roja', 'blanca', 'citr', 'verde']],
+  ['pasta', '🍝', 'Pasta o pizza', { T: .9, R: .8, B: .5 }, { cuerpo: 50, tanino: 40, acidez: 62 }, ['roja', 'esp', 'verde']],
+  ['curado', '🧀', 'Queso curado', { T: 1, B: .35, R: .1 }, { cuerpo: 70, tanino: 55, acidez: 50 }, ['negra', 'madera', 'seco', 'tierra']],
+  ['suave', '🐐', 'Queso suave o de cabra', { B: 1, R: .6, T: .3 }, { cuerpo: 40, acidez: 70 }, ['citr', 'blanca', 'verde']],
+  ['guiso', '🍲', 'Guiso o legumbre', { T: 1, R: .4, B: .1 }, { cuerpo: 65, tanino: 55, acidez: 52 }, ['negra', 'esp', 'tierra']],
+  ['caza', '🦌', 'Caza', { T: 1 }, { cuerpo: 80, tanino: 65, acidez: 52 }, ['negra', 'tierra', 'esp', 'madera']],
+  ['picoteo', '🫒', 'Picoteo o aperitivo', { B: .9, R: 1, T: .6 }, { cuerpo: 35, tanino: 25, acidez: 68 }, ['citr', 'roja', 'blanca', 'seco']],
+  ['postre', '🍰', 'Postre', { B: 1, R: .6, T: .3 }, { dulce: 70, acidez: 55 }, ['blanca', 'seco', 'madera']]
+].map(([k, ico, n, col, t, f]) => ({ k, ico, n, col, t, f }));
+const FAMN = { roja: 'fruta roja', negra: 'fruta negra', citr: 'cítricos', blanca: 'fruta blanca', flor: 'flores', madera: 'madera', esp: 'especias', tierra: 'mineral', verde: 'hierbas', seco: 'frutos secos' };
+function pairFit(w, d) {
+  const cw = d.col[w.c] || 0; if (!cw) return null;
+  const p = profOf(w); let s = 0, n = 0;
+  for (const [k, t] of Object.entries(d.t)) { const v = p[k]; if (typeof v === 'number') { s += Math.abs(v - t); n++ } }
+  const df = n ? Math.max(0, 1 - s / n / 40) : .5;
+  const fs = new Set((p.notas || []).map(famOf)), fm = d.f.filter(f => fs.has(f));
+  return { v: cw * (.65 * df + .35 * Math.min(1, fm.length / 2)), fm, p };
+}
+const styleTxt = (w, p) => {
+  const c = { T: 'Tinto', B: 'Blanco', R: 'Rosado' }[w.c] || 'Vino', cu = p.cuerpo;
+  return c + (cu >= 66 ? ' con mucho cuerpo' : cu >= 48 ? (w.c === 'T' ? ' de cuerpo medio' : ' con cuerpo') : ' ligero') + (p.acidez >= 70 ? ' y fresco' : '') + (p.dulce >= 50 ? ' y dulce' : '');
+};
+function openToday() {
+  const d = PLATOS.find(x => x.k === qo.dish) || PLATOS[0], whos = qo.who === 'both' ? ['hernan', 'baron'] : [qo.who];
+  const out = [];
+  for (const w of all()) {
+    const pr = priceOf(w); if (qo.max && !(pr > 0 && pr <= qo.max)) continue;
+    const real = whos.map(k => rt(w.id, k)?.s ?? null);
+    if (!qo.nuevos && real.every(x => x == null)) continue;
+    const pf = pairFit(w, d); if (!pf || pf.v < .3) continue;
+    const vs = whos.map((k, i) => real[i] ?? predC(w, k)?.v ?? null), ok = vs.filter(x => x != null);
+    const e = ok.length ? ok.reduce((a, b) => a + b, 0) / ok.length : 6.5;
+    out.push({ w, e, real: real.every(x => x != null), some: real.some(x => x != null), pf, pi: priceInfo(w), sc: .55 * e / 10 + .45 * pf.v });
+  }
+  out.sort((a, b) => b.sc - a.sc);
+  const pick = [], nb = new Map();
+  for (const o of out) { const k = norm(o.w.b); if ((nb.get(k) || 0) >= 2) continue; nb.set(k, (nb.get(k) || 0) + 1); pick.push(o); if (pick.length === 8) break }
+  return { d, pick, total: out.length };
+}
+function renderHoy() {
+  const { d, pick } = openToday(), os = qo.who === 'both', yo = qo.who === me;
+  const enj = o => o.real ? `<span class="chp ok">${os ? 'Os gustó' : yo ? 'Te gustó' : 'Le gustó'} · ${num(Math.round(o.e * 10) / 10)}</span>`
+    : `<span class="chp">${o.some ? 'Nota' : 'Sin probar · nota prevista'} ≈ ${pTxt(o.e)}</span>`;
+  const items = pick.map((o, i) => `<button class="rk qo${i === 0 ? ' top1' : ''}" data-id="${esc(o.w.id)}"><span class="n">${i + 1}</span>${pic(o.w, 'xs')}<span><span class="nm">${esc(o.w.n)}</span><span class="mt">${esc(o.w.b)} · ${esc(o.w.r)}${o.pi ? ` · <b class="eu">${esc(ptxt(o.pi))}</b>` : ''}</span>
+    <span class="chs">${enj(o)}<span class="chp">${esc(styleTxt(o.w, o.pf.p))}</span>${o.pf.fm.slice(0, 2).map(f => `<span class="tq ${f}">${esc(FAMN[f])}</span>`).join('')}</span></span><span class="sv qpct">${Math.round(o.sc * 100)}<small>%</small></span></button>`).join('');
+  return `<p class="rkhelp">Elige qué vais a comer y cuánto queréis gastar: os saco los vinos de la lista que mejor le van al plato y más os pueden gustar.</p>
+    <div class="dish">${PLATOS.map(x => `<button data-dish="${x.k}" aria-pressed="${x.k === d.k}"><span aria-hidden="true">${x.ico}</span>${esc(x.n)}</button>`).join('')}</div>
+    <div class="qrow"><span class="ql">Para</span><div class="chips">${[['both', 'Los dos'], ['hernan', 'Hernán'], ['baron', 'Baron']].map(([k, t]) => `<button data-qw="${k}" aria-pressed="${qo.who === k}">${t}</button>`).join('')}</div></div>
+    <div class="qrow"><span class="ql">Hasta</span><div class="chips">${[[10, '10 €'], [15, '15 €'], [20, '20 €'], [30, '30 €'], [50, '50 €'], [0, 'Sin límite']].map(([k, t]) => `<button data-qm="${k}" aria-pressed="${qo.max === k}">${t}</button>`).join('')}</div></div>
+    <label class="qtog"><input type="checkbox" id="qnew" ${qo.nuevos ? 'checked' : ''}> Incluir vinos que aún no ${os ? 'habéis' : yo ? 'has' : 'ha'} probado</label>
+    <h3 class="vh">${esc(d.ico + ' ' + d.n)}: lo mejor para hoy</h3>
+    ${items || `<p class="empty">No hay vinos que encajen${qo.max ? ' por ese precio' : ''}. Prueba a subir el presupuesto${qo.nuevos ? '' : ' o incluye los que no habéis probado'}.</p>`}
+    ${d.k === 'postre' ? '<small class="anaf">En la lista casi no hay vinos dulces: estos son los que mejor aguantan un postre.</small>' : ''}
+    <small class="anaf">El % mezcla lo bien que va con el plato (color, cuerpo, tanino, acidez y toques) y lo que ${os ? 'os' : yo ? 'te' : 'le'} va a gustar según ${os ? 'vuestras' : yo ? 'tus' : 'sus'} notas. Precios con ≈: orientativos de tienda.</small>`;
+}
+
+/* Ruta de bodegas: desde dónde salís, cuánto tiempo de coche como mucho, tipo de vino, D.O. y, si queréis, solo las de Pendientes.
+   Las bodegas tienen la ubicación aproximada de su pueblo (ubic.json) y el tiempo es una estimación por carretera. */
+let UB = null, ubP = null;
+const loadUbic = () => ubP || (ubP = fetch('ubic.json').then(r => { if (!r.ok) throw 0; return r.json() }).then(j => { UB = j; return j }).catch(e => { ubP = null; throw e }));
+const hav = (a, b) => { const r = Math.PI / 180, dl = (b[0] - a[0]) * r, dn = (b[1] - a[1]) * r, x = Math.sin(dl / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dn / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)) };
+const isl = p => p[0] < 30; // Canarias
+const drive = (a, b) => isl(a) !== isl(b) ? Infinity : Math.round(hav(a, b) * 1.25 / 75 * 60 + 8);
+const hm = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''}`;
+function ruStops() {
+  const g = new Map();
+  for (const w of all()) { const k = w.b + '|' + w.r; (g.get(k) || g.set(k, { k, b: w.b, r: w.r, ws: [] }).get(k)).ws.push(w) }
+  const pB = new Set(penBods().filter(o => !o.done).map(o => o.b)), pW = new Set(penWines().filter(o => !o.done).map(o => o.w.id));
+  const o0 = [ru.lat, ru.lng], out = []; let sin = 0, lejos = 0;
+  for (const o of g.values()) {
+    if (ru.zona !== 'all' && o.r !== ru.zona) continue;
+    const ws = o.ws.filter(w => ru.col === 'all' || w.c === ru.col); if (!ws.length) continue;
+    const pb = pB.has(o.b), pv = ws.filter(w => pW.has(w.id)); if (ru.pend && !pb && !pv.length) continue;
+    const town = UB.b[o.k], pos = town && UB.t[town]; if (!pos) { sin++; continue }
+    const t = drive(o0, pos); if (ru.h && t > ru.h * 60) { lejos++; continue }
+    const sc = ws.map(w => avg(w.id)).filter(x => x != null);
+    out.push({ ...o, ws, town, pos, t, pb, pv, sc: sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : null, ns: sc.length });
+  }
+  out.sort((a, b) => a.t - b.t || a.b.localeCompare(b.b, 'es'));
+  return { l: out, sin, lejos };
+}
+function ruOrder(l) { // vecino más cercano desde el punto de salida
+  let cur = [ru.lat, ru.lng], left = l.slice(), out = [], tot = 0;
+  while (left.length) { let bi = 0, bt = Infinity; left.forEach((o, i) => { const t = drive(cur, o.pos); if (t < bt) { bt = t; bi = i } }); const o = left.splice(bi, 1)[0]; out.push({ ...o, leg: bt }); tot += bt; cur = o.pos }
+  return { out, tot };
+}
+function renderRuta() {
+  if (!UB) { loadUbic().then(() => { if (st.tab === 'planes' && plan.k === 'ruta') renderPlan() }, () => { const e = $('#rutab'); if (e) e.innerHTML = '<p class="empty">No se han podido cargar las ubicaciones. Revisa la conexión y vuelve a entrar.</p>' }); return '<div id="rutab"><p class="empty">Cargando bodegas…</p></div>' }
+  const zs = {}; all().forEach(w => { if (UB.b[w.b + '|' + w.r]) zs[w.r] = (zs[w.r] || 0) + 1 });
+  const zl = Object.keys(zs).sort((a, b) => zs[b] - zs[a] || a.localeCompare(b, 'es'));
+  if (ru.zona !== 'all' && !zs[ru.zona]) ru.zona = 'all';
+  const { l, sin, lejos } = ruStops(), keys = new Set(l.map(o => o.k));
+  ru.sel = ru.sel.filter(k => keys.has(k));
+  const sel = l.filter(o => ru.sel.includes(o.k)), rt0 = sel.length ? ruOrder(sel) : null;
+  const cities = [...new Set([...Object.keys(UB.c), ...Object.keys(UB.t)])].sort((a, b) => a.localeCompare(b, 'es'));
+  const ord = new Map((rt0?.out || []).map((o, i) => [o.k, i + 1]));
+  const stop = o => { const on = ord.has(o.k);
+    return `<div class="rstop${on ? ' on' : ''}"><button class="rchk" data-rsel="${esc(o.k)}" aria-pressed="${on}" aria-label="${on ? 'Quitar de' : 'Añadir a'} la ruta: ${esc(o.b)}">${on ? ord.get(o.k) : '+'}</button>
+      <button class="rbod" data-bod="${esc(o.b)}">${bodThumb(o.b)}<span><span class="nm">${esc(o.b)}${o.pb || o.pv.length ? ' <span class="rpen" title="En Pendientes">★</span>' : ''}</span><span class="mt">${esc(o.town)} · ${esc(o.r)} · ${o.ws.length} ${o.ws.length === 1 ? 'vino' : 'vinos'}${o.ns ? ` · media ${num(Math.round(o.sc * 10) / 10)}` : ''}</span>${o.pv.length ? `<span class="mt rpv">Por probar: ${esc(o.pv.slice(0, 2).map(w => w.n).join(', '))}</span>` : ''}</span></button>
+      <span class="rt"><b>≈ ${hm(o.t)}</b><a href="${esc(mapsUrl({ b: o.b, zone: o.r }, 1))}" target="_blank" rel="noopener">Cómo llegar</a></span></div>` };
+  let link = '';
+  if (rt0) {
+    const q = o => mapQ({ b: o.b, zone: o.r }), o = rt0.out, last = o[o.length - 1];
+    link = 'https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=' + encodeURIComponent(ru.lat + ',' + ru.lng) + '&destination=' + encodeURIComponent(q(last)) + (o.length > 1 ? '&waypoints=' + encodeURIComponent(o.slice(0, -1).map(q).join('|')) : '');
+  }
+  return `<div id="rutab"><p class="rkhelp">Dime desde dónde salís y qué buscáis: te enseño las bodegas que os pillan y os monto la ruta en Google Maps.</p>
+    <form class="rfrom" id="ruff"><label class="ql" for="ruf">Salgo desde</label><div class="rfi"><input id="ruf" list="rufl" autocomplete="off" enterkeyhint="search" value="${esc(ru.from)}" placeholder="Ciudad o pueblo"><datalist id="rufl">${cities.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
+      <button class="ghost sm" type="submit">${ru.busy ? 'Buscando…' : 'Buscar'}</button><button class="ghost sm" type="button" data-geo="1" aria-label="Usar mi ubicación">📍</button></div></form>
+    <div class="qrow"><span class="ql">Como mucho</span><div class="chips">${[[1, '1 h'], [1.5, '1 h 30'], [2, '2 h'], [3, '3 h'], [4, '4 h'], [0, 'Sin límite']].map(([k, t]) => `<button data-rh="${k}" aria-pressed="${ru.h === k}">${t}</button>`).join('')}</div></div>
+    <div class="qrow"><span class="ql">Vino</span><div class="chips">${[['all', 'Todos'], ['T', 'Tintos'], ['B', 'Blancos'], ['R', 'Rosados']].map(([k, t]) => `<button data-rc="${k}" aria-pressed="${ru.col === k}">${t}</button>`).join('')}</div></div>
+    <div class="qrow"><label class="ql" for="rzo">D.O.</label><select id="rzo"><option value="all">Todas</option>${zl.map(z => `<option value="${esc(z)}"${ru.zona === z ? ' selected' : ''}>${esc(z)}</option>`).join('')}</select></div>
+    <label class="qtog"><input type="checkbox" id="rpend" ${ru.pend ? 'checked' : ''}> Solo las de Pendientes <small>(bodegas por visitar y bodegas de vinos por probar)</small></label>
+    ${rt0 ? `<div class="rplan"><b>Vuestra ruta · ${rt0.out.length} ${rt0.out.length === 1 ? 'parada' : 'paradas'}</b><ol>${rt0.out.map(o => `<li>${esc(o.b)} <small>${esc(o.town)} · ≈ ${hm(o.leg)}</small></li>`).join('')}</ol>
+      <small>≈ ${hm(rt0.tot)} de coche desde ${esc(ru.from)} hasta la última (sin contar la vuelta).</small>
+      <div class="acts"><a class="btn" href="${esc(link)}" target="_blank" rel="noopener">Abrir en Google Maps</a><button class="ghost" data-rclr="1">Vaciar</button></div></div>` : ''}
+    <h3 class="vh">${l.length} ${l.length === 1 ? 'bodega' : 'bodegas'} a ${ru.h ? 'menos de ' + hm(ru.h * 60) : 'cualquier distancia'} de ${esc(ru.from)}</h3>
+    ${l.length ? `<p class="rkhelp">Toca el <b>+</b> para meterlas en la ruta (hasta 10).</p>` + l.map(stop).join('') : `<p class="empty">No hay bodegas con esos filtros${lejos ? `. Hay ${lejos} más lejos: prueba a subir el tiempo` : ''}.</p>`}
+    <small class="anaf">Tiempos aproximados por carretera, calculados con el pueblo de cada bodega. Antes de ir, mirad en Google Maps el tiempo real y si hacen visitas (casi todas piden reserva).${sin ? ` ${sin} ${sin === 1 ? 'bodega añadida por vosotros no tiene' : 'bodegas añadidas por vosotros no tienen'} ubicación y no salen.` : ''}</small></div>`;
+}
+function renderPlan() {
+  const box = $('#plan'); if (!box) return;
+  const seg = `<div class="rkseg rkt pseg" role="tablist"><button role="tab" data-pk2="hoy" aria-selected="${plan.k === 'hoy'}">🍽️ Qué abro hoy</button><button role="tab" data-pk2="ruta" aria-selected="${plan.k === 'ruta'}">🚗 Ruta de bodegas</button></div>`;
+  const keep = document.activeElement?.id === 'ruf';
+  box.innerHTML = seg + (plan.k === 'ruta' ? renderRuta() : renderHoy());
+  if (keep) $('#ruf')?.focus();
+}
+async function ruGeo(q) {
+  q = q.trim(); if (!q) return;
+  await loadUbic().catch(() => null);
+  const n = norm(q), hit = UB && [...Object.entries(UB.c), ...Object.entries(UB.t)].find(([k]) => norm(k) === n);
+  if (hit) { Object.assign(ru, { from: hit[0], lat: hit[1][0], lng: hit[1][1] }); ru.sel = []; saveRu(); renderPlan(); return }
+  ru.busy = true; renderPlan();
+  try {
+    const r = await fetch('https://photon.komoot.io/api/?limit=1&lang=es&bbox=-18.5,27.4,4.6,44&q=' + encodeURIComponent(q)); if (!r.ok) throw 0;
+    const f = (await r.json()).features?.[0]; if (!f) throw 1;
+    const [lng, lat] = f.geometry.coordinates, p = f.properties || {};
+    Object.assign(ru, { from: p.name || q, lat: Math.round(lat * 1e4) / 1e4, lng: Math.round(lng * 1e4) / 1e4 }); ru.sel = []; saveRu();
+  } catch (e) { toast(e === 1 ? 'No encuentro ese sitio. Prueba con el nombre del pueblo o la ciudad.' : 'No se ha podido buscar. Revisa la conexión.') }
+  ru.busy = false; renderPlan();
+}
+$('#plan')?.addEventListener('click', e => {
+  const t = e.target.closest('button,a'); if (!t || t.tagName === 'A') return;
+  const d = t.dataset;
+  if (d.pk2) { plan.k = d.pk2; store.set('vino.plan', plan.k); renderPlan(); return }
+  if (d.dish) { qo.dish = d.dish; saveQo(); renderPlan(); return }
+  if (d.qw) { qo.who = d.qw; saveQo(); renderPlan(); return }
+  if (d.qm != null) { qo.max = +d.qm; saveQo(); renderPlan(); return }
+  if (d.rh != null) { ru.h = +d.rh; saveRu(); renderPlan(); return }
+  if (d.rc) { ru.col = d.rc; saveRu(); renderPlan(); return }
+  if (d.rclr) { ru.sel = []; renderPlan(); return }
+  if (d.rsel) { const i = ru.sel.indexOf(d.rsel); if (i >= 0) ru.sel.splice(i, 1); else if (ru.sel.length >= 10) { toast('Como mucho 10 paradas (es lo que deja Google Maps)'); return } else ru.sel.push(d.rsel); renderPlan(); return }
+  if (d.geo) {
+    if (!navigator.geolocation) { toast('Este dispositivo no deja usar la ubicación'); return }
+    toast('Buscando dónde estás…');
+    navigator.geolocation.getCurrentPosition(p => { Object.assign(ru, { from: 'Mi ubicación', lat: Math.round(p.coords.latitude * 1e4) / 1e4, lng: Math.round(p.coords.longitude * 1e4) / 1e4 }); ru.sel = []; saveRu(); renderPlan() },
+      () => toast('No se ha podido saber tu ubicación'), { enableHighAccuracy: false, timeout: 12000, maximumAge: 300000 });
+    return;
+  }
+  if (d.bod) { openBod(d.bod); return }
+  if (d.id) openSheet(d.id);
+});
+$('#plan')?.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'qnew') { qo.nuevos = t.checked; saveQo(); renderPlan() }
+  else if (t.id === 'rpend') { ru.pend = t.checked; saveRu(); renderPlan() }
+  else if (t.id === 'rzo') { ru.zona = t.value; saveRu(); renderPlan() }
+  else if (t.id === 'ruf' && UB) { const n = norm(t.value); if ([...Object.keys(UB.c), ...Object.keys(UB.t)].some(k => norm(k) === n)) ruGeo(t.value) }
+});
+$('#plan')?.addEventListener('submit', e => { if (e.target.id === 'ruff') { e.preventDefault(); ruGeo($('#ruf').value) } });
+
 /* ---------- sumiller (chat) ---------- */
 const CH = { busy: false, log: [] };
 const chKey = () => 'vino.chat.' + (me || 'anon');
@@ -2232,7 +2463,7 @@ for (const d of ['#sheet', '#add', '#pv', '#login', '#adm', '#chat', '#bod', '#s
 
 /* ---------- arranque ---------- */
 async function start() {
-  st.rkt = store.get('vino.rkt') === 'bodegas' ? 'bodegas' : 'vinos';
+  st.rkt = ['bodegas', 'calidad'].includes(store.get('vino.rkt')) ? store.get('vino.rkt') : 'vinos';
   st.filt = store.get('vino.filt') || 'all'; st.sort = store.get('vino.sort') || 'bodega';
   $('#filt').value = st.filt; $('#sort').value = st.sort;
   if (!$('#filt').value) { st.filt = 'all'; $('#filt').value = 'all' }

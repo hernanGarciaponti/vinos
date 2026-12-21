@@ -69,9 +69,10 @@ async function gen(env, model, body, stream) {
   });
   let b = NOTHINK.has(model) ? strip(body) : body;
   let r = await send(b);
+  // Si Google rechaza la petición (400) y llevaba lo de «no pensar», se repite sin ello: algunos modelos nuevos no lo admiten
   if (r.status === 400 && b.generationConfig?.thinkingConfig) {
     const d = await r.clone().json().catch(() => ({}));
-    if (/think/i.test(d?.error?.message || '')) { NOTHINK.add(model); r = await send(strip(b)) }
+    if (!/API key/i.test(d?.error?.message || '')) { const r2 = await send(strip(b)); if (r2.ok || r2.status !== 400) NOTHINK.add(model); r = r2 }
   }
   return r;
 }
@@ -122,10 +123,10 @@ async function ask(env, input) {
         if (!search) res.text += model === GEMMA ? '\n\n(Se ha acabado el cupo gratis de Gemini por ahora: te contesta un modelo más sencillo y sin buscar en internet.)' : '\n\n(Esta vez no he podido buscar en internet: el cupo gratis de búsquedas está agotado o falló. Respondo con lo que sé.)';
         return res;
       } catch (e) {
-        if (model === GEMMA) { if (e.status !== 404 && last?.status !== 429) last = e; continue }
+        if (model === GEMMA) { if (e.status !== 404 && last?.status !== 429 && last?.status !== 400) last = e; continue }
         last = e;
         if (e.status === 404) break;
-        if (e.status === 400 || e.status === 401 || e.status === 403) throw e;
+        if (e.status === 401 || e.status === 403 || (e.status === 400 && /API key/i.test(e.message))) throw e;
       }
     }
     if (last?.status !== 404 || discovered) break;
@@ -150,10 +151,10 @@ async function askStream(env, o, input) {
         const d = await r.json().catch(() => ({}));
         const e = new Error(d?.error?.message || 'HTTP ' + r.status); e.status = r.status; e.q = quota(d); throw e;
       } catch (e) {
-        if (model === GEMMA) { if (e.status !== 404 && last?.status !== 429) last = e; continue }
+        if (model === GEMMA) { if (e.status !== 404 && last?.status !== 429 && last?.status !== 400) last = e; continue }
         last = e;
         if (e.status === 404) break;
-        if (e.status === 400 || e.status === 401 || e.status === 403) throw e;
+        if (e.status === 401 || e.status === 403 || (e.status === 400 && /API key/i.test(e.message))) throw e;
       }
     }
     if (last?.status !== 404 || discovered) break;
@@ -395,7 +396,7 @@ export default {
       if (e.status === 400 && /API key/i.test(e.message) || e.status === 401 || e.status === 403) return json(o, { error: 'La clave de Gemini no es válida. Revísala en Cloudflare.' }, 502);
       if (e.status === 429) return json(o, { error: cupoTxt(e.q), ...e.q }, 429);
       if (e.message === 'blocked') return json(o, { error: 'Esa pregunta no la puedo contestar. Prueba a formularla de otra forma.' }, 200);
-      return json(o, { error: 'El sumiller no ha podido responder (' + (e.status || 'sin respuesta') + '). Inténtalo de nuevo.' }, 502);
+      return json(o, { error: 'El sumiller no ha podido responder (' + (e.status || 'sin respuesta') + (e.message && e.status ? ': ' + String(e.message).slice(0, 160) : '') + '). Inténtalo de nuevo.' }, 502);
     }
   }
 };
