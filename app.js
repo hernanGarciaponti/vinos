@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v62';
+const APPV = 'v63';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -1941,8 +1941,13 @@ function listen() {
     PAS = s.docs.map(d => { const x = d.data() || {}; if (typeof x.w !== 'string' || !P[x.who] || !Array.isArray(x.s)) return null;
       const st2 = x.s.filter(z => z && typeof z === 'object').map(z => ({ y: typeof z.y === 'string' ? z.y.slice(0, 10) : '', v: [1, 2, 3].includes(z.v) ? z.v : 2, d: typeof z.d === 'string' ? z.d.slice(0, 40) : '', n: typeof z.n === 'string' ? z.n.slice(0, 140) : '', t: typeof z.t === 'number' ? z.t : 0 })).slice(0, 30);
       return st2.length ? { w: ali(x.w), who: x.who, s: st2, t: typeof x.t === 'number' ? x.t : 0 } : null }).filter(Boolean);
-    refreshPas();
-  }, () => { });
+    // lo que ya está en Firebase también queda copiado en el móvil
+    if (me && !s.metadata?.fromCache && !s.metadata?.hasPendingWrites) { const b = pasBk(), on = new Set();
+      for (const x of PAS) if (x.who === me) { on.add(x.w); b[x.w] = { s: x.s, ok: 1 } }
+      for (const [id, o] of Object.entries(b)) if (o?.ok && !on.has(ali(id))) delete b[id];
+      store.set(pasBkKey(), JSON.stringify(b)) }
+    pasSync(); refreshPas();
+  }, e => { console.error(e); pas.err = e?.code || 'error'; PAS = []; pasSync(); refreshPas() });
   api.onSnapshot(api.collection(fs, 'bodinfo'), s => {
     const m = {}; s.docs.forEach(d => { const x = d.data() || {}; try { const j = JSON.parse(typeof x.j === 'string' ? x.j : 'null'); if (j?.info && typeof j.info === 'object') m[d.id] = j } catch { } });
     BI = m; if (st.tab === 'planes') renderPlan(); if (bodOpen && $('#bod').open) renderBodInfo();
@@ -2075,13 +2080,28 @@ let PAS = [];
 const pas = { f: store.get('vino.pasf') || '', q: '', m: store.get('vino.pasm') || 'sel', pg: { sel: 0, all: 0 } };
 const pasOf = (id, who) => PAS.find(x => x.w === id && x.who === who) || null;
 const pasDesc = x => (x?.s || []).map(z => z.n).filter(Boolean).join(' · ');
+// Copia en el móvil de los sellos puestos a mano: si Firebase no los guarda (reglas sin actualizar, sin conexión…), no se pierden
+// y se vuelven a subir solos en cuanto se pueda.
+const pasBkKey = () => 'vino.pasbk.' + me;
+const pasBk = () => { try { return JSON.parse(store.get(pasBkKey()) || '{}') || {} } catch { return {} } };
+// cada sello: { s: lista, ok: 1 si Firebase ya lo tiene }. Solo los que no tiene se vuelven a subir; si uno que ya tenía desaparece,
+// es que se quitó desde otro aparato y aquí también se olvida.
+function pasBkSet(id, l, ok = 0) { if (!me) return; const b = pasBk(); if (l && l.length) b[id] = { s: l, ok }; else delete b[id]; store.set(pasBkKey(), JSON.stringify(b)) }
+const pasUp = (did, d) => api.setDoc(api.doc(fs, 'pasaporte', did), d).then(() => { if (pas.err) { pas.err = ''; refreshPas() } }).catch(e => { pas.err = e?.code || 'error'; refreshPas(); if (e?.code === 'permission-denied') toast('Firebase no deja guardar el pasaporte: hay que actualizar sus reglas'); else fail(e) });
+// tras leer de Firebase: lo que solo está en el móvil se añade a la vista y se vuelve a subir
+function pasSync() {
+  if (!me || !fs) return; const b = pasBk();
+  for (const [id, o] of Object.entries(b)) {
+    const w = ali(id), l = o?.s; if (o?.ok || !Array.isArray(l) || !l.length || PAS.some(x => x.w === w && x.who === me)) continue;
+    const d = { w, who: me, s: l.slice(-30), t: Date.now() }; PAS.push(d); if (!pas.err) pasUp(me + '__' + w, d);
+  }
+}
 function pasSave(id, l) {
   if (!fs || !me) { toast('Primero inicia sesión'); return }
-  const did = me + '__' + id; l = l.slice(-30);
+  const did = me + '__' + id; l = l.slice(-30); pasBkSet(id, l);
   PAS = PAS.filter(x => !(x.w === id && x.who === me));
   if (!l.length) { refreshPas(); api.deleteDoc(api.doc(fs, 'pasaporte', did)).catch(fail); return }
-  const d = { w: id, who: me, s: l, t: Date.now() }; PAS.push(d); refreshPas();
-  api.setDoc(api.doc(fs, 'pasaporte', did), d).catch(e => { if (e?.code === 'permission-denied') toast('Falta actualizar las reglas de Firebase para guardar el pasaporte'); else fail(e) });
+  const d = { w: id, who: me, s: l, t: Date.now() }; PAS.push(d); refreshPas(); pasUp(did, d);
 }
 function refreshPas() {
   // mientras se escribe en el buscador no se repinta la libreta (se cerraría el teclado)
@@ -2128,13 +2148,13 @@ function renderPas() {
   if (pas.jump != null) { pas.pg[mode] = pas.jump; pas.jump = null } else if (keep != null && pas.lastMode === mode && pas.lastWho === who) pas.pg[mode] = keep;
   pas.lastMode = mode; pas.lastWho = who;
   const page = (w, i) => { const o = sm.get(w.id), desc = pasDesc(o?.x);
-    return `<div class="ppw"><section class="ppage${o ? ' on' : ''}" style="--sc:${RCOL(w.r)}">
+    return `<section class="ppage${o ? ' on' : ''}" style="--sc:${RCOL(w.r)}">
       <header><span>Reino de La Cava · Visados</span><b>Nº ${String(NUM.get(w.id) || i).padStart(4, '0')}</b></header>
       <div class="pvz">${esc(w.r)}</div>
       <h4>${esc(w.n)}</h4><p class="pbd">${esc(w.b)}</p><p class="pmt">${COLN[w.c] || ''}${priceInfo(w) ? ' · ' + esc(ptxt(priceInfo(w))) : ''}</p>
       <div class="pst">${o ? sealSvg(w, o, i) : `<div class="pnone"><span>Sin sellar</span>${mine ? `<button type="button" data-pseal="${esc(w.id)}">🛂 Sellar</button>` : ''}</div>`}</div>
       <footer>${o?.r ? `<span class="pnota">nota <b>${num(o.r.s)}</b></span>` : ''}${desc ? `<p class="pdesc">«${esc(desc)}»</p>` : ''}<button type="button" class="popen" data-id="${esc(w.id)}">Ver ficha ›</button></footer>
-    </section></div>` };
+    </section>` };
   const cover = `<div class="ppw"><section class="ppage cover ${K[who]}"><span class="cvk">Reino de La Cava</span>
       <svg class="cvcrest" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="60" cy="60" r="47" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="2 3"/>
         <path d="M44 34h32l-3 22a13 13 0 0 1-26 0z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M60 69v15M49 86h22" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
@@ -2146,17 +2166,19 @@ function renderPas() {
       <span class="cvhint">Desliza para pasar página ›</span></section></div>`;
   const N = ws.length + 1;
   box.innerHTML = `<div class="chips">${['hernan', 'baron'].map(k => `<button data-pf="${k}" aria-pressed="${who === k}">${k === me ? 'Mi pasaporte' : 'El de ' + P[k]}</button>`).join('')}</div>
+    ${pas.err && mine ? `<p class="pwarn">⚠️ ${pas.err === 'permission-denied' ? 'Firebase no deja guardar el pasaporte: hay que pegar las reglas nuevas en la consola de Firebase. Tus sellos están a salvo en este móvil y se subirán solos.' : 'Ahora mismo no se pueden guardar los sellos en la nube. Están a salvo en este móvil y se subirán solos.'}</p>` : ''}
     <div class="pmode" role="tablist"><button data-pm="sel" aria-selected="${mode === 'sel'}">Sellados · ${sm.size}</button><button data-pm="all" aria-selected="${mode === 'all'}">Todos los vinos · ${all().length}</button></div>
-    <div class="pbook" id="pbook">${cover}${ws.map((w, i) => page(w, i + 1)).join('')}${mode === 'sel' && !sm.size ? `<div class="ppw"><section class="ppage"><div class="pnone big"><span>Aún no hay sellos</span><p>${mine ? 'Cada vino que puntúes se sella solo. Y los que probaste hace tiempo, añádelos con «Añadir al pasaporte» en su ficha.' : P[who] + ' aún no tiene sellos.'}</p></div></section></div>` : ''}</div>
+    <div class="pbook" id="pbook">${cover}${ws.map((w, i) => `<div class="ppw" data-pi="${i + 1}"></div>`).join('')}${mode === 'sel' && !sm.size ? `<div class="ppw"><section class="ppage"><div class="pnone big"><span>Aún no hay sellos</span><p>${mine ? 'Cada vino que puntúes se sella solo. Y los que probaste hace tiempo, añádelos con «Añadir al pasaporte» en su ficha.' : P[who] + ' aún no tiene sellos.'}</p></div></section></div>` : ''}</div>
     <div class="pnav"><button type="button" data-pnav="-1" aria-label="Página anterior">‹</button><span id="pcnt">Portada</span><button type="button" data-pnav="1" aria-label="Página siguiente">›</button></div>
     <input type="range" id="prng" min="0" max="${Math.max(0, N - 1)}" step="1" value="0" aria-label="Ir a la página">
     <div class="padd"><input type="search" id="pq" placeholder="Buscar un vino en el pasaporte" autocomplete="off" value="${esc(pas.q)}">
       <div id="pqh">${pasHits(sm, NUM)}</div></div>
     <small class="anaf">Los vinos que puntúas se sellan solos. Los añadidos a mano no cambian el ranking ni las medias.</small>`;
   const b = $('#pbook'), cnt = $('#pcnt'), rg = $('#prng');
-  const upd = () => { if (!b.isConnected || !b.dataset.ok) return; const i = Math.round(b.scrollLeft / Math.max(1, b.clientWidth)); pas.pg[mode] = i; if (cnt) cnt.textContent = i ? `Página ${i} de ${N - 1}` : 'Portada'; if (rg && document.activeElement !== rg) rg.value = i };
+  const fill = c => { for (let k = Math.max(1, c - 2); k <= Math.min(ws.length, c + 3); k++) { const el = b.children[k]; if (el && !el.firstChild) el.innerHTML = page(ws[k - 1], k) } };
+  const upd = () => { if (!b.isConnected || !b.dataset.ok) return; const i = Math.round(b.scrollLeft / Math.max(1, b.clientWidth)); fill(i); pas.pg[mode] = i; if (cnt) cnt.textContent = i ? `Página ${i} de ${N - 1}` : 'Portada'; if (rg && document.activeElement !== rg) rg.value = i };
   b.addEventListener('scroll', () => requestAnimationFrame(upd), { passive: true });
-  const go = pas.pg[mode] || 0; requestAnimationFrame(() => { if (!b.isConnected) return; b.scrollLeft = go * b.clientWidth; b.dataset.ok = '1'; upd() });
+  const go = pas.pg[mode] || 0; fill(go); requestAnimationFrame(() => { if (!b.isConnected) return; b.scrollLeft = go * b.clientWidth; b.dataset.ok = '1'; upd() });
   if (pas.focus) { pas.focus = false; const i = $('#pq'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length) } }
 }
 function pasHits(sm, NUM) {
@@ -3071,10 +3093,12 @@ async function start() {
   render(); renderInstall();
   connect();
   try { const r = await fetch('wines.json'); base = await r.json() }
-  catch (e) { $('#list').innerHTML = '<p class="empty">No se pudo cargar el catálogo. Vuelve a abrir la app.</p>'; return }
+  catch (e) { $('#list').innerHTML = '<p class="empty">No se pudo cargar el catálogo. Vuelve a abrir la app.</p>'; window.__bootEnd?.(); return }
   $('#tot').textContent = `${all().length} vinos`;
   render();
   openFromLink();
+  // fuera la portada cuando ya está todo pintado (y las letras cargadas, sin esperar más de medio segundo)
+  Promise.race([document.fonts?.ready || Promise.resolve(), new Promise(r => setTimeout(r, 500))]).then(() => requestAnimationFrame(() => window.__bootEnd?.()));
 }
 start();
 
