@@ -1,10 +1,10 @@
 // Service worker: permite abrir la app sin conexión.
 // Sube la versión cuando cambien los archivos para limpiar la caché vieja.
-const V = 'vinos-v67';
+const V = 'vinos-v68';
 // El lector de etiquetas pesa (6 MB) y no cambia: se guarda aparte para no bajarlo otra vez en cada versión
 const OCR = 'vinos-lector-1';
 const SHELL = ['./', 'index.html', 'app.js', 'config.js', 'wines.json', 'ubic.json', 'manifest.webmanifest',
-  'vendor/firebase.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+  'vendor/firebase.js', 'vendor/dmserif.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));

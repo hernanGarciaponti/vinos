@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v67';
+const APPV = 'v68';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -1290,12 +1290,13 @@ const MI = {
 };
 function moreRender() {
   const m = $('#morepop'); if (!m) return;
-  m.innerHTML = `<p class="mph">Más</p>` + MORE.map(k => { const [t, ic, sub] = MI[k]; return `<a href="#${k}" role="menuitem"${st.tab === k ? ' aria-current="page"' : ''}><span class="mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic}</svg></span><span class="mtx"><b>${t}</b><small>${esc(sub())}</small></span></a>` }).join('');
+  const h = `<p class="mph">Más</p>` + MORE.map(k => { const [t, ic, sub] = MI[k]; return `<a href="#${k}" role="menuitem"${st.tab === k ? ' aria-current="page"' : ''}><span class="mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic}</svg></span><span class="mtx"><b>${t}</b><small>${esc(sub())}</small></span></a>` }).join('');
+  if (m._h !== h) { m._h = h; m.innerHTML = h }
 }
 function moreMark() { const b = $('#morebtn'); if (b) b.classList.toggle('on', MORE.includes(st.tab)) }
 function moreOpen(v) {
   const m = $('#morepop'), b = $('#morebtn'); if (!m || !b) return;
-  if (v) { moreRender(); const r = b.getBoundingClientRect(); m.style.top = Math.round(r.bottom + 10) + 'px'; m.style.left = Math.round(Math.max(10, r.left)) + 'px'; m.hidden = false; requestAnimationFrame(() => m.classList.add('in')) }
+  if (v) { moreRender(); const r = b.getBoundingClientRect(); m.style.top = Math.round(r.bottom + 10) + 'px'; m.style.left = Math.round(Math.max(10, r.left)) + 'px'; m.hidden = false; void m.offsetWidth; m.classList.add('in') }
   else { m.classList.remove('in'); setTimeout(() => { if (!m.classList.contains('in')) m.hidden = true }, 220) }
   b.setAttribute('aria-expanded', String(!!v));
 }
@@ -2267,18 +2268,28 @@ $('#sheet').addEventListener('change', e => {
 const cx = { a: null, b: null, q: ['', ''] };
 const XIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>';
 function openCmp(a, b) {
-  if (a !== undefined) cx.a = a; if (b !== undefined) cx.b = b; cx.q = ['', ''];
-  const d = $('#cmp'); if (!d.open) d.showModal(); renderCmp(); $('#cmpIn').scrollTop = 0;
+  if (a !== undefined) cx.a = a; if (b !== undefined) cx.b = b; cx.q = ['', '']; cxSug = {};
+  const d = $('#cmp'); if (!d.open) { const l = $('#list'); l.style.setProperty('--lh', l.offsetHeight + 'px'); document.documentElement.classList.add('cmpon'); d.showModal() } renderCmp(); $('#cmpIn').scrollTop = 0;
 }
 const scoreOf = (w, k) => { const r = rt(w.id, k); if (r) return { v: r.s, real: true }; const p = predC(w, k); return p ? { v: p.v, real: false } : null };
+// Resultados de una casilla. Se pintan aparte para que, al escribir, la casilla y el teclado no se toquen
+let cxIx = null, cxSug = {};
+function cxRes(i) {
+  const ws = all(), o = i ? cx.a : cx.b, q = norm(cx.q[i]).trim();
+  if (cxIx?.n !== ws.length) cxIx = { n: ws.length, t: new Map(ws.map(w => [w.id, norm(w.n + ' ' + w.b)])) };
+  let l = [], sug = false;
+  if (q.length > 1) { const k = q.split(/\s+/); for (const w of ws) { if (w.id === o) continue; const t = cxIx.t.get(w.id) ?? norm(w.n + ' ' + w.b); if (k.every(y => t.includes(y))) { l.push(w); if (l.length === 6) break } } if (!l.length) return '<small class="pvw">No está en la lista</small>' }
+  else if (!q && o && byId(o)) {
+    if (cxSug.o !== o) { const w = byId(o), pw = profOf(w); cxSug = { o, l: ws.map(x => taste(w, x, pw)).filter(Boolean).sort((x, y) => y.score - x.score).slice(0, 3).map(t => t.x) } }
+    l = cxSug.l; sug = true;
+  }
+  return l.length ? `<div class="cxhits">${sug ? '<small>Parecidos:</small>' : ''}${l.map(x => `<button data-cxset="${i}" data-w="${esc(x.id)}"><b>${esc(x.n)}</b><small>${esc(x.b)}</small></button>`).join('')}</div>` : '';
+}
 function cmpHtml(inl) {
   const A = cx.a && byId(cx.a), B = cx.b && byId(cx.b), W = [A, B];
   const slot = (w, i, crown) => {
     if (w) { const pi = priceInfo(w); return `<div class="cxh on ${i ? 'b' : 'a'}${crown ? ' crown' : ''}"><span class="cxk">${i ? 'B' : 'A'}</span>${crown ? '<span class="cxcr" aria-label="Os pega más">👑</span>' : ''}<span class="cxph">${pic(w)}</span><span class="cxz">${esc(w.r)}</span><span class="nm">${esc(w.n)}</span><span class="mt">${esc(w.b)}</span>${pi ? `<span class="chp eur">${esc(ptxt(pi))}</span>` : ''}<button class="cxchg" data-cxclr="${i}">Cambiar</button></div>` }
-    const q = norm(cx.q[i]).trim(), hits = q.length > 1 ? all().filter(x => { const t = norm(x.n + ' ' + x.b); return q.split(/\s+/).every(y => t.includes(y)) && x.id !== (i ? cx.a : cx.b) }).slice(0, 6) : [];
-    const other = W[1 - i], sug = !q && other ? (() => { const pw = profOf(other); return all().map(x => taste(other, x, pw)).filter(Boolean).sort((x, y) => y.score - x.score).slice(0, 3).map(t => t.x) })() : [];
-    return `<div class="cxh empty"><span class="cxn">${i ? 'Vino B' : 'Vino A'}</span><input type="search" class="cxq" data-cxq="${i}" placeholder="Nombre o bodega" autocomplete="off" value="${esc(cx.q[i])}"><button class="ghost sm" data-cxscan="${i}">${IC.cam} Foto</button>
-      ${hits.length || sug.length ? `<div class="cxhits">${sug.length ? '<small>Parecidos:</small>' : ''}${(hits.length ? hits : sug).map(x => `<button data-cxset="${i}" data-w="${esc(x.id)}"><b>${esc(x.n)}</b><small>${esc(x.b)}</small></button>`).join('')}</div>` : q.length > 1 ? '<small class="pvw">No está en la lista</small>' : ''}</div>`;
+    return `<div class="cxh empty"><span class="cxn">${i ? 'Vino B' : 'Vino A'}</span><input type="search" class="cxq" data-cxq="${i}" placeholder="Nombre o bodega" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" value="${esc(cx.q[i])}"><button class="ghost sm" data-cxscan="${i}">${IC.cam} Foto</button><div data-cxr="${i}">${cxRes(i)}</div></div>`;
   };
   const head = inl ? '' : `<div class="shh"><div><h2>Comparar</h2><p>Dos vinos, frente a frente</p></div><button type="button" class="x" data-close aria-label="Cerrar">${XIC}</button></div>`;
   const better = (x, y, eps = .15) => x == null || y == null ? -1 : x > y + eps ? 0 : y > x + eps ? 1 : -1;
@@ -2334,7 +2345,7 @@ function cmpHtml(inl) {
 }
 function renderCmp() {
   const keep = document.activeElement?.dataset?.cxq, pos = keep != null ? document.activeElement.selectionStart : 0;
-  if ($('#cmp').open) $('#cmpIn').innerHTML = cmpHtml(false);
+  if ($('#cmp').open) { $('#cmpIn').innerHTML = cmpHtml(false); $('#cmp').classList.toggle('pick', !(cx.a && cx.b)) }
   if (keep != null) { const i = document.querySelector(`[data-cxq="${keep}"]`); if (i) { i.focus(); i.setSelectionRange(pos, pos) } }
 }
 function cmpClick(e) {
@@ -2346,9 +2357,10 @@ function cmpClick(e) {
   if (d.cxopen) { if ($('#cmp').open) $('#cmp').close(); openSheet(d.cxopen); return true }
   return false;
 }
-const cmpInput = e => { const i = e.target.dataset?.cxq; if (i == null) return; cx.q[+i] = e.target.value; renderCmp() };
+const cmpInput = e => { const i = e.target.dataset?.cxq; if (i == null) return; cx.q[+i] = e.target.value; const r = e.target.closest('.cxh')?.querySelector('[data-cxr]'), h = cxRes(+i); if (r && r.dataset.h !== h) { r.innerHTML = h; r.dataset.h = h } };
 $('#cmp')?.addEventListener('click', e => { if (e.target === e.currentTarget || e.target.closest('[data-close]')) { animClose(e.currentTarget); return } cmpClick(e) });
 $('#cmp')?.addEventListener('input', cmpInput);
+$('#cmp')?.addEventListener('close', () => document.documentElement.classList.remove('cmpon'));
 // al escribir en Comparar, sube la casilla arriba del todo para que los resultados queden por encima del teclado
 $('#cmp')?.addEventListener('focusin', e => { if (e.target.dataset?.cxq == null) return; setTimeout(() => { const sh = $('#cmp'), g = e.target.closest('.cxg'); if (sh && g) sh.scrollTo({ top: Math.max(0, g.offsetTop - 8), behavior: 'smooth' }); scrollTo(0, 0) }, 320) });
 $('#cmpbtn')?.addEventListener('click', () => openCmp());
