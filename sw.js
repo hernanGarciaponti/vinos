@@ -1,6 +1,8 @@
 // Service worker: permite abrir la app sin conexión.
 // Sube la versión cuando cambien los archivos para limpiar la caché vieja.
-const V = 'vinos-v64';
+const V = 'vinos-v66';
+// El lector de etiquetas pesa (6 MB) y no cambia: se guarda aparte para no bajarlo otra vez en cada versión
+const OCR = 'vinos-lector-1';
 const SHELL = ['./', 'index.html', 'app.js', 'config.js', 'wines.json', 'ubic.json', 'manifest.webmanifest',
   'vendor/firebase.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
@@ -10,7 +12,7 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
-    .then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k))))
+    .then(ks => Promise.all(ks.filter(k => k !== V && k !== OCR).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
@@ -20,6 +22,10 @@ self.addEventListener('fetch', e => {
   // La librería de Firebase casi nunca cambia: primero caché.
   if (url.pathname.endsWith('/vendor/firebase.js')) {
     e.respondWith(caches.match(req).then(r => r || fetch(req).then(res => put(req, res))));
+    return;
+  }
+  if (url.pathname.includes('/vendor/ocr/')) {
+    e.respondWith(caches.open(OCR).then(c => c.match(req.url).then(r => r || fetch(req.url).then(res => { if (res.ok) c.put(req.url, res.clone()); return res }))));
     return;
   }
   // El resto: primero la red (para recibir actualizaciones). Si tarda mucho y hay copia guardada, la copia;

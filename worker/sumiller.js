@@ -236,6 +236,17 @@ function near(cat, v) {
   return cat.map(w => { let s = 0; for (const x of q) if (w.k.has(x)) s += w.b.has(x) ? 1.2 : 1; if (!s) return null; s = s / Math.max(q.length, w.k.size) + (lv >= 0 && lv === w.lv ? .15 : lv >= 0 && w.lv >= 0 ? -.15 : 0); return [w, s] })
     .filter(Boolean).sort((a, b) => b[1] - a[1]).slice(0, 12);
 }
+// Pide lo mismo gastando el mínimo de tiempo en «pensar». Cada modelo admite una forma distinta de bajarlo: se prueba de menos a más
+// y se recuerda la que valió. (Antes, si rechazaba la primera, se le dejaba pensar sin límite y a veces no contestaba a tiempo.)
+const LEVELS = [{ thinkingLevel: 'minimal' }, { thinkingLevel: 'low' }, { thinkingBudget: 0 }, null], LVOK = new Map();
+async function fast(env, model, mk, signal) {
+  for (let i = /^gemma/.test(model) ? 3 : LVOK.get(model) ?? 0; ; i++) {
+    const r = await fetch(API + model + ':generateContent', { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY }, body: mk(LEVELS[i] ? { thinkingConfig: LEVELS[i] } : {}), signal });
+    if (r.status === 400 && i < 3) { const e = await r.clone().json().catch(() => ({})); if (/think/i.test(e?.error?.message || '')) continue }
+    if (r.ok) LVOK.set(model, i);
+    return r;
+  }
+}
 // La foto llega como texto base64 (sin JSON, para gastar el mínimo de CPU del Worker gratis)
 async function label(env, o, raw) {
   const t0 = Date.now(), trace = [], left = () => 34000 - (Date.now() - t0);
@@ -245,38 +256,37 @@ async function label(env, o, raw) {
   img = typeof img === 'string' ? img.replace(/^data:image\/\w+;base64,/, '').trim() : '';
   if (!img || img.length > 4_000_000 || !/^[A-Za-z0-9+/]+=*$/.test(img)) return json(o, { error: 'Foto no válida' }, 400);
   const catP = catalog();
-  const tail = budget => ',{"text":' + JSON.stringify(LABEL) + '}]}],"generationConfig":{"responseMimeType":"application/json","maxOutputTokens":4096,"temperature":0.1' + (budget ? ',"thinkingConfig":{"thinkingBudget":0}' : '') + '}}';
-  const head = '{"contents":[{"role":"user","parts":[{"inline_data":{"mime_type":"image/jpeg","data":"' + img + '"}}';
-  // 1) Leer la foto: primero el modelo ligero (contesta en 2-5 s); si falla o no ve nada, el bueno con el tiempo que quede
-  const models = [env.LABEL_MODEL || 'gemini-flash-lite-latest', env.GEMINI_MODEL || 'gemini-flash-latest'].filter((m, i, a) => a.indexOf(m) === i);
+  // 1) Leer la foto. Se pregunta al modelo más rápido y, si en unos segundos no contesta, también a los siguientes, sin soltar
+  // a los anteriores: vale el primero que lea algún vino. Así uno atascado no para a los demás.
+  const head = '{"contents":[{"role":"user","parts":[{"inline_data":{"mime_type":"image/jpeg","data":"' + img + '"}},{"text":' + JSON.stringify(LABEL) + '}]}],"generationConfig":';
+  const jobs = [[env.LABEL_MODEL || 'gemini-flash-lite-latest', 'ligero', 0], ['gemini-3.1-flash-lite', 'ligero 2', 3500], [env.GEMINI_MODEL || 'gemini-flash-latest', 'bueno', 6500], [GEMMA, 'reserva', 10000]].filter(([m], i, l) => l.findIndex(x => x[0] === m) === i);
   let last, best = null, lastQ = null;
-  for (const [i, model] of models.entries()) {
-    if (left() < 5000) break; const ta = Date.now(), nm = /lite/.test(model) ? 'ligero' : 'bueno';
+  const stop = new AbortController(), kill = setTimeout(() => stop.abort(), 25000);
+  const read = async (model, nm) => {
+    const ta = Date.now(), sec = () => ((Date.now() - ta) / 1000).toFixed(1) + ' s';
     try {
-      const send = think => fetch(API + model + ':generateContent', { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-        body: head + tail(think), signal: AbortSignal.timeout(i === 0 ? Math.min(13000, left()) : left()) });
-      let r = await send(!NOTHINK.has(model));
-      if (r.status === 400 && !NOTHINK.has(model)) { const e = await r.clone().json().catch(() => ({})); if (/think/i.test(e?.error?.message || '')) { NOTHINK.add(model); r = await send(false) } }
+      const r = await fast(env, model, g => head + JSON.stringify({ ...g, maxOutputTokens: 4096, temperature: .1, ...(model === GEMMA ? {} : { responseMimeType: 'application/json' }) }) + '}', stop.signal);
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { trace.push(`${nm}: ${r.status === 429 ? 'sin cupo' : 'error ' + r.status}`); if (last !== 429) last = r.status; if (r.status === 429) lastQ = quota(d); continue }
-      const txt = (d.candidates?.[0]?.content?.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join('');
-      const res = readLabel(txt);
-      if (!res) { trace.push(`${nm}: respuesta rara`); last = 'formato'; continue }
-      trace.push(`${nm}: ${res.vinos.length} ${res.vinos.length === 1 ? 'vino' : 'vinos'} en ${((Date.now() - ta) / 1000).toFixed(1)} s`);
-      best = res; best.model = model;
-      if (res.vinos.length) break;
-    } catch (e) { const lento = e?.name === 'TimeoutError'; trace.push(`${nm}: ${lento ? 'no contestó a tiempo' : 'sin conexión'}`); if (last !== 429) last = lento ? 'lento' : 'error' }
-  }
-  // Si los Gemini no han podido (casi siempre por cupo), lo intenta Gemma, que tiene mucho más cupo gratis
-  if (!best?.vinos.length && left() > 7000) {
-    const ta = Date.now();
-    try {
-      const r = await gen(env, GEMMA, { contents: [{ role: 'user', parts: [{ inline_data: { mime_type: 'image/jpeg', data: img } }, { text: LABEL }] }], generationConfig: { maxOutputTokens: 4096, temperature: 0.1 } });
-      const d = await r.json().catch(() => ({}));
-      if (r.ok) { const res = readLabel((d.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('')); if (res && (res.vinos.length || !best)) { best = res; best.model = GEMMA } trace.push(`reserva: ${res?.vinos.length || 0} vinos en ${((Date.now() - ta) / 1000).toFixed(1)} s`) }
-      else trace.push(`reserva: error ${r.status}`);
-    } catch { trace.push('reserva: no contestó') }
-  }
+      if (!r.ok) { trace.push(`${nm}: ${r.status === 429 ? 'sin cupo' : 'error ' + r.status} (${sec()})`); if (last !== 429) last = r.status; if (r.status === 429) lastQ ||= quota(d); return false }
+      const res = readLabel((d.candidates?.[0]?.content?.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join(''));
+      if (!res) { trace.push(`${nm}: respuesta rara (${sec()})`); if (last !== 429) last = 'formato'; return false }
+      if (best?.vinos.length) return true;
+      trace.push(`${nm}: ${res.vinos.length} ${res.vinos.length === 1 ? 'vino' : 'vinos'} en ${sec()}`);
+      best = { ...res, model }; return res.vinos.length > 0;
+    } catch (e) { if (!best?.vinos.length) { const lento = stop.signal.aborted; trace.push(`${nm}: ${lento ? 'no contestó en ' + sec() : 'sin conexión'}`); if (last !== 429) last = lento ? 'lento' : 'error' } return false }
+  };
+  await new Promise(done => {
+    let i = 0, live = 0, tm = 0, end = false;
+    const fin = () => { if (!end) { end = true; clearTimeout(tm); done() } };
+    const next = () => {
+      clearTimeout(tm); if (end || i >= jobs.length) return;
+      const [m, nm] = jobs[i++]; live++;
+      read(m, nm).then(ok => { live--; if (ok) return fin(); if (i < jobs.length) next(); else if (!live) fin() }); // si uno falla, el siguiente entra ya
+      if (i < jobs.length) tm = setTimeout(next, Math.max(500, jobs[i][2] - (Date.now() - t0)));
+    };
+    next();
+  });
+  clearTimeout(kill); stop.abort(); // los que sigan leyendo ya no hacen falta
   // 2) Decir qué vino de la lista es. Si se parece claramente a uno, ese; si duda, una pregunta corta solo con texto (sin foto, tarda 1-2 s)
   if (best?.vinos.length) {
     const cat = await catP.catch(() => null);
@@ -288,8 +298,7 @@ async function label(env, o, raw) {
         const q = 'Para cada vino leído de una etiqueta, elige cuál de sus opciones es (cuidado: Crianza, Reserva, Gran Reserva, Roble y Joven son vinos distintos). Si no es ninguna, 0. Responde SOLO JSON: {"r":[número de opción por cada vino, en orden]}\n\n'
           + ask.map(([i, c], k) => { const v = best.vinos[i]; return `VINO ${k + 1}: «${v.nombre}» de «${v.bodega}»${v.zona ? ' (' + v.zona + ')' : ''}\n` + c.map(([w], j) => `  ${j + 1}. ${w.t}`).join('\n') }).join('\n\n');
         try {
-          const r = await fetch(API + models[0] + ':generateContent', { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY }, signal: AbortSignal.timeout(Math.min(6000, left())),
-            body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: q }] }], generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 512, temperature: 0, ...(NOTHINK.has(models[0]) ? {} : { thinkingConfig: { thinkingBudget: 0 } }) } }) });
+          const r = await fast(env, jobs[0][0], g => JSON.stringify({ contents: [{ role: 'user', parts: [{ text: q }] }], generationConfig: { ...g, responseMimeType: 'application/json', maxOutputTokens: 512, temperature: 0 } }), AbortSignal.timeout(Math.min(5000, left())));
           const d = await r.json().catch(() => ({}));
           const t = (d.candidates?.[0]?.content?.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join('');
           const a = JSON.parse((t.match(/\{[\s\S]*\}/) || ['{}'])[0]).r;

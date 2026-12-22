@@ -33,3 +33,6 @@ El Worker ahora le pasa a Google la lista de vinos de la app (la lee sola de la 
 
 ## Escáner más rápido (versión 64)
 Vuelve a leer primero con el modelo ligero de Google (contesta en pocos segundos) y ya no manda la lista entera de vinos con la foto: después de leer, si duda, le pregunta solo entre los pocos vinos que se parecen (sin foto, tarda 1-2 s). Si algo falla, el escáner enseña un «Detalle» con el paso que ha fallado. Para tenerlo: *Edit code* → borrar todo → pegar **worker/sumiller.js** → *Deploy*.
+
+## Escáner con lector en el móvil (versión 66)
+La app lee la etiqueta en el propio móvil (carpeta `vendor/ocr`, Tesseract, licencia Apache 2.0) a la vez que pregunta a Google. En el Worker, si un modelo no contesta en unos segundos se pregunta también a los siguientes y vale el primero que lea algo. Para tenerlo: *Edit code* → borrar todo → pegar **worker/sumiller.js** → *Deploy*.

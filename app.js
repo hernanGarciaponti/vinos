@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v64';
+const APPV = 'v66';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -297,35 +297,54 @@ function row(w, showB) {
   const price = [pr?.copa != null ? 'copa ' + eur(pr.copa) : '', pr?.botella != null ? 'botella ' + eur(pr.botella) : e ? 'botella ≈ ' + eur(e) : ''].filter(Boolean).join(' · ');
   return `<button class="row" data-id="${esc(w.id)}">${pic(w)}<span class="tx"><span class="nm">${esc(w.n)}</span><span class="mt">${esc(meta)}${w.u ? ' · añadido' : ''}</span>${price ? `<span class="mp">${esc(price)}</span>` : ''}</span><span class="scs">${R[w.id] ? pill(w.id, 'hernan') + pill(w.id, 'baron') : '<span class="sc0">Por catar</span>'}</span></button>`;
 }
+// La lista se pinta por tandas: primero lo que cabe en pantalla (al momento) y el resto en trocitos, dejando sitio a los toques.
+// Si lo que hay que pintar es igual que lo que ya se ve, no se toca nada.
+let listH = null, listJob = 0;
+function putList(parts, wrap) {
+  clearTimeout(listJob); const busy = listJob; listJob = 0;
+  const L = $('#list'), top = st.fast || scrollY < 400; // al cambiar de pestaña no se mira scrollY: obligaría a recolocar la lista vieja entera
+  if (!top || (!busy && listH !== null && !st.fast)) {
+    const h = parts.map(f => f()).join(''); if (h === listH && !busy) return;
+    if (!top) { listH = h; L.innerHTML = wrap ? `<div class="gcard">${h}</div>` : h; return }
+  }
+  let i = 0; listH = '';
+  const take = n => { let h = '', c = 0; while (i < parts.length && c < n) { const x = parts[i++](); h += x; c += x.split('class="row"').length - 1 || 1 } listH += h; return h };
+  L.innerHTML = wrap ? `<div class="gcard">${take(14)}</div>` : take(14);
+  const box = wrap ? L.firstElementChild : L;
+  const more = () => { listJob = 0; if (i >= parts.length) return; box.insertAdjacentHTML('beforeend', take(24)); if (i < parts.length) listJob = setTimeout(more, 16) };
+  if (i < parts.length) listJob = setTimeout(more, 60);
+}
+const listMsg = h => { clearTimeout(listJob); listJob = 0; listH = null; $('#list').innerHTML = h };
 function renderList() {
   if (!base.length) return;
   const ws = filtered();
   const nH = ws.filter(w => rt(w.id, 'hernan')).length, nB = ws.filter(w => rt(w.id, 'baron')).length;
   $('#sum').innerHTML = `<b>${ws.length}</b> vinos · <span class="h">Hernán ${nH}</span> · <span class="b">Baron ${nB}</span> puntuados`;
-  if (!ws.length) { $('#list').innerHTML = st.tab === 'probados' && !st.q && st.sub === 'all' && st.filt === 'all' ? `<p class="empty">Aún no has puntuado ningún vino. Cuando pongas nota a uno, aparecerá aquí.</p>` : `<p class="empty">Nada por aquí. Prueba otra búsqueda o añade el vino con el botón de abajo.</p>`; return }
+  if (!ws.length) { listMsg(st.tab === 'probados' && !st.q && st.sub === 'all' && st.filt === 'all' ? `<p class="empty">Aún no has puntuado ningún vino. Cuando pongas nota a uno, aparecerá aquí.</p>` : `<p class="empty">Nada por aquí. Prueba otra búsqueda o añade el vino con el botón de abajo.</p>`); return }
   const sort = st.tab === 'probados' && st.sort === 'bodega' ? 'recent' : st.sort;
-  let h = '';
+  let parts, wrap = false;
   if (sort === 'bodega') {
     const byB = list => { const g = new Map(); list.forEach(w => { if (!g.has(w.b)) g.set(w.b, []); g.get(w.b).push(w) }); return g };
-    const bodegas = list => { const g = byB(list); return [...g.keys()].sort((a, b) => a.localeCompare(b, 'es')).map(b => { const l = g.get(b); return `<div class="grp" data-bod="${esc(b)}" role="button" tabindex="0"><h2>${esc(b)}</h2><span>${l.length} ${l.length === 1 ? 'vino' : 'vinos'}</span></div><div class="gcard">` + l.map(w => row(w, false)).join('') + '</div>' }).join('') };
+    const bodegas = list => { const g = byB(list); return [...g.keys()].sort((a, b) => a.localeCompare(b, 'es')).map(b => () => { const l = g.get(b); return `<div class="grp" data-bod="${esc(b)}" role="button" tabindex="0"><h2>${esc(b)}</h2><span>${l.length} ${l.length === 1 ? 'vino' : 'vinos'}</span></div><div class="gcard">` + l.map(w => row(w, false)).join('') + '</div>' }) };
     if ((st.tab === 'blancos' || st.tab === 'rosados') && (st.sub === 'all' || st.sub === 'cyl')) {
       // Blancos: primero por zona (Rías Baixas, Rueda…) y dentro, por bodega
       const z = new Map(); ws.forEach(w => { if (!z.has(w.r)) z.set(w.r, []); z.get(w.r).push(w) });
       const un = st.tab === 'rosados' ? ['rosado', 'rosados'] : ['blanco', 'blancos'];
+      parts = [];
       const rk = r => st.tab === 'rosados' && !CYL.has(r) ? 1 : 0; // en rosados, primero Castilla y León
       [...z.keys()].sort((a, b) => rk(a) - rk(b) || z.get(b).length - z.get(a).length || a.localeCompare(b, 'es')).forEach(r => {
         const l = z.get(r);
-        h += `<section class="zsec"><div class="zh"><h2>${esc(r)}</h2><span>${l.length} ${l.length === 1 ? un[0] : un[1]}</span></div>${bodegas(l)}</section>`;
+        parts.push(() => `<section class="zsec"><div class="zh"><h2>${esc(r)}</h2><span>${l.length} ${l.length === 1 ? un[0] : un[1]}</span></div></section>`, ...bodegas(l));
       });
-    } else h = bodegas(ws);
+    } else parts = bodegas(ws);
   } else {
     const key = sort === 'avg' ? w => avg(w.id)
       : sort === 'recent' ? w => Math.max(rt(w.id, 'hernan')?.t || 0, rt(w.id, 'baron')?.t || 0) || null
       : w => rt(w.id, sort)?.s ?? null;
     const s = ws.map(w => [w, key(w)]).sort((a, b) => (b[1] ?? -1) - (a[1] ?? -1) || a[0].n.localeCompare(b[0].n, 'es'));
-    h = '<div class="gcard">' + s.map(([w]) => row(w, true)).join('') + '</div>';
+    parts = s.map(([w]) => () => row(w, true)); wrap = true;
   }
-  $('#list').innerHTML = h;
+  putList(parts, wrap);
 }
 $('#list').addEventListener('click', e => { const g = e.target.closest('[data-bod]'); if (g) { openBod(g.dataset.bod); return } const b = e.target.closest('[data-id]'); if (b) openSheet(b.dataset.id) });
 
@@ -445,6 +464,7 @@ const mapQ = o => `${/^bodega/i.test(o.b) ? o.b : 'Bodega ' + o.b}, ${o.zone}, E
 const mapsUrl = (o, dir) => dir ? 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(mapQ(o)) : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(mapQ(o));
 
 const bst = { q: '', f: 'all' };
+let blH = '', blJob = 0;
 function renderBods() {
   if (!base.length) return;
   let l = bodegas();
@@ -458,8 +478,14 @@ function renderBods() {
   $('#bchips').innerHTML = opts.map(([v, t]) => `<button data-bf="${esc(v)}" aria-pressed="${v === bst.f}">${esc(t)}</button>`).join('');
   $('#bsum').innerHTML = `<b>${l.length}</b> ${l.length === 1 ? 'bodega' : 'bodegas'}`;
   const sc = (v, n, k) => v == null ? `<span class="sc x"><i>${k.toUpperCase()}</i>–</span>` : `<span class="sc ${k}"><i>${k.toUpperCase()}</i>${num(r2(v))}</span>`;
-  $('#blist').innerHTML = l.length ? l.map(o => { const u = bodPic(o.b); return `<button class="bcard${u ? ' has' : ''}" data-bod="${esc(o.b)}"${u ? ` style="--bimg:url('${esc(u)}')"` : ''}>${u ? '' : bodThumb(o.b, 'md')}<span class="btx"><span class="bnm">${esc(o.b)}</span><span class="bmt">${esc(o.zone)} · ${o.ws.length} ${o.ws.length === 1 ? 'vino' : 'vinos'}${o.rated ? ` · ${o.rated} ${o.rated === 1 ? 'probado' : 'probados'}` : ''}</span></span><span class="scs">${o.h == null && o.bb == null ? '<span class="sc0">Por catar</span>' : sc(o.h, o.nh, 'h') + sc(o.bb, o.nb, 'b')}</span></button>` }).join('')
-    : `<p class="empty">No hay bodegas con ese filtro.</p>`;
+  const cards = l.map(o => { const u = bodPic(o.b); return `<button class="bcard${u ? ' has' : ''}" data-bod="${esc(o.b)}"${u ? ` style="--bimg:url('${esc(u)}')"` : ''}>${u ? '' : bodThumb(o.b, 'md')}<span class="btx"><span class="bnm">${esc(o.b)}</span><span class="bmt">${esc(o.zone)} · ${o.ws.length} ${o.ws.length === 1 ? 'vino' : 'vinos'}${o.rated ? ` · ${o.rated} ${o.rated === 1 ? 'probado' : 'probados'}` : ''}</span></span><span class="scs">${o.h == null && o.bb == null ? '<span class="sc0">Por catar</span>' : sc(o.h, o.nh, 'h') + sc(o.bb, o.nb, 'b')}</span></button>` }), B = $('#blist'), all1 = cards.join('');
+  if (all1 && all1 === blH && !blJob) return; // nada nuevo que pintar
+  clearTimeout(blJob); blJob = 0; blH = all1;
+  if (!l.length) { B.innerHTML = `<p class="empty">No hay bodegas con ese filtro.</p>`; return }
+  if (!st.fast && scrollY > 400) { B.innerHTML = all1; return }
+  B.innerHTML = cards.slice(0, 8).join(''); let n = 8;
+  const more = () => { blJob = 0; if (n >= cards.length) return; B.insertAdjacentHTML('beforeend', cards.slice(n, n + 24).join('')); n += 24; blJob = setTimeout(more, 16) };
+  blJob = setTimeout(more, 60);
 }
 $('#bchips').addEventListener('click', e => { const b = e.target.closest('[data-bf]'); if (b) { bst.f = b.dataset.bf; renderBods() } });
 let bqt; $('#bq').addEventListener('input', e => { clearTimeout(bqt); bqt = setTimeout(() => { bst.q = e.target.value; renderBods() }, 120) });
@@ -1307,11 +1333,22 @@ function render() {
 }
 function fromHash() {
   const h = location.hash.slice(1); const t = TABS.includes(h) ? h : 'todos', ch = t !== st.tab;
-  if (ch) { st.tab = t; st.sub = 'all' }
-  render();
-  if (ch) { const v = t === 'ranking' ? $('#rank') : t === 'bodegas' ? $('#blist') : t === 'pendientes' ? $('#pend') : t === 'planes' ? $('#plan') : t === 'casa' ? $('#casa') : t === 'pasaporte' ? $('#pasap') : $('#list'); if (v) { v.classList.remove('fade'); void v.offsetWidth; v.classList.add('fade') } }
+  if (ch) { st.tab = t; st.sub = 'all'; if (base.length) listMsg(''); scrollTo(0, 0) }
+  st.fast = ch; render(); st.fast = false;
+  if (ch) { const v = t === 'ranking' ? $('#rank') : t === 'bodegas' ? $('#blist') : t === 'pendientes' ? $('#pend') : t === 'planes' ? $('#plan') : t === 'casa' ? $('#casa') : t === 'pasaporte' ? $('#pasap') : $('#list'); if (v) { v.animate?.([{ opacity: .25 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' }) } }
 }
-addEventListener('hashchange', () => { fromHash(); scrollTo(0, 0) });
+addEventListener('hashchange', fromHash);
+// El toque en una pestaña cuenta al levantar el dedo, aunque se mueva un pelín o la barra aún se esté deslizando
+// (el iPhone a veces se comía ese primer toque)
+{ const t = $('#tabs'); let s0 = null;
+  const goTab = a => { const h = a.getAttribute('href'); tabTouch = 0; if (location.hash === h || (!location.hash && h === '#' + st.tab)) scrollTo({ top: 0, behavior: 'smooth' }); else { location.hash = h; if ('#' + st.tab !== h) fromHash() } };
+  t?.addEventListener('touchstart', e => { const a = e.target.closest('a'); s0 = a && e.touches.length === 1 ? { a, x: e.touches[0].clientX, y: e.touches[0].clientY, l: t.scrollLeft, t: Date.now() } : null }, { passive: true });
+  t?.addEventListener('touchcancel', () => { s0 = null }, { passive: true });
+  t?.addEventListener('touchend', e => { const o = s0, c = e.changedTouches[0]; s0 = null;
+    if (!o || !c || Date.now() - o.t > 600 || Math.hypot(c.clientX - o.x, c.clientY - o.y) > 12 || Math.abs(t.scrollLeft - o.l) > 12) return;
+    if (e.cancelable) e.preventDefault(); goTab(o.a) }, { passive: false });
+  t?.addEventListener('click', e => { if (e.target.closest('a')) tabTouch = 0 });
+}
 let qt; $('#q').addEventListener('input', e => { clearTimeout(qt); qt = setTimeout(() => { st.q = e.target.value; renderList() }, 120) });
 $('#filt').addEventListener('change', e => { st.filt = e.target.value; store.set('vino.filt', st.filt); renderList() });
 $('#sort').addEventListener('change', e => { st.sort = e.target.value; store.set('vino.sort', st.sort); renderList() });
@@ -2707,7 +2744,7 @@ $('#chf').addEventListener('submit', e => { e.preventDefault(); const q = chq.va
 /* ---------- escáner de etiquetas y cartas ----------
    Foto de una etiqueta (vale un trozo o la contraetiqueta), de varias botellas o de la carta de vinos de un restaurante.
    El sumiller la lee y aquí se busca cada vino en vuestra lista. */
-const sc = { busy: false, img: '', res: null, step: '', t0: 0, tick: 0, mode: '', q: [], saved: [] };
+const sc = { run: 0, sg: null, ctl: null, ocrTxt: '', busy: false, img: '', res: null, step: '', t0: 0, tick: 0, mode: '', q: [], saved: [] };
 let casaPend = 0; // botellas a apuntar en casa cuando se termine de añadir un vino nuevo desde el escáner
 const SSTOP = new Set('de del la el los las y d o do doca dop vino vinos tinto blanco rosado bodega bodegas vinedos vina sl sa denominacion origen calificada crianza reserva gran roble joven barrica cosecha'.split(' '));
 const stoks = t => [...new Set(norm(t).replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(x => x.length > 1 && !SSTOP.has(x) && !/^(19|20)\d\d$/.test(x)))];
@@ -2732,7 +2769,85 @@ function matchWine(v) {
     return [w, s];
   }).filter(x => x && x[1] >= .6).sort((a, b) => b[1] - a[1]).slice(0, 3);
 }
+/* ---------- lector de etiquetas en el propio móvil ----------
+   Lee las letras de la foto sin internet ni cupos (Tesseract, en vendor/ocr) a la vez que se le pregunta a Google.
+   No entiende dibujos ni letra manuscrita, pero con reconocer una palabra rara («canónigos», «ardanza») ya sabe la bodega. */
+let ocrW = null, ocrIx = null;
+function ocrReady() {
+  return ocrW ||= (async () => {
+    if (!window.Tesseract) await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'vendor/ocr/tesseract.min.js'; s.onload = ok; s.onerror = () => ko(new Error('ocr')); document.head.append(s) });
+    const u = f => new URL('vendor/ocr/' + f, location.href).href;
+    return Tesseract.createWorker('spa', 1, { workerPath: u('worker.min.js'), corePath: u('tesseract-core-simd-lstm.wasm.js'), langPath: u('').replace(/\/$/, ''), workerBlobURL: false, errorHandler: () => { } });
+  })().catch(e => { ocrW = null; throw e });
+}
+const OSTOP = new Set('vino vinos wine tinto blanco rosado bodega bodegas vinedo vinedos vina vinas denominacion origen calificada producto spain espana embotellado meses barrica rioja ribera duero rueda toro cigales bierzo baixas rias verdejo albarino tempranillo godello garnacha crianza reserva gran roble joven cosecha seleccion edicion especial familia finca pago castillo marques senorio dominio para con los las del'.split(' '));
+const otoks = t => [...new Set(norm(t).replace(/[^a-z0-9]+/g, ' ').split(' ').filter(x => x.length >= 4 && !/^\d+$/.test(x)))];
+// cuánto se parece una palabra leída (puede venir cortada: «canonigo», «ehesa») a una palabra de la lista
+function oSim(a, b) {
+  if (a === b) return 1;
+  const s = a.length < b.length ? a : b, l = s === a ? b : a;
+  if (s.length >= 5 && l.includes(s) && s.length / l.length >= .6) return .5 + .45 * s.length / l.length;
+  if (a.length >= 6 && b.length >= 6 && lev1(a, b)) return .85;
+  return 0;
+}
+// nombre «tal cual», sin la crianza ni el color, para los cortos: «muga», «el coto», «vina mayor»
+const oPh = t => norm(t).replace(/[^a-z0-9]+/g, ' ').replace(/\b(bodegas?|gran reserva|reserva|crianza|roble|joven|tinto|blanco|rosado|clarete)\b/g, ' ').replace(/ +/g, ' ').trim();
+function ocrMatch(txt) {
+  const ws = all();
+  if (!ocrIx || ocrIx.n !== ws.length) {
+    const df = new Map(), bs = new Map(); // en cuántas bodegas sale cada palabra: cuantas menos, más pista da
+    const L = ws.map(w => { const k = otoks(w.n + ' ' + w.b).filter(x => !OSTOP.has(x)); for (const x of k) { if (!bs.has(x)) bs.set(x, new Set()); bs.get(x).add(w.b) } return { w, k, b: new Set(otoks(w.b)), lv: lvlOf(norm(w.n)), ph: [...new Set([oPh(w.b), oPh(w.n)])].filter(x => x.length >= 4) } });
+    bs.forEach((v, x) => df.set(x, 1 / (1 + Math.log2(v.size)))); ocrIx = { n: ws.length, L, df };
+  }
+  const T = norm(txt), rd = otoks(txt).filter(x => !OSTOP.has(x)), TP = ' ' + T.replace(/[^a-z0-9]+/g, ' ') + ' ';
+  const col = /\b(rosado|clarete|rose)\b/.test(TP) ? 'R' : /\bblanco\b/.test(TP) ? 'B' : /\btinto\b/.test(TP) ? 'T' : '';
+  const hit = new Map(); for (const x of ocrIx.df.keys()) { let m = 0; for (const r of rd) m = Math.max(m, oSim(r, x)); if (m) hit.set(x, m) }
+  // «15 meses en barrica» sin decir crianza: por el tiempo se sabe por dónde va
+  const mes = +(T.match(/\b(\d{1,2}) ?mes/) || [])[1] || 0;
+  const lv = /gran reserva/.test(T) ? 4 : /\breserva/.test(T) ? 3 : /crianza/.test(T) ? 2 : /roble/.test(T) ? 1 : mes ? (mes >= 12 ? 2 : 1) : null;
+  const yr = (T.match(/\b(19[5-9]\d|20[0-3]\d)\b/) || [])[1] || '';
+  const r = ocrIx.L.map(o => {
+    let s = 0, tot = 0; for (const x of o.k) { const p = ocrIx.df.get(x) * Math.min(1.3, x.length / 6); tot += p; if (hit.has(x)) s += p * hit.get(x) }
+    const ph = Math.max(0, ...o.ph.map(x => TP.includes(' ' + x + ' ') ? x.length : 0)); if (ph) s = Math.max(s, .8 + Math.min(.5, ph * .03));
+    if (s < .75) return null;
+    const cov = Math.min(1, s / (tot || s)); let q = s + cov * .6; if (col) q += o.w.c === col ? .25 : -.2; // cubre bien el nombre
+    if (lv != null) q += o.lv === lv ? .5 : o.lv != null ? -.12 * Math.abs(o.lv - lv) - .1 : 0;
+    const zn = norm(o.w.r); if (T.includes(zn)) q += .2;
+    return { w: o.w, s: q, cov };
+  }).filter(Boolean).sort((a, b) => b.s - a.s);
+  if (!r.length) return []; const top = r[0].s;
+  return r.filter(x => x.s >= top * .55).slice(0, 5).map(x => ({ ...x, yr }));
+}
+// Pasadas: el centro de la foto en gris y con contraste, luego la foto entera y, por si es letra clara sobre oscuro, en negativo
+function ocrCanvas(im, x0, x1, inv, W) {
+  const w0 = im.naturalWidth * (x1 - x0), h0 = im.naturalHeight, k = Math.min(1, W / Math.max(w0, h0)), c = document.createElement('canvas');
+  c.width = Math.round(w0 * k); c.height = Math.round(h0 * k); const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(im, im.naturalWidth * x0, 0, w0, h0, 0, 0, c.width, c.height);
+  const d = g.getImageData(0, 0, c.width, c.height), p = d.data, H = new Uint32Array(256);
+  for (let i = 0; i < p.length; i += 4) { const v = (p[i] * 77 + p[i + 1] * 150 + p[i + 2] * 29) >> 8; p[i] = v; H[v]++ }
+  let a = 0, b = 255, n = p.length / 4 * .01, t = 0; while (a < 255 && (t += H[a]) < n) a++; t = 0; while (b > 0 && (t += H[b]) < n) b--;
+  const m = 255 / Math.max(1, b - a); for (let i = 0; i < p.length; i += 4) { let v = Math.max(0, Math.min(255, (p[i] - a) * m)); if (inv) v = 255 - v; p[i] = p[i + 1] = p[i + 2] = v }
+  g.putImageData(d, 0, 0); return c;
+}
+async function ocrScan(src, alive, onHit) {
+  const W = await ocrReady(); if (!alive()) return [];
+  const im = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = src });
+  await W.setParameters({ tessedit_pageseg_mode: '11' });
+  let txt = '', best = [];
+  for (const [x0, x1, inv, sz] of [[.15, .85, 0, 1100], [0, 1, 0, 1200], [.15, .85, 1, 1100], [.22, .78, 0, 700]]) {
+    if (!alive()) return best;
+    const { data } = await W.recognize(ocrCanvas(im, x0, x1, inv, sz));
+    txt += ' ' + (data.words || []).filter(w => w.confidence > 35).map(w => w.text).join(' ');
+    const m = ocrMatch(txt); if (m.length) { best = m; onHit?.(m, txt); if (m[0].s >= 1.6) break }
+  }
+  sc.ocrTxt = txt; return best;
+}
+// Lo que ha reconocido el móvil por su cuenta, para elegir de un toque
+const scanSg = t => !sc.sg?.length ? '' : `<div class="scsg"><p>${t}</p>${sc.sg.map(x => `<button type="button" class="scmh" ${sc.mode === 'casa' ? 'data-scc' : 'data-scopen'}="${esc(x.w.id)}">${pic(x.w)}<span><b>${esc(x.w.n)}</b><small>${esc(x.w.b)} · ${esc(x.w.r)}</small></span><span aria-hidden="true">${sc.mode === 'casa' ? '+' : '›'}</span></button>`).join('')}</div>`;
+const scanStop = () => { sc.run++; sc.busy = false; sc.t0 = 0; clearInterval(sc.tick); sc.ctl?.abort() };
+$('#scan')?.addEventListener('close', scanStop);
 function scanOpen(mode) {
+  ocrReady().catch(() => { }); // se va preparando mientras haces la foto
   sc.mode = mode === 'casa' || mode === 'cmp' ? mode : ''; sc.res = null; sc.img = ''; scanRender(); $('#scan').showModal();
 }
 function scanRender() {
@@ -2740,19 +2855,19 @@ function scanRender() {
   const cm = sc.mode === 'casa';
   const head = `<div class="shh"><div><h2>${cm ? 'Añadir a casa' : 'Escanear'}</h2><p>${cm ? 'Foto de la botella (o de varias juntas)' : 'Etiqueta, contraetiqueta o carta de vinos'}</p></div><button type="button" class="x" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>`;
   const pick = `<div class="acts"><button class="btn" type="button" id="scango">${IC.cam} ${sc.res ? 'Otra foto' : 'Hacer o elegir foto'}</button></div>`;
-  if (sc.busy) { box.innerHTML = head + `${sc.img ? `<img class="scimg" src="${sc.img}" alt="">` : ''}<p class="scbusy"><span class="typing"><i><b></b><b></b><b></b></i><span id="scstep">${esc(sc.step)}</span></span></p>`; return }
+  if (sc.busy) { box.innerHTML = head + `${sc.img ? `<img class="scimg${sc.sg?.length ? ' sm' : ''}" src="${sc.img}" alt="">` : ''}<p class="scbusy"><span class="typing"><i><b></b><b></b><b></b></i><span id="scstep">${esc(sc.step)}</span></span></p>${scanSg('¿Es uno de estos? Tócalo y listo')}`; return }
   if (!sc.res && cm) { box.innerHTML = head + `<div class="scintro">${IC.cam}<p>Haz una foto a la <b>etiqueta</b> de la botella. Si tienes varias distintas, puedes sacarlas juntas en la misma foto.</p><p class="mute">Leo de qué bodega y qué vino es, y tú pones cuántas botellas tienes. Quedan ordenadas por bodega en «En casa».</p></div>` + pick; return }
   if (!sc.res) {
     box.innerHTML = head + `<div class="scintro">${IC.cam}<p>Haz una foto a la <b>etiqueta</b> (vale aunque solo se vea un trozo o la de atrás) o a la <b>carta de vinos</b> del bar o restaurante.</p><p class="mute">Te digo si ya lo tenéis en la lista, vuestra nota y, si no lo habéis probado, cuánto os gustaría según vinos parecidos.</p></div>` + pick; return
   }
-  if (sc.res.error) { box.innerHTML = head + `${sc.img ? `<img class="scimg sm" src="${sc.img}" alt="">` : ''}<p class="scerr">${esc(sc.res.error)}</p>${scanTrace()}${sc.res.retry && sc.img ? '<div class="acts"><button class="btn" type="button" id="scretry">↻ Reintentar con la misma foto</button></div>' : ''}` + scanManual('O búscalo a mano') + pick; return }
+  if (sc.res.error) { box.innerHTML = head + `${sc.img ? `<img class="scimg sm" src="${sc.img}" alt="">` : ''}${sc.sg?.length ? scanSg('He leído la etiqueta en el móvil. ¿Es uno de estos?') : `<p class="scerr">${esc(sc.res.error)}</p>`}${scanTrace()}${sc.res.retry && sc.img ? '<div class="acts"><button class="btn" type="button" id="scretry">↻ Reintentar con la misma foto</button></div>' : ''}` + scanManual('O búscalo a mano') + pick; return }
   if (cm && sc.res.items) { box.innerHTML = head + scanCasaHtml() + scanManual(sc.res.items.length ? '¿Falta alguno? Búscalo a mano' : 'Búscalo a mano') + pick; return }
   const items = sc.res.items, carta = sc.res.tipo === 'carta' || items.length > 2;
   const val = it => it.m ? avg(it.m.id) ?? it.pr?.v ?? null : null;
   const list = carta ? [...items].sort((a, b) => (val(b) ?? -1) - (val(a) ?? -1)) : items;
   const best = carta ? list.find(it => val(it) != null) : null;
   box.innerHTML = head + `${sc.img ? `<img class="scimg sm" src="${sc.img}" alt="">` : ''}`
-    + (!items.length ? `<p class="scerr">No he encontrado ningún vino en la foto. Prueba más cerca, con luz y sin reflejos.</p>${scanTrace()}`
+    + (!items.length ? `<p class="scerr">No he encontrado ningún vino en la foto. Prueba más cerca, con luz y sin reflejos.</p>${scanTrace()}${scanSg('¿Puede ser uno de estos?')}`
       : `<p class="scsum">${sc.res.ms ? `<span class="scms">Leída en ${num(Math.round(sc.res.ms / 100) / 10)} s${sc.res.gemma ? ' · con el modelo de reserva (cupo de Gemini gastado)' : ''}</span>` : ''}${carta ? `He leído <b>${items.length}</b> vinos en la carta · ${items.filter(i => i.m).length} están en vuestra lista` : items.length === 1 ? 'He leído este vino' : 'He leído estos vinos'}</p>`
       + list.map(it => {
         const v = it.v, w = it.m, info = [v.bodega, v.zona, v.anada].filter(Boolean).join(' · ') + (v.precio ? ` · ${esc(v.precio)} €` : '');
@@ -2760,11 +2875,11 @@ function scanRender() {
         if (!w) return `<div class="scit${it === best ? ' best' : ''}"><div class="scr"><span class="tx"><span class="nm">${esc(v.nombre || v.bodega)}</span><span class="mt">${esc(info)}</span></span></div><div class="scno"><span>No está en vuestra lista</span><button type="button" class="ghost sm" data-scadd="${items.indexOf(it)}">+ Añadir</button></div></div>`;
         const pr = it.pr ? `<span class="scp">≈ ${pTxt(it.pr.v)} para ti</span>` : '';
         return `<div class="scit${it === best ? ' best' : ''}">${tag}<button type="button" class="scr" data-scopen="${esc(w.id)}"><span class="tx"><span class="nm">${esc(w.n)}</span><span class="mt">${esc(w.b)} · ${esc(w.r)}${it.ok ? '' : ' · <i>puede ser</i>'}</span>${v.precio || pr ? `<span class="mp">${v.precio ? esc(v.precio) + ' € en carta' : ''}${v.precio && pr ? ' · ' : ''}${pr}</span>` : ''}</span><span class="scs">${R[w.id] ? pill(w.id, 'hernan') + pill(w.id, 'baron') : '<span class="sc0">Por catar</span>'}</span></button>${it.alts?.length ? `<div class="scalt">¿O es ${it.alts.map(x => `<button type="button" data-scopen="${esc(x.id)}">${esc(x.n)}</button>`).join(' o ')}?</div>` : ''}${!it.ok && it.alt ? `<button type="button" class="lnk sm" data-scadd="${items.indexOf(it)}">¿No es este? Añadir «${esc(v.nombre)}»</button>` : ''}</div>`;
-      }).join('')) + scanManual(items.length ? '¿No es ninguno de estos? Búscalo a mano' : 'Búscalo a mano') + pick;
+      }).join('')) + (items.length && !items.some(x => x.m) ? scanSg('¿O es uno de estos?') : '') + scanManual(items.length ? '¿No es ninguno de estos? Búscalo a mano' : 'Búscalo a mano') + pick;
 }
 function scanCasaHtml() {
   const items = sc.res.items;
-  if (!items.length) return `${sc.img ? `<img class="scimg" src="${sc.img}" alt="">` : ''}<p class="scerr">No he encontrado ninguna botella en la foto. Prueba más cerca de la etiqueta, con luz y sin reflejos.</p>${scanTrace()}`;
+  if (!items.length) return `${sc.img ? `<img class="scimg" src="${sc.img}" alt="">` : ''}<p class="scerr">No he encontrado ninguna botella en la foto. Prueba más cerca de la etiqueta, con luz y sin reflejos.</p>${scanTrace()}${scanSg('¿Puede ser uno de estos?')}`;
   const pend = items.filter((x, i) => x.m && !sc.saved[i]).length;
   return `${sc.img ? `<img class="scimg sm" src="${sc.img}" alt="">` : ''}<p class="scsum">${sc.res.ms ? `<span class="scms">Leída en ${num(Math.round(sc.res.ms / 100) / 10)} s</span>` : ''}${items.length === 1 ? 'He leído esta botella' : `He leído ${items.length} vinos distintos`}. Pon cuántas botellas tienes de cada uno:</p>`
     + items.map((it, i) => {
@@ -2783,7 +2898,7 @@ function scanStep(t) { sc.step = t; const e = $('#scstep'); if (e) e.textContent
 async function scanFile(f) {
   const url = (CFG.chatUrl || '').trim();
   if (!url) { toast('El sumiller aún no está conectado'); return }
-  sc.busy = true; sc.res = null; sc.img = ''; sc.t0 = Date.now(); sc.step = 'Preparando la foto…'; scanRender();
+  sc.busy = true; sc.res = null; sc.sg = null; sc.img = ''; sc.t0 = Date.now(); sc.step = 'Preparando la foto…'; scanRender();
   clearInterval(sc.tick); sc.tick = setInterval(() => scanStep(sc.step), 1000);
   try {
     const bm = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('img')); i.src = URL.createObjectURL(f) });
@@ -2798,22 +2913,26 @@ async function scanFile(f) {
 async function scanSend() {
   const url = (CFG.chatUrl || '').trim(); if (!url || !sc.img) return;
   sc.busy = true; sc.res = null; sc.mq = ''; sc.trace = []; if (!sc.t0 || !sc.tick) { sc.t0 = Date.now(); clearInterval(sc.tick); sc.tick = setInterval(() => scanStep(sc.step), 1000) }
-  sc.step = 'Enviando la foto…'; scanRender();
+  sc.step = 'Leyendo la etiqueta…'; sc.sg = null; sc.ocrTxt = ''; scanRender();
+  const run = ++sc.run, on = () => run === sc.run && $('#scan').open; let gDone = false;
+  // el móvil lee la etiqueta por su cuenta a la vez que Google
+  const ocr = ocrScan(sc.img, () => on() && !gDone, m => { if (!on() || gDone) return; const k = l => (l || []).map(x => x.w.id).join(); const ch = k(m) !== k(sc.sg); sc.sg = m; if (ch) scanRender() }).catch(e => { console.warn('lector', e) });
   try {
-    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 45000);
-    const up = setTimeout(() => scanStep('Leyendo la etiqueta…'), 1500), up2 = setTimeout(() => scanStep('Buscando cada vino en vuestra lista…'), 7000), up3 = setTimeout(() => scanStep('Google va lento, pero sigue leyendo…'), 15000);
+    const ctl = sc.ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 32000);
+    const say = t => { if (on()) scanStep(t) }, up = 0, up2 = setTimeout(() => say('Buscando el vino exacto en vuestra lista…'), 5000), up3 = setTimeout(() => say('Google va lento, pero sigue leyendo…'), 11000);
     let r, d;
     // va como texto plano: así el móvil no tiene que hacer la consulta previa al servidor (es más rápido)
     const send = async () => { r = await fetch(url.replace(/\/+$/, '') + '/label', { method: 'POST', headers: { 'content-type': 'text/plain' }, signal: ctl.signal, body: sc.img.split(',')[1] }); d = await r.json().catch(() => ({})) };
     try {
       await send();
       // Google a veces pide esperar unos segundos (cupo gratis por minuto): se espera y se reintenta solo, una vez
-      if (r.status === 429 && !d.daily && d.wait > 0 && d.wait <= 30) {
+      if (r.status === 429 && !d.daily && d.wait > 0 && d.wait <= 12 && !sc.sg?.length && on()) {
         clearTimeout(up); clearTimeout(up2); clearTimeout(up3);
-        for (let n = d.wait + 1; n > 0; n--) { sc.step = `Google pide esperar un poco… reintento en ${n} s`; scanStep(sc.step); await new Promise(x => setTimeout(x, 1000)) }
+        for (let n = d.wait + 1; n > 0 && on(); n--) { sc.step = `Google pide esperar un poco… reintento en ${n} s`; scanStep(sc.step); await new Promise(x => setTimeout(x, 1000)) }
         sc.step = 'Leyendo la etiqueta…'; scanStep(sc.step); await send();
       }
     } finally { clearTimeout(to); clearTimeout(up); clearTimeout(up2); clearTimeout(up3) }
+    if (!on()) return;
     sc.trace = Array.isArray(d.trace) ? d.trace.slice(0, 6).map(String) : [];
     if (!r.ok) throw new Error(r.status === 400 && d.error === 'Petición no válida' ? 'Para leer etiquetas hay que actualizar el sumiller en Cloudflare (pegar el código nuevo del Worker).' : d.error || `El sumiller ha fallado (${r.status}). Prueba otra vez.`);
     const items = (d.vinos || []).map(v => {
@@ -2824,6 +2943,8 @@ async function scanSend() {
       const ok = m && m[1] >= .8 && (!ms[1] || m[1] - ms[1][1] >= .08);
       return { v, m: m?.[0] || null, ok: !!ok, alt: !!m, alts: ok ? [] : ms.slice(1).filter(x => m[1] - x[1] < .15).map(x => x[0]), pr: m && me && !rt(m[0].id, me) ? predict(m[0], me) : null };
     });
+    if (items.some(x => x.m)) gDone = true; else await Promise.race([ocr, new Promise(x => setTimeout(x, 9000))]);
+    if (!on()) return;
     sc.busy = false; clearInterval(sc.tick);
     if (sc.mode === 'casa') {
       // la misma botella varias veces en la foto = varias botellas
@@ -2834,8 +2955,12 @@ async function scanSend() {
     if (items.length === 1 && items[0].ok && d.tipo !== 'carta') { $('#scan').close(); openSheet(items[0].m.id); toast('Encontrado: ' + items[0].m.n); return }
     sc.res = { tipo: d.tipo, items, ms: d.ms, gemma: /^gemma/.test(d.model || '') };
   } catch (e) {
+    if (!on()) return;
+    if (!sc.sg?.length) scanStep('Google no contesta: lo leo en el móvil…');
+    await Promise.race([ocr, new Promise(x => setTimeout(x, 12000))]); if (!on()) return;
     sc.busy = false; clearInterval(sc.tick);
-    if (e.name === 'AbortError') sc.trace = ['la app esperó 45 s y Google no contestó'];
+    if (e.name === 'AbortError') sc.trace = ['la app esperó 32 s y Google no contestó'];
+    sc.trace.push('móvil: ' + (sc.ocrTxt?.trim() ? `leyó «${sc.ocrTxt.trim().slice(0, 140)}»` : 'no leyó nada'));
     sc.res = { error: e.name === 'AbortError' ? 'Google está tardando demasiado (va saturado). Prueba otra vez en un momento o búscalo a mano.' : navigator.onLine === false ? 'Sin conexión a internet.' : e.message === 'img' ? 'No he podido abrir esa foto.'
       : e instanceof TypeError ? 'No he podido conectar con el sumiller. Revisa que el código nuevo esté pegado en Cloudflare (y que le diste a Deploy).' : String(e.message || e), retry: true };
   }
@@ -2855,12 +2980,12 @@ $('#scan')?.addEventListener('input', e => { if (e.target.id !== 'scmq') return;
 $('#scan')?.addEventListener('click', e => {
   if (e.target.closest('#scretry')) { scanSend(); return }
   const mc = e.target.closest('[data-scc]');
-  if (mc) { const w = byId(mc.dataset.scc); if (!w) return;
-    if (!sc.res || sc.res.error || !sc.res.items) sc.res = { tipo: 'etiqueta', items: [] , ms: 0 };
+  if (mc) { const w = byId(mc.dataset.scc); if (!w) return; if (sc.busy) scanStop(); sc.sg = null;
+    if (!sc.res || sc.res.error || !sc.res.items) { sc.res = { tipo: 'etiqueta', items: [], ms: 0 }; sc.q = []; sc.saved = [] }
     if (!sc.res.items.some(x => x.m?.id === w.id)) { sc.res.items.push({ v: { nombre: w.n, bodega: w.b }, m: w, ok: true, alt: true, alts: [] }); sc.q.push(1); }
     sc.mq = ''; scanRender(); return }
   if (e.target === e.currentTarget || e.target.closest('[data-close]')) { animClose(e.currentTarget); return }
-  const t = e.target.closest('button'); if (!t || sc.busy) return;
+  const t = e.target.closest('button'); if (!t || (sc.busy && !t.dataset.scopen)) return;
   if (t.id === 'scango') { $('#scanf').click(); return }
   const d = t.dataset, it = d.si != null ? sc.res?.items?.[+d.si] : null;
   if (d.sqm != null) { sc.q[+d.sqm] = Math.max(1, (sc.q[+d.sqm] || 1) - 1); scanRender(); return }
@@ -3014,22 +3139,20 @@ function openFromLink() {
 navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.open) { pendingOpen = e.data.open; openFromLink() } else if (/^#[a-z]+$/.test(e.data?.hash || '')) location.hash = e.data.hash });
 
 /* ---------- deslizar hacia abajo para cerrar ---------- */
-const bdStyle = document.head.appendChild(document.createElement('style'));
-const setBackdrop = o => { bdStyle.textContent = o == null ? '' : `dialog.drag::backdrop,dialog.back::backdrop{opacity:${o.toFixed(3)};transition:opacity .3s}dialog.drag::backdrop{transition:none}` };
+// El fondo oscuro se aclara con una animación en pausa que se va moviendo con el dedo: así no se recalculan los estilos de toda la página
+const bdAnim = d => { try { const a = d.animate([{ opacity: 1 }, { opacity: 0 }], { pseudoElement: '::backdrop', duration: 1000, fill: 'both' }); a.pause(); return a } catch { return null } };
 function swipeClose(dlg) {
-  let y0 = 0, x0 = 0, dy = 0, mode = null, raf = 0, samples = [], armed = false;
+  let y0 = 0, x0 = 0, dy = 0, mode = null, raf = 0, samples = [], armed = false, h0 = 1, bd = null, tm = 0;
   const scrolledUp = el => { for (; el && el !== dlg.parentNode; el = el.parentElement) if (el.scrollTop > 0) return false; return true };
-  const H = () => dlg.getBoundingClientRect().height || innerHeight;
+  const H = () => h0; // la altura se mide una sola vez, al empezar
   const paint = () => {
     raf = 0;
     const y = dy >= 0 ? dy : -Math.min(18, Math.sqrt(-dy) * 2.2); // hacia arriba, solo un poco de goma
-    const p = Math.max(0, Math.min(1, dy / H()));
-    dlg.style.transform = `translate3d(0,${y}px,0) scale(${1 - p * .04})`;
-    dlg.style.borderRadius = `${28 + p * 14}px ${28 + p * 14}px 0 0`;
-    setBackdrop(1 - p * .95);
+    dlg.style.transform = `translate3d(0,${y}px,0)`;
+    if (bd) bd.currentTime = Math.max(0, Math.min(1, dy / h0)) * 900;
   };
-  const reset = () => { dlg.style.transform = ''; dlg.style.borderRadius = ''; dlg.style.transition = ''; dlg.classList.remove('back', 'drag'); setBackdrop(null) };
-  dlg.addEventListener('close', reset);
+  const reset = () => { clearTimeout(tm); cancelAnimationFrame(raf); raf = 0; dlg.style.transform = ''; dlg.style.transition = ''; dlg.classList.remove('back', 'drag'); bd?.cancel(); bd = null };
+  dlg.addEventListener('close', () => { reset(); dlg.style.animation = '' });
   // La X cierra al levantar el dedo, aunque se mueva un poco o la ficha siga deslizándose
   let xb = null, xp = null;
   dlg.addEventListener('touchstart', e => {
@@ -3044,11 +3167,13 @@ function swipeClose(dlg) {
     if (mode === 'no') return;
     const t = e.touches[0], d = t.clientY - y0, dx = t.clientX - x0;
     if (mode === null) {
+      // si el dedo va hacia abajo se avisa ya al móvil de que el gesto es nuestro; si no, empieza su propio rebote y pelean los dos
+      if (d > 0 && d > Math.abs(dx) && e.cancelable) e.preventDefault();
       if (Math.abs(d) < 6 && Math.abs(dx) < 6) return;
       if (!(d > 0 && d > Math.abs(dx) * 1.2)) { mode = 'no'; return }
-      mode = 'drag'; y0 = t.clientY; dlg.classList.add('drag'); dlg.style.animation = 'none';
+      mode = 'drag'; y0 = t.clientY; h0 = dlg.offsetHeight || innerHeight; dlg.classList.add('drag'); dlg.style.animation = 'none'; bd = bdAnim(dlg);
     }
-    e.preventDefault();
+    if (e.cancelable) e.preventDefault();
     dy = t.clientY - y0;
     samples.push([e.timeStamp, dy]); if (samples.length > 6) samples.shift();
     const over = dy > H() * .25;
@@ -3063,13 +3188,13 @@ function swipeClose(dlg) {
     dlg.classList.remove('drag'); dlg.classList.add('back');
     if ((dy > H() * .25 && v > -0.2) || (v > .45 && dy > 20)) {
       const rest = H() - dy, ms = Math.max(160, Math.min(320, rest / Math.max(v, 1.2)));
-      dlg.style.transition = `transform ${ms}ms cubic-bezier(.25,.8,.35,1), border-radius ${ms}ms`;
-      dlg.style.transform = `translate3d(0,${H() + 40}px,0) scale(.96)`; setBackdrop(0);
-      setTimeout(() => { dlg.close(); reset() }, ms);
+      dlg.style.transition = `transform ${ms}ms cubic-bezier(.25,.8,.35,1)`;
+      dlg.style.transform = `translate3d(0,${H() + 40}px,0)`; if (bd) { bd.playbackRate = 1000 / ms; bd.play() }
+      tm = setTimeout(() => { dlg.close(); reset() }, ms);
     } else {
-      dlg.style.transition = 'transform .42s cubic-bezier(.34,1.45,.55,1), border-radius .42s';
-      dlg.style.transform = ''; dlg.style.borderRadius = ''; setBackdrop(1);
-      setTimeout(() => { if (!dlg.classList.contains('drag')) reset() }, 440);
+      dlg.style.transition = 'transform .32s cubic-bezier(.25,.9,.35,1)';
+      dlg.style.transform = ''; if (bd) { bd.playbackRate = -3; bd.play() }
+      tm = setTimeout(() => { if (!dlg.classList.contains('drag')) reset() }, 340);
     }
   };
   dlg.addEventListener('touchend', e => {
