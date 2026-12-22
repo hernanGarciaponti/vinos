@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v58';
+const APPV = 'v59';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -1257,7 +1257,7 @@ let tabAt = '', tabTouch = 0;
 // Menú de los tres puntos: Probados, En casa, Pendientes y Planes
 const MI = {
   probados: ['Probados', '<path d="M8 3h8l-1 7a3 3 0 0 1-6 0z"/><path d="M12 13v7M8.5 20.5h7"/>', () => { const n = all().filter(w => rt(w.id, me || 'hernan')).length; return n ? `${n} ${n === 1 ? 'vino puntuado' : 'vinos puntuados'}` : 'Lo que ya habéis catado' }],
-  pasaporte: ['Pasaporte', '<rect x="5" y="3.5" width="14" height="17" rx="2.2"/><circle cx="12" cy="11" r="3.4"/><path d="M8.6 11h6.8M12 7.6c1 1 1.4 2.2 1.4 3.4s-.4 2.4-1.4 3.4c-1-1-1.4-2.2-1.4-3.4s.4-2.4 1.4-3.4zM9 17.5h6"/>', () => { const l = PAS.filter(x => x.who === me), n = l.reduce((a, x) => a + x.s.length, 0); return n ? `${n} ${n === 1 ? 'sello' : 'sellos'} · ${l.length} ${l.length === 1 ? 'vino' : 'vinos'}` : 'Vinos que probaste sin nota exacta' }],
+  pasaporte: ['Pasaporte', '<rect x="5" y="3.5" width="14" height="17" rx="2.2"/><circle cx="12" cy="11" r="3.4"/><path d="M8.6 11h6.8M12 7.6c1 1 1.4 2.2 1.4 3.4s-.4 2.4-1.4 3.4c-1-1-1.4-2.2-1.4-3.4s.4-2.4 1.4-3.4zM9 17.5h6"/>', () => { const l = pasList(me || 'hernan'), n = l.reduce((a, x) => a + x.s.length, 0); return n ? `${n} ${n === 1 ? 'sello' : 'sellos'} · ${l.length} ${l.length === 1 ? 'vino' : 'vinos'}` : 'Todos los vinos que has probado' }],
   casa: ['En casa', '<path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 10v9.5h11V10"/><path d="M10 19.5v-5h4v5"/>', () => { const n = CASA.filter(x => x.who === me).reduce((a, x) => a + x.n, 0); return n ? `${n} ${n === 1 ? 'botella' : 'botellas'} en tu casa` : 'Tu bodega en casa' }],
   pendientes: ['Pendientes', '<path d="M12 4.5l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L4.8 9.8l5-.7z"/>', () => { const n = PEN.filter(x => !x.hecho).length; return n ? `${n} por probar o visitar` : 'Vinos y bodegas por probar' }],
   planes: ['Planes', '<path d="M4 7h16M4 12h16M4 17h10"/><circle cx="18" cy="17" r="2.2"/>', () => 'Qué abro hoy y ruta de bodegas']
@@ -2089,11 +2089,20 @@ function refreshPas() {
 }
 const RCOL = r => ({ 'Ribera del Duero': '#8e1838', 'Rioja': '#7a2a5a', 'Rueda': '#9c7422', 'Rías Baixas': '#2f6f8f', 'Cigales': '#b2476a', 'Toro': '#6a2c1c', 'Bierzo': '#5b3a7a', 'Valdeorras': '#4f7a3a', 'Txakoli': '#2f7a6a' }[r] || '#5a4a3a');
 const stampHtml = (x, z, i, mine) => { const w = byId(x.w); if (!w) return '';
-  return `<div class="stamp v${z.v}" style="--sc:${RCOL(w.r)};--rot:${((w.id.length * 7 + i * 13) % 9) - 4}deg"><button class="stb" data-id="${esc(w.id)}"><span class="stz">${esc(w.r)}</span><span class="stn">${esc(w.n)}</span><span class="sty">${z.y ? esc(z.y) : 'Añada ?'}</span><span class="ste" aria-label="${PV[z.v][1]}">${PV[z.v][0]}</span>${z.d ? `<span class="std">${esc(z.d)}</span>` : ''}</button>${z.n ? `<p class="stno">«${esc(z.n)}»</p>` : ''}</div>` };
+  return `<div class="stamp v${z.v}${z.nota != null ? ' nt' : ''}" style="--sc:${RCOL(w.r)};--rot:${((w.id.length * 7 + i * 13) % 9) - 4}deg"><button class="stb" data-id="${esc(w.id)}"><span class="stz">${esc(w.r)}</span><span class="stn">${esc(w.n)}</span><span class="sty">${z.y ? esc(z.y) : 'Añada ?'}</span>${z.nota != null ? `<span class="ste nota" aria-label="Nota ${num(z.nota)}">${num(z.nota)}</span>` : `<span class="ste" aria-label="${PV[z.v][1]}">${PV[z.v][0]}</span>`}${z.d ? `<span class="std">${esc(z.d)}</span>` : ''}</button>${z.n ? `<p class="stno">«${esc(z.n)}»</p>` : ''}</div>` };
+// sellos de un pasaporte: los puestos a mano y, además, uno por cada vino puntuado (con su nota)
+function pasList(who) {
+  const m = new Map();
+  for (const x of PAS) if (x.who === who && byId(x.w)) m.set(x.w, { w: x.w, s: x.s.slice() });
+  for (const w of all()) { const r = rt(w.id, who); if (!r) continue;
+    const z = { nota: r.s, y: r.y ? String(r.y) : '', d: r.t ? day(r.t) : '', n: '', t: r.t || 0, v: r.s >= 8.5 ? 3 : r.s >= 6 ? 2 : 1 };
+    if (!m.has(w.id)) m.set(w.id, { w: w.id, s: [] }); m.get(w.id).s.push(z) }
+  return [...m.values()];
+}
 function renderPas() {
   const box = $('#pasap'); if (!box) return;
   const who = pas.f || me || 'hernan', mine = who === me;
-  const l = PAS.filter(x => x.who === who && byId(x.w));
+  const l = pasList(who);
   const ns = l.reduce((a, x) => a + x.s.length, 0), regs = new Set(l.map(x => byId(x.w).r)), love = l.reduce((a, x) => a + x.s.filter(z => z.v === 3).length, 0);
   const q = norm(pas.q).trim(), hits = mine && q.length > 1 ? all().filter(w => { const t = norm(w.n + ' ' + w.b); return q.split(/\s+/).every(y => t.includes(y)) }).slice(0, 8) : [];
   const g = new Map(); l.forEach(x => { const r = byId(x.w).r; if (!g.has(r)) g.set(r, []); g.get(r).push(x) });
@@ -2105,8 +2114,8 @@ function renderPas() {
       ${hits.length ? `<div class="phits">${hits.map(w => `<button class="phit" data-pasadd="${esc(w.id)}"><span><b>${esc(w.n)}</b><small>${esc(w.b)} · ${esc(w.r)}${pasOf(w.id, me) ? ` · ${pasOf(w.id, me).s.length} ${pasOf(w.id, me).s.length === 1 ? 'sello' : 'sellos'}` : ''}</small></span><span class="star">🛂</span></button>`).join('')}</div>` : q.length > 1 ? '<small class="pvw">No está en la lista</small>' : ''}</div>` : ''}
     ${rs.length ? rs.map(r => { const xs = g.get(r).flatMap(x => x.s.map((z, i) => ({ x, z, i }))).sort((a, b) => (b.z.t || 0) - (a.z.t || 0));
       return `<div class="pvisa" style="--sc:${RCOL(r)}"><h3><span>Visado</span>${esc(r)}</h3><small>${xs.length} ${xs.length === 1 ? 'sello' : 'sellos'}</small></div><div class="stamps">${xs.map(o => stampHtml(o.x, o.z, o.i, mine)).join('')}</div>` }).join('')
-      : `<div class="pempty"><span aria-hidden="true">🛂</span><p>${mine ? 'Tu pasaporte está en blanco. Sella los vinos que has probado aunque no recuerdes la nota exacta: con la añada, qué tal estuvo y cuándo. Desde aquí arriba o con el botón «Pasaporte» en la ficha de cada vino.' : P[who] + ' aún no ha sellado ningún vino.'}</p></div>`}
-    ${l.length ? '<small class="anaf">El pasaporte va aparte de las notas: no cambia el ranking ni las medias.</small>' : ''}`;
+      : `<div class="pempty"><span aria-hidden="true">🛂</span><p>${mine ? 'Tu pasaporte está en blanco. Cada vino que puntúes se sella solo con su nota. Y los que probaste sin recordar la nota exacta, séllalos desde aquí arriba o con el botón «Pasaporte» en la ficha de cada vino.' : P[who] + ' aún no tiene ningún vino sellado.'}</p></div>`}
+    ${l.length ? '<small class="anaf">Los vinos puntuados salen con su nota; los sellos con carita son los que añadiste sin nota exacta, y esos no cambian el ranking ni las medias.</small>' : ''}`;
 }
 $('#pasap')?.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return; const d = t.dataset;
