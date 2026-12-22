@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v70';
+const APPV = 'v71';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -316,6 +316,9 @@ function putList(parts, wrap) {
 }
 const listMsg = h => { clearTimeout(listJob); listJob = 0; listH = null; $('#list').innerHTML = h };
 function renderList() {
+  azL = null; renderList0(); azShow();
+}
+function renderList0() {
   if (!base.length) return;
   const ws = filtered();
   const nH = ws.filter(w => rt(w.id, 'hernan')).length, nB = ws.filter(w => rt(w.id, 'baron')).length;
@@ -336,7 +339,7 @@ function renderList() {
         const l = z.get(r);
         parts.push(() => `<section class="zsec"><div class="zh"><h2>${esc(r)}</h2><span>${l.length} ${l.length === 1 ? un[0] : un[1]}</span></div></section>`, ...bodegas(l));
       });
-    } else parts = bodegas(ws);
+    } else { parts = bodegas(ws); azL = [...new Set(ws.map(w => w.b))].sort((a, b) => a.localeCompare(b, 'es')) }
   } else {
     const key = sort === 'avg' ? w => avg(w.id)
       : sort === 'recent' ? w => Math.max(rt(w.id, 'hernan')?.t || 0, rt(w.id, 'baron')?.t || 0) || null
@@ -472,7 +475,7 @@ function renderBods() {
   if (q) { const p = q.split(/\s+/); l = l.filter(o => { const s = norm(o.b + ' ' + o.zone + ' ' + o.ws.map(w => w.n).join(' ')); return p.every(x => s.includes(x)) }) }
   if (bst.f === 'rated') l = l.filter(o => o.rated);
   if (bst.f.startsWith('z:')) l = l.filter(o => o.zone === bst.f.slice(2));
-  l.sort((a, b) => a.b.localeCompare(b.b, 'es'));
+  l.sort((a, b) => a.b.localeCompare(b.b, 'es')); azL = l.map(o => o.b); azShow();
   const zc = {}; bodegas().forEach(o => zc[o.zone] = (zc[o.zone] || 0) + 1);
   const opts = [['all', 'Todas'], ['rated', 'Probadas']].concat(Object.keys(zc).sort((a, b) => zc[b] - zc[a]).slice(0, 6).map(z => ['z:' + z, z]));
   $('#bchips').innerHTML = opts.map(([v, t]) => `<button data-bf="${esc(v)}" aria-pressed="${v === bst.f}">${esc(t)}</button>`).join('');
@@ -1288,6 +1291,29 @@ const MI = {
   pendientes: ['Pendientes', '<path d="M12 4.5l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L4.8 9.8l5-.7z"/>', () => { const n = PEN.filter(x => !x.hecho).length; return n ? `${n} por probar o visitar` : 'Vinos y bodegas por probar' }],
   planes: ['Planes', '<path d="M4 7h16M4 12h16M4 17h10"/><circle cx="18" cy="17" r="2.2"/>', () => 'Qué abro hoy y ruta de bodegas']
 };
+// Lo mismo para las páginas de las pestañas: en el ordenador salen todas en el panel de la izquierda
+const nW = f => () => { const n = all().filter(f).length; return n === 1 ? '1 vino' : `${n} vinos` };
+const VID = '<path d="M9.5 3h5M10.5 3v5.2c0 1.3-2.7 1.9-2.7 4.8v6.5A1.5 1.5 0 0 0 9.300 21h5.400a1.500 1.500 0 0 0 1.500-1.500V13c0-2.900-2.700-3.500-2.700-4.800V3"/>';
+const COPA = '<path d="M7.500 3h9l-.7 6.200a3.830 3.830 0 0 1-7.600 0z"/><path d="M12 12.600V20M8.500 20.500h7"/>';
+const NI = {
+  todos: ['Todos los vinos', '<rect x="4" y="4" width="6.500" height="6.500" rx="1.600"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.600"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.600"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.600"/>', nW(() => true)],
+  bodegas: ['Bodegas', '<path d="M3.500 20.500V10L12 4l8.500 6v10.500z"/><path d="M8.500 20.500v-6a3.500 3.500 0 0 1 7 0v6"/>', () => new Set(all().map(w => w.b)).size + ' bodegas'],
+  ribera: ['Ribera del Duero', VID, nW(w => w.r === 'Ribera del Duero')],
+  rioja: ['Rioja', VID, nW(w => w.r === 'Rioja')],
+  blancos: ['Blancos', COPA, nW(w => w.c === 'B')],
+  rosados: ['Rosados', COPA, nW(w => w.c === 'R')],
+  ranking: ['Ranking', '<path d="M4.500 20.500V13h4.500v7.500M9.700 20.500V6h4.600v14.500M15 20.500V10h4.500v10.500"/>', () => 'Vuestros vinos y bodegas mejor valorados']
+};
+const svgI = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const LIBRA = '<path d="M12 4.500V20M7.500 20h9M4.500 7.500 12 6l7.500 1.500M4.500 7.500 2 13.500a2.700 2.700 0 0 0 5 0zM19.500 7.500 17 13.500a2.700 2.700 0 0 0 5 0z"/>';
+const DESK = matchMedia('(min-width:1000px)');
+function sideRender() {
+  const n = $('#side'); if (!n || !DESK.matches) return;
+  const a = k => { const [t, ic] = NI[k] || MI[k]; return `<a href="#${k}"${st.tab === k ? ' aria-current="page"' : ''}>${svgI(ic)}<span>${t}</span></a>` };
+  const h = `<p>Explorar</p>${Object.keys(NI).map(a).join('')}<p>Vuestro cuaderno</p>${MORE.map(a).join('')}`;
+  if (n._h !== h) { n._h = h; n.innerHTML = h }
+}
+DESK.addEventListener('change', () => { sideRender(); azShow() });
 function moreRender() {
   const m = $('#morepop'); if (!m) return;
   const h = `<p class="mph">Más</p>` + MORE.map(k => { const [t, ic, sub] = MI[k]; return `<a href="#${k}" role="menuitem"${st.tab === k ? ' aria-current="page"' : ''}><span class="mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic}</svg></span><span class="mtx"><b>${t}</b><small>${esc(sub())}</small></span></a>` }).join('');
@@ -1328,6 +1354,42 @@ function glide(now) {
 }
 addEventListener('resize', () => glide(true));
 document.fonts?.ready.then(() => glide(true));
+/* ---------- ordenador: índice A-Z, volver arriba y teclado ---------- */
+let azL = null, azN = 0; // nombres de bodega de la página, en el orden en que salen
+const az1 = b => { const c = norm(b)[0] || '#'; return /[a-z]/.test(c) ? c.toUpperCase() : '#' };
+function azShow() {
+  const n = $('#az'); if (!n) return; const l = azL && DESK.matches ? [...new Set(azL.map(az1))] : [];
+  n.hidden = l.length < 6; const h = l.map(c => `<button type="button" data-az="${c}" aria-label="Ir a la ${c}">${c}</button>`).join(''); if (n._h !== h) { n._h = h; n.innerHTML = h }
+  if (!n.hidden) azMark();
+}
+function azMark() {
+  const m = document.querySelector('main').getBoundingClientRect(), e = document.elementFromPoint(m.left + 70, 215)?.closest('.grp,.gcard,.bcard');
+  const g = e?.matches('.gcard') ? e.previousElementSibling : e, c = g?.dataset?.bod ? az1(g.dataset.bod) : null; if (!c) return;
+  document.querySelectorAll('#az button').forEach(b => b.classList.toggle('on', b.dataset.az === c));
+}
+addEventListener('scroll', () => { if (!DESK.matches || azN) return; azN = requestAnimationFrame(() => { azN = 0; $('#totop')?.classList.toggle('in', scrollY > 900); if ($('#az') && !$('#az').hidden) azMark() }) }, { passive: true });
+// de un sitio a otro: deslizando si está cerca; si está lejos, directo y con un fundido (nadie quiere ver pasar 700 vinos)
+function glideTo(y) {
+  y = Math.max(0, y); if (Math.abs(y - scrollY) < 2600) { scrollTo({ top: y, behavior: 'smooth' }); return }
+  scrollTo(0, y); document.querySelector('main').animate?.([{ opacity: .15 }, { opacity: 1 }], { duration: 280, easing: 'ease-out' });
+}
+$('#totop')?.addEventListener('click', () => glideTo(0));
+$('#az')?.addEventListener('click', e => { const c = e.target.closest('[data-az]')?.dataset.az; if (!c) return;
+  const g = [...document.querySelectorAll('#list .grp[data-bod],#blist [data-bod]')].find(x => x.offsetParent && az1(x.dataset.bod) === c); if (g) glideTo(scrollY + g.getBoundingClientRect().top - 178) });
+addEventListener('keydown', e => {
+  const t = e.target, typing = t.closest?.('input,textarea,select,[contenteditable]'), dlg = document.querySelector('dialog[open]');
+  if (e.key === 'Enter' && t.matches?.('.grp[role=button]')) { t.click(); return }
+  if (e.key === 'Escape' && t.matches?.('main input[type=search]')) { t.blur(); return }
+  if (dlg || !me) return;
+  if ((e.key === '/' && !typing) || (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey))) {
+    e.preventDefault(); let i = [...document.querySelectorAll('main input[type=search]')].find(x => x.offsetParent);
+    if (!i) { location.hash = 'todos'; fromHash(); i = $('#q') } i.focus(); i.select(); return;
+  }
+  if (typing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !DESK.matches || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+  const d = e.key === 'ArrowRight' ? 1 : -1; e.preventDefault();
+  if (st.tab === 'pasaporte') { const b = $('#pbook'); if (b) pasGo(Math.round(b.scrollLeft / b.clientWidth) + d); return }
+  if (e.repeat) return; const o = [...Object.keys(NI), ...MORE], k = o[o.indexOf(st.tab) + d]; if (k) { location.hash = k; fromHash() }
+});
 function centerTab() {
   glide();
   const t = $('#tabs'), a = t?.querySelector('[aria-current=page]'); if (!a || tabAt === st.tab) return;
@@ -1338,17 +1400,34 @@ function render() {
   document.documentElement.dataset.tab = st.tab;
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', st.tab === 'blancos' ? '#4d380b' : st.tab === 'rosados' ? '#5a1a2e' : ['ranking', 'todos', 'probados', 'bodegas', 'pendientes', 'planes', 'casa', 'pasaporte'].includes(st.tab) ? '#4c1a15' : '#3f0a1b');
   const rk = st.tab === 'ranking';
-  document.querySelectorAll('#tabs a').forEach(a => { if (a.getAttribute('href') === '#' + st.tab) { a.setAttribute('aria-current', 'page') } else a.removeAttribute('aria-current') }); centerTab(); moreMark();
-  { const h = $('#secth'); if (h) { const k = MORE.includes(st.tab) ? st.tab : ''; h.hidden = !k; h.className = 'secth ' + k; if (k) { const [t, ic, sub] = MI[k]; h.innerHTML = `<span class="mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic}</svg></span><span><h2>${t}</h2><small>${esc(sub())}</small></span>` } } }
+  document.querySelectorAll('#tabs a').forEach(a => { if (a.getAttribute('href') === '#' + st.tab) { a.setAttribute('aria-current', 'page') } else a.removeAttribute('aria-current') }); centerTab(); moreMark(); sideRender();
+  { const h = $('#secth'); if (h) { const k = st.tab; h.hidden = false; h.className = 'secth ' + k + (MORE.includes(k) ? '' : ' dsk'); { const [t, ic, sub] = MI[k] || NI[k]; h.innerHTML = `<span class="mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic}</svg></span><span><h2>${t}</h2><small>${esc(sub())}</small></span>` } } }
   const bv = st.tab === 'bodegas', pv2 = st.tab === 'pendientes', pl = st.tab === 'planes', ca = st.tab === 'casa', ps = st.tab === 'pasaporte';
   $('#browse').hidden = rk || bv || pv2 || pl || ca || ps; if ($('#pasap')) $('#pasap').hidden = !ps; $('#rank').hidden = !rk; $('#bods').hidden = !bv; if ($('#pend')) $('#pend').hidden = !pv2; if ($('#plan')) $('#plan').hidden = !pl; if ($('#casa')) $('#casa').hidden = !ca;
-  if (rk) renderRank(); else if (bv) renderBods(); else if (pv2) renderPend(); else if (pl) renderPlan(); else if (ca) renderCasa(); else if (ps) renderPas(); else { renderChips(); renderList() }
+  azL = null; if (rk) renderRank(); else if (bv) renderBods(); else if (pv2) renderPend(); else if (pl) renderPlan(); else if (ca) renderCasa(); else if (ps) renderPas(); else { renderChips(); renderList() }
+  azShow();
+}
+// Cada página recuerda por dónde ibas: al volver con «atrás» sigues en el mismo sitio; si entras de nuevas, empiezas arriba.
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+if (!history.state?.lc) history.replaceState({ lc: 1 }, '');
+const posY = {}; let posJob = 0;
+addEventListener('scroll', () => { if (!posJob) posY[st.tab] = scrollY }, { passive: true });
+function backTo(y) {
+  cancelAnimationFrame(posJob); const t0 = performance.now(), tab = st.tab;
+  const go = () => { posJob = 0; if (st.tab !== tab) return; if (document.documentElement.scrollHeight - innerHeight >= y || performance.now() - t0 > 1600) { scrollTo(0, y); return } posJob = requestAnimationFrame(go) };
+  for (const n of ['wheel', 'touchstart', 'keydown']) addEventListener(n, () => { cancelAnimationFrame(posJob); posJob = 0 }, { once: true, passive: true });
+  posJob = requestAnimationFrame(go);
 }
 function fromHash() {
-  const h = location.hash.slice(1); const t = TABS.includes(h) ? h : 'todos', ch = t !== st.tab;
-  if (ch) { st.tab = t; st.sub = 'all'; if (base.length) listMsg(''); scrollTo(0, 0) }
+  const h = location.hash.slice(1); const t = TABS.includes(h) ? h : 'todos', ch = t !== st.tab, back = !!history.state?.lc, y = posY[t] || 0;
+  if (!back) history.replaceState({ lc: 1 }, '');
+  if (ch) { cancelAnimationFrame(posJob); posJob = 0; st.tab = t; st.sub = 'all'; if (base.length) listMsg(''); scrollTo(0, 0) }
   st.fast = ch; render(); st.fast = false;
-  if (ch) { const v = t === 'ranking' ? $('#rank') : t === 'bodegas' ? $('#blist') : t === 'pendientes' ? $('#pend') : t === 'planes' ? $('#plan') : t === 'casa' ? $('#casa') : t === 'pasaporte' ? $('#pasap') : $('#list'); if (v) { v.animate?.([{ opacity: .25 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' }) } }
+  if (ch) {
+    const v = $({ ranking: '#rank', bodegas: '#blist', pendientes: '#pend', planes: '#plan', casa: '#casa', pasaporte: '#pasap' }[t] || '#list');
+    v?.animate?.(DESK.matches ? [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }] : [{ opacity: .25 }, { opacity: 1 }], { duration: DESK.matches ? 260 : 160, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    if (back && y > 0) backTo(y);
+  }
 }
 addEventListener('hashchange', fromHash);
 // El toque en una pestaña cuenta al levantar el dedo, aunque se mueva un pelín o la barra aún se esté deslizando
@@ -1389,7 +1468,7 @@ function openSheet(id, draft) {
     <div class="qgrp"><div class="pendw" id="pendw"></div>
     <div class="pasw" id="pasw"></div>
     <div class="casawb" id="casaw"></div>
-    <button type="button" class="cmpb" id="cmpb"><span aria-hidden="true">⚖️</span><span><b>Comparar con otro vino</b><small>Notas, precio y sabor, lado a lado</small></span></button></div>
+    <button type="button" class="cmpb" id="cmpb"><span class="qi" aria-hidden="true">${svgI(LIBRA)}</span><span><b>Comparar con otro vino</b><small>Notas, precio y sabor, lado a lado</small></span></button></div>
     <div class="box rate ${K[me]}"><div class="rth"><label for="rng">Tu nota</label><span class="rwho"><i>${K[me].toUpperCase()}</i>${P[me]}</span></div>
       <div class="big"><button type="button" id="mn" aria-label="Bajar">−</button>
         <div class="dial" id="dial"><svg viewBox="0 0 160 160" aria-hidden="true"><defs><linearGradient id="dg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" class="d0"/><stop offset="1" class="d1"/></linearGradient></defs><circle class="dt" cx="80" cy="80" r="70" pathLength="100"/><circle class="dv" id="dv" cx="80" cy="80" r="70" pathLength="100"/></svg>
@@ -2119,11 +2198,11 @@ function renderCasaW() {
   const b = $('#casaw'), w = byId(st.open); if (!b || !w || !me) return;
   if (b.contains(document.activeElement) && document.activeElement.tagName === 'INPUT' && casaN(w.id, me)) return; // no cortar lo que se está escribiendo
   const n = casaN(w.id, me), o = casaN(w.id, other(me)), x = casaOf(w.id, me);
-  b.innerHTML = n ? `<div class="casaw on"><span class="ci" aria-hidden="true">🏠</span><span class="ct"><b>En tu casa</b><small>${o ? `${P[other(me)]} tiene ${o}` : 'Toca + o − cuando abras o compres'}</small></span>${stepper(w.id, n, w.n)}</div>
+  b.innerHTML = n ? `<div class="casaw on"><span class="ci qi" aria-hidden="true">${svgI(MI.casa[1])}</span><span class="ct"><b>En tu casa</b><small>${o ? `${P[other(me)]} tiene ${o}` : 'Toca + o − cuando abras o compres'}</small></span>${stepper(w.id, n, w.n)}</div>
       <div class="cmeta"><input id="casay" inputmode="numeric" maxlength="10" placeholder="Añada" value="${esc(x?.y || '')}" aria-label="Añada"><input id="casan" maxlength="140" placeholder="Nota: dónde está, para cuándo…" value="${esc(x?.nota || '')}" aria-label="Nota de la botella"></div>
       <div class="cph"><div class="cphh"><span><b>📷 En la bodega</b><small>Así está guardada en casa</small></span><button type="button" class="ghost sm" id="pfcbtn">${IC.cam} Foto</button></div><div class="phs cphs" id="phc"></div><small id="phcinfo"></small>
         <input type="file" id="pfc" class="vh" accept="image/*" multiple tabindex="-1" aria-hidden="true"></div>`
-    : `<button type="button" class="casaw" data-cp="${esc(w.id)}"><span class="ci" aria-hidden="true">🏠</span><span class="ct"><b>Tengo esta botella en casa</b><small>${o ? `${P[other(me)]} tiene ${o} en su casa` : 'Para llevar la cuenta de lo que tenéis'}</small></span><span class="cplus">+</span></button>`;
+    : `<button type="button" class="casaw" data-cp="${esc(w.id)}"><span class="ci qi" aria-hidden="true">${svgI(MI.casa[1])}</span><span class="ct"><b>Tengo esta botella en casa</b><small>${o ? `${P[other(me)]} tiene ${o} en su casa` : 'Para llevar la cuenta de lo que tenéis'}</small></span><span class="cplus">+</span></button>`;
   renderPhotos();
 }
 $('#sheet').addEventListener('click', e => {
@@ -2278,9 +2357,9 @@ function renderPasW() {
   const b = $('#pasw'), w = byId(st.open); if (!b || !w || !me) return;
   if (b.contains(document.activeElement) && document.activeElement.id === 'pasn') return;
   const x = pasOf(w.id, me), r = rt(w.id, me), o = !!(pasOf(w.id, other(me)) || rt(w.id, other(me)));
-  b.innerHTML = x || r ? `<div class="pasb on"><span class="pbi" aria-hidden="true">🛂</span><span class="pbt"><b>Sellado en tu pasaporte</b><small>${r ? 'Por haberlo puntuado' : 'Con el sello de ' + esc(w.b)}${o ? ` · ${P[other(me)]} también` : ''}</small></span>${x && !r ? '<button type="button" class="pasx" id="pasdel">Quitar</button>' : ''}</div>
+  b.innerHTML = x || r ? `<div class="pasb on"><span class="pbi qi" aria-hidden="true">${svgI(MI.pasaporte[1])}</span><span class="pbt"><b>Sellado en tu pasaporte</b><small>${r ? 'Por haberlo puntuado' : 'Con el sello de ' + esc(w.b)}${o ? ` · ${P[other(me)]} también` : ''}</small></span>${x && !r ? '<button type="button" class="pasx" id="pasdel">Quitar</button>' : ''}</div>
       <div class="pasd"><input id="pasn" maxlength="140" placeholder="Descripción (opcional): cuándo, con quién, qué recuerdas…" value="${esc(pasDesc(x))}" aria-label="Descripción para el pasaporte"></div>`
-    : `<button type="button" class="pasb" id="pasadd"><span class="pbi" aria-hidden="true">🛂</span><span class="pbt"><b>Añadir al pasaporte</b><small>${o ? `${P[other(me)]} ya lo tiene sellado` : 'Si ya lo has probado: se sella con el nombre de la bodega'}</small></span><span class="cplus">+</span></button>`;
+    : `<button type="button" class="pasb" id="pasadd"><span class="pbi qi" aria-hidden="true">${svgI(MI.pasaporte[1])}</span><span class="pbt"><b>Añadir al pasaporte</b><small>${o ? `${P[other(me)]} ya lo tiene sellado` : 'Si ya lo has probado: se sella con el nombre de la bodega'}</small></span><span class="cplus">+</span></button>`;
 }
 $('#sheet').addEventListener('click', e => {
   const t = e.target.closest('#pasadd,#pasdel'); if (!t) return; const w = byId(st.open); if (!w) return;
