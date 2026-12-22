@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v71';
+const APPV = 'v72';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -1325,7 +1325,7 @@ const moreIsOpen = () => !!$('#morepop')?.classList.contains('in');
 function moreOpen(v) {
   const m = $('#morepop'), b = $('#morebtn'); if (!m || !b || v === moreIsOpen()) return;
   if (v) {
-    moreRender(); const r = b.getBoundingClientRect(); m.style.top = Math.round(r.bottom + 10) + 'px'; m.style.left = Math.round(Math.max(10, r.left)) + 'px';
+    moreRender(); const r = b.getBoundingClientRect(); m.style.top = Math.round(r.bottom + 10) + 'px'; const x = Math.round(Math.max(10, Math.min(r.left, innerWidth - m.offsetWidth - 10))); m.style.left = x + 'px'; m.style.setProperty('--ax', Math.round(r.left + r.width / 2 - x - 6) + 'px');
     moY = scrollY; moSeen = Infinity; requestAnimationFrame(() => requestAnimationFrame(() => { moSeen = performance.now() }));
   }
   m.classList.toggle('in', v); b.setAttribute('aria-expanded', String(v));
@@ -1465,7 +1465,7 @@ function openSheet(id, draft) {
       <div class="ht"><span class="eyebrow">${esc(COL[w.c] || '')} · ${esc(w.r)}</span><h2>${esc(w.n)}</h2><p>${esc(w.b)}</p><span class="hpr" id="hpr">${hprHtml(w)}</span></div>
       <div class="hsc">${pill(w.id, 'hernan')}${pill(w.id, 'baron')}</div>
     </div>
-    <div class="qgrp"><div class="pendw" id="pendw"></div>
+    <div class="scol"><div class="qgrp"><div class="pendw" id="pendw"></div>
     <div class="pasw" id="pasw"></div>
     <div class="casawb" id="casaw"></div>
     <button type="button" class="cmpb" id="cmpb"><span class="qi" aria-hidden="true">${svgI(LIBRA)}</span><span><b>Comparar con otro vino</b><small>Notas, precio y sabor, lado a lado</small></span></button></div>
@@ -1483,7 +1483,7 @@ function openSheet(id, draft) {
       <div class="acts"><button class="btn" id="save">${mine ? 'Actualizar nota' : 'Guardar nota'}</button>${mine ? '<button class="ghost" id="del">Quitar mi nota</button>' : ''}</div>
     </div>
     <div class="box ${K[o]} oth" id="oth"></div>
-    <div class="box n perf" id="perf"></div>
+    </div><div class="scol"><div class="box n perf" id="perf"></div>
     <div class="box n ana" id="ana" hidden></div>
     <button class="box n bodlink" id="bodlink" type="button">${bodThumb(w.b, 'md')}<span><small>La bodega</small><b>${esc(w.b)}</b><span>Fotos, ubicación y sus vinos</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
     <div class="box n"><label>Precio</label>
@@ -1498,7 +1498,8 @@ function openSheet(id, draft) {
       <div class="acts"><button class="btn" id="pfbtn">+ Subir fotos</button></div>
       <label class="tgl phloc"><input type="checkbox" id="phloc"${phLocOn() ? ' checked' : ''}><span>Guardar la ubicación de la foto</span></label>
     </div>
-    ${w.u ? `<button class="rmw" id="rmw">Borrar este vino de la lista</button>` : ''}`;
+    ${w.u ? `<button class="rmw" id="rmw">Borrar este vino de la lista</button>` : ''}</div>`;
+  if (DESK.matches) { const c = document.querySelector('#sheetIn .scol'); for (const x of [$('#pc'), $('#sit'), $('#phs')]) c.append(x.closest('.box')) } // en el ordenador, las dos columnas igual de largas
   $('#txt').value = d.note; $('#yr').value = d.y;
   pe.edit = false; sf.open = false;
   renderOther(); markDirty(); fillPrice(); fillRange(); renderPerf(); renderAna(); renderSit(); renderWant(); renderPasW(); renderCasaW(); perfEvents(); sitEvents(); wantEvents();

@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="v71">
+<meta name="app-version" content="v72">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>La Cava</title>
 <meta name="description" content="La cata de Hernán y Baron: puntúa vinos españoles: tintos, blancos y rosados.">
@@ -1474,6 +1474,62 @@ html.booted .dock{animation:dockup .45s cubic-bezier(.2,.8,.2,1) backwards}
 /* con una hoja abierta, lo de detrás se queda quieto; y con Comparar, la lista larga ni se dibuja (no se ve) */
 html:has(dialog[open]) .crest .ring{animation-play-state:paused}
 @media (pointer:coarse){html.cmpon #list{content-visibility:hidden;height:var(--lh)}}
+/* ================= v72: móvil (iPhone y Android) ================= */
+.scol{display:contents}
+/* sabor: carril fino y marca bien visible */
+.fb{min-height:44px}
+.fb i{height:18px}
+.fb i::before{content:"";position:absolute;left:0;right:0;top:7px;height:4px;border-radius:4px;background:color-mix(in srgb,var(--ink) 13%,transparent)}
+.fb i::after,.fbs.est .fb i::after{top:2px;width:34px;height:14px;left:calc((100% - 34px)*var(--v)/100);background:light-dark(var(--wine),var(--wine2));box-shadow:0 0 0 3px var(--sunk)}
+.fbs.est .fb i::after{opacity:.72}
+.sc0{display:none}
+.seg .av{flex:none}
+.hero.has-bg .ht p,.hero.has-bg .eyebrow{text-shadow:0 1px 10px rgba(0,0,0,.65)}
+#sheet .hero.has-bg .ht p{color:rgba(255,255,255,.84)}
+.hero.has-bg .eyebrow{color:color-mix(in srgb,var(--acc) 45%,#fff)}
+.hero.has-bg .sc.x{opacity:1;color:rgba(255,255,255,.72);background:rgba(10,5,7,.35);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)}
+@media (max-width:999px){
+/* cabecera compacta: 100 píxeles más para los vinos */
+.band{border-radius:0 0 26px 26px}
+.band .in{grid-template-columns:auto minmax(0,1fr);gap:0 11px;align-items:center;padding-top:calc(13px + env(safe-area-inset-top));padding-bottom:15px}
+.band .in>div:first-of-type{padding-top:0}
+.brand{grid-column:2;grid-row:1;padding-right:134px}
+.brand .eyb{display:none}
+.band h1{font-size:33px;line-height:1;white-space:nowrap}
+.brand .sub{font-size:0;margin:3px 0 0}.brand .sub b{display:none}
+.brand .sub span{font-size:15.5px}
+.crest{grid-column:1;grid-row:1;width:86px;margin:-18px}
+.crest .ring,.crest>circle:nth-of-type(-n+2){display:none}
+.admbtn,.bellbtn,.morebtn{top:calc(18px + env(safe-area-inset-top))!important}
+.bellbtn{left:auto!important;right:calc(60px + env(safe-area-inset-right))}
+.morebtn{left:auto!important;right:calc(106px + env(safe-area-inset-right))}
+.morepop::before{left:var(--ax,16px)}
+.me{margin-top:13px;gap:8px;flex-wrap:nowrap}
+.seg{flex:1;padding:3px}.seg button{flex:1;justify-content:flex-start;min-height:38px;padding:0 10px 0 4px}
+.cmpbtn{width:auto;min-height:46px;padding:0 15px 0 11px}.cmpbtn span{display:inline}
+/* pestañas y controles */
+.tabs{padding:9px 12px}
+main{padding-top:12px}
+.secth{margin:6px 4px 12px}
+.sum{margin-top:16px}
+.grp{margin-top:26px}
+/* vinos: más sitio para el nombre, botella mayor */
+.gcard .row{grid-template-columns:52px minmax(0,1fr) auto;min-height:104px;padding:10px 14px 10px 12px;content-visibility:auto;contain-intrinsic-size:auto 104px}
+.gcard .nm{font-size:19.5px}
+.gcard .mp{margin-top:4px}
+.bcard:not(.has){padding-block:12px}
+/* barra de abajo: sólida y con un velo detrás, para que no se mezcle con el texto */
+body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(104px + env(safe-area-inset-bottom));z-index:6;pointer-events:none;background:linear-gradient(transparent,color-mix(in srgb,var(--bg) 82%,transparent) 55%,var(--bg))}
+.dock{background:var(--surf);backdrop-filter:none;-webkit-backdrop-filter:none}
+/* ficha: foto de la bodega más grande y accesos en una línea */
+.bgph img{height:300px;max-height:none;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
+#sheet .hero.has-bg .stage{padding-top:112px}
+.hero.has-bg::after{background:linear-gradient(180deg,rgba(10,5,7,.1) 0,transparent 20%,rgba(10,5,7,.12) 42%,rgba(10,5,7,.82) 66%,rgba(10,5,7,.94) 100%)}
+.qgrp .wantb,.qgrp .casaw,.qgrp .cmpb,.qgrp .pasb{padding-block:11px!important}
+.qgrp .wantb small,.qgrp .casaw small,.qgrp .cmpb small,.qgrp .pasb small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qgrp .wantb>span:last-child,.qgrp .cmpb>span:last-child,.qgrp .pbt{min-width:0;flex:1}
+}
+@media (max-width:365px){.cmpbtn span{display:none}.cmpbtn{width:46px;padding:0}.crest{display:none}.brand{grid-column:1/-1}}
 /* ================= v71: versión de ordenador y acabado ================= */
 /* --- para todos --- */
 ::selection{background:color-mix(in srgb,#c9a24a 38%,transparent)}
@@ -1570,16 +1626,26 @@ main{max-width:none;margin:0 var(--mx) 0 calc(var(--sw) + var(--mx));padding:0 v
 .totop svg{width:20px;height:20px}
 .totop:hover{background:var(--wine);color:#fff}
 .ver{margin:18px 0 0}
-/* ficha del vino: botella a la izquierda, todo lo demás a la derecha */
-#sheet{width:min(1080px,calc(100vw - 80px));height:min(880px,92dvh);max-height:none}
+/* ficha del vino: la foto de la bodega a todo lo ancho, con la botella delante, y debajo dos columnas */
+#sheet{width:min(1040px,calc(100vw - 80px));max-height:94dvh}
 #sheet .sh::before,#sheet .sh::after{display:none}
-#sheetIn{display:grid;grid-template-columns:372px minmax(0,1fr);column-gap:30px;align-content:start;padding:0 30px 0 0}
-#sheetIn>:last-child{margin-bottom:34px}
-#sheetIn>*{grid-column:2}
-#sheetIn>.hero{grid-column:1;grid-row:1/span 60;align-self:start;position:sticky;top:0;height:min(880px,92dvh);margin:0;border-radius:28px 0 0 28px;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:30px 26px}
-#sheetIn>.qgrp{margin-top:66px}
-#sheetIn>.hero{overflow:visible;z-index:3}
-#sheetIn>.hero .x{position:absolute;top:14px;left:auto;right:calc(372px + 16px - min(1080px,100vw - 80px))}
+#sheetIn{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:22px;align-content:start;padding:0 28px 32px}
+#sheetIn>.scol{display:block;padding-top:22px}
+#sheetIn>.scol>:first-child{margin-top:0}
+#sheetIn>.hero{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:end;column-gap:30px;margin:0 -28px;padding:34px 44px 30px;text-align:left}
+#sheetIn>.hero .stage{padding:0}
+#sheetIn>.hero .hsc{justify-content:flex-start;grid-column:2;margin-top:14px}
+#sheetIn>.hero .stage{grid-row:1/3}
+#sheetIn>.hero .ht{align-self:end}
+#sheetIn>.hero>.x{position:fixed;z-index:9;top:calc(3dvh + 16px);right:calc(50% - min(520px,50% - 40px) + 16px);animation:xin .2s .5s both}
+@keyframes xin{from{opacity:0}}
+#sheetIn .ht h2{font-size:46px;line-height:1.02}
+#sheetIn .ht p{font-size:22px}
+#sheetIn>.hero.has-bg{height:min(500px,58dvh);align-content:end;border-radius:28px 28px 0 0}
+#sheetIn>.hero.has-bg::before{display:none}
+#sheetIn>.hero.has-bg>.bgph{inset:0}
+#sheetIn .bgph img{width:100%;height:100%;max-height:none;object-fit:cover;object-position:50% 45%;-webkit-mask-image:none;mask-image:none}
+#sheetIn>.hero.has-bg::after{background:linear-gradient(180deg,transparent 45%,rgba(10,5,7,.78) 100%),linear-gradient(90deg,rgba(10,5,7,.55),transparent 55%)}
 /* sin nota = sin probar: no hace falta repetirlo en cada vino */
 #list .sc0,#blist .sc0{display:none}
 /* barras de desplazamiento discretas */
