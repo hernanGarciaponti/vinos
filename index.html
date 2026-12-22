@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="v94">
+<meta name="app-version" content="v95">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>La Cava</title>
 <meta name="description" content="La cata de Hernán y Baron: puntúa vinos españoles: tintos, blancos y rosados.">
@@ -1990,6 +1990,8 @@ button img,.grp img{pointer-events:none;-webkit-user-drag:none}
 @keyframes admin{from{opacity:.1;transform:translateY(46px) scale(.955)}to{opacity:1;transform:none}}
 @keyframes admlet{from{opacity:0;transform:translateX(-34px)}to{opacity:1;transform:none}}
 @keyframes admpar{from{transform:translateY(-19%)}to{transform:none}}
+/* v95: el texto de la cabecera, más cerca de la botella */
+@media (min-width:1000px){#sheet #sheetIn>.hero.has-bg>.ht,#sheet #sheetIn>.hero.has-bg>.hsc,#sheet #sheetIn>.hero.has-bg>.qa{margin-left:calc(-1*clamp(16px,(100vw - 1100px)*.2,88px))}}
 </style>
 </head>
 <body>
