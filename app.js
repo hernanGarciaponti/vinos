@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v86';
+const APPV = 'v87';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -2133,7 +2133,7 @@ $('#admf').addEventListener('change', e => { const f = e.target.files[0]; e.targ
 
 // ---- Botella en 3D en la ficha: la foto envuelve un cuerpo redondo. Al girar, la etiqueta se mueve por el cristal y los brillos se quedan quietos ----
 const VS3 = 'attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}';
-const FS3 = `precision highp float;varying vec2 v;uniform sampler2D T,P;uniform vec2 S;uniform float ry,rx,pad;
+const FS3 = `precision highp float;varying vec2 v;uniform sampler2D T,P,F;uniform vec2 S;uniform float ry,rx,pad;
 vec2 row1(float y){vec4 q=texture2D(P,vec2(.5,(y+.5)/S.y));return vec2(q.r*65280.+q.g*255.,q.b*65280.+q.a*255.)/65535.*S.x;}
 vec2 row(float y){y=clamp(y,0.,S.y-1.);float f=floor(y);return mix(row1(f),row1(min(f+1.,S.y-1.)),y-f);}
 float rad(float y){vec2 e=row(y);return (e.y-e.x)*.5;}
@@ -2142,8 +2142,10 @@ void main(){
   for(int i=0;i<3;i++){e=row(y);R=max(1.,(e.y-e.x)*.5);u=clamp((X-(e.x+e.y)*.5)/R,-1.,1.);y=Y-R*sin(rx)*sqrt(1.-u*u);}
   vec4 sil=texture2D(T,vec2(X/S.x,(clamp(y,-1.,S.y+1.)+.5)/S.y));
   float al=sil.a*step(-.5,y)*(1.-smoothstep(S.y-1.5,S.y-.2,y));if(al<.004){gl_FragColor=vec4(0.);return;}
-  float th=asin(u),z=cos(th),q=th/1.5708,us=clamp(sin(th+ry*(1.-q*q)),-.965,.965);
-  vec4 c=texture2D(T,vec2(((e.x+e.y)*.5+us*R)/S.x,(y+.5)/S.y));vec3 k=c.a>.02?c.rgb/c.a:sil.rgb/max(sil.a,.02);
+  float th=asin(u),z=cos(th),ph=th+ry,sg=ph<0.?-1.:1.,ap=abs(ph),mx=(e.x+e.y)*.5,ty=(y+.5)/S.y;
+  // la foto solo tiene la cara de delante: gira de verdad y lo que asoma por el lado se rellena con el color liso del cristal o del papel de esa fila (F)
+  vec4 c=texture2D(T,vec2((mx+sg*min(sin(min(ap,1.5708)),.965)*R)/S.x,ty));vec3 k=c.a>.02?c.rgb/c.a:sil.rgb/max(sil.a,.02);
+  float w=smoothstep(1.17,1.42,ap)*smoothstep(0.,.14,abs(ry));k=mix(k,texture2D(F,vec2(.5+sg*.25,ty)).rgb,w);
   float h=S.y*.012,sl=(rad(y+h)-rad(y-h))/(2.*h);
   vec3 N=normalize(vec3(u,-sl,z));
   float d=max(0.,dot(N,normalize(vec3(-.3,-.16,.94))));
@@ -2166,9 +2168,9 @@ function b3dInit() {
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
   const a = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
   const tex = (n, f) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + n); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v) };
-  tex(0, gl.LINEAR); tex(1, gl.NEAREST);
-  B3.U = {}; for (const n of ['T', 'P', 'S', 'ry', 'rx', 'pad']) B3.U[n] = gl.getUniformLocation(pr, n);
-  gl.uniform1i(B3.U.T, 0); gl.uniform1i(B3.U.P, 1);
+  tex(0, gl.LINEAR); tex(1, gl.NEAREST); tex(2, gl.LINEAR);
+  B3.U = {}; for (const n of ['T', 'P', 'F', 'S', 'ry', 'rx', 'pad']) B3.U[n] = gl.getUniformLocation(pr, n);
+  gl.uniform1i(B3.U.T, 0); gl.uniform1i(B3.U.P, 1); gl.uniform1i(B3.U.F, 2);
   cv.className = 'b3d'; cv.addEventListener('webglcontextlost', () => { cv.remove(); $('#shpic')?.classList.remove('gl'); B3.cv = B3.gl = B3.src = null });
   B3.cv = cv; B3.gl = gl; return true;
 }
@@ -2184,6 +2186,27 @@ function b3dRows(o) {
   for (let j = 0; j < H; j++) { const p = Math.round(Math.max(0, l[j]) / W * 65535), q = Math.round(Math.min(W, r[j]) / W * 65535); b.set([p >> 8, p & 255, q >> 8, q & 255], j * 4) }
   return b;
 }
+// color liso de cada fila en cada costado (izquierdo y derecho), sin letras: en la etiqueta el papel y en el cristal el tono de fondo
+function b3dFill(o) {
+  const W = o.width, H = o.height, d = o.getContext('2d').getImageData(0, 0, W, H).data, out = new Uint8Array(H * 8), r = Math.max(2, Math.round(H * .045)), e = Math.max(1, r >> 4);
+  for (let sd = 0; sd < 2; sd++) {
+    const A = new Float32Array(H * 3), Z = new Uint8Array(H); let ok = false;
+    for (let j = 0; j < H; j++) {
+      let a = 0, b = W - 1; const al = i => d[(j * W + i) * 4 + 3] > 250; while (a < b && !al(a)) a++; while (b > a && !al(b)) b--;
+      const w = b - a, l = []; if (w > 6) for (let n = 0; n < 16; n++) { const t = w * (.03 + .24 * n / 15), k = (j * W + Math.round(sd ? b - t : a + t)) * 4; l.push([d[k] * .3 + d[k + 1] * .59 + d[k + 2] * .11, d[k], d[k + 1], d[k + 2]]) }
+      if (!l.length) { if (j) A.copyWithin(j * 3, j * 3 - 3, j * 3); continue }
+      l.sort((p, q) => p[0] - q[0]); const m = l[8], f = l[12][0] > 165 ? 10 : Math.max(m[1], m[2], m[3]) - Math.min(m[1], m[2], m[3]) > 45 ? 6 : 0; // papel claro, etiqueta de color, cristal
+      Z[j] = f === 10 ? 1 : 0;
+      for (let c = 0; c < 3; c++) A[j * 3 + c] = (l[f][c + 1] + l[f + 1][c + 1] + l[f + 2][c + 1]) / 3;
+      if (!ok) { ok = true; for (let n = 0; n < j; n++) A.copyWithin(n * 3, j * 3, j * 3 + 3) }
+    }
+    // un dibujo que llega hasta el borde: si hay papel justo por encima y por debajo, ahí detrás también hay papel
+    for (let j = 1, u = -1; j < H; j++) { if (!Z[j]) continue; if (u >= 0 && j - u > 1 && j - u < H * .14) for (let n = u + 1; n < j; n++) for (let c = 0; c < 3; c++) A[n * 3 + c] = A[u * 3 + c] + (A[j * 3 + c] - A[u * 3 + c]) * (n - u) / (j - u); u = j }
+    // mediana en vertical: quita las líneas de texto y respeta el borde de la etiqueta
+    for (let j = 0; j < H; j++) { const q = (j * 2 + sd) * 4; for (let c = 0; c < 3; c++) { const v = []; for (let i = -r; i <= r; i += e) v.push(A[Math.max(0, Math.min(H - 1, j + i)) * 3 + c]); out[q + c] = v.sort((x, y) => x - y)[v.length >> 1] } out[q + 3] = 255 }
+  }
+  return out;
+}
 async function b3dShow() {
   const id = st.open, box = $('#shpic'), im = box?.querySelector('img.cut'), src = TH[id]; if (!im || !src) return;
   if (B3.gl === false || (!B3.gl && !b3dInit())) { B3.gl = false; return }
@@ -2194,6 +2217,7 @@ async function b3dShow() {
       const W = o.width, H = o.height, rows = b3dRows(o);
       gl.activeTexture(gl.TEXTURE0); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, o);
       gl.activeTexture(gl.TEXTURE1); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, rows);
+      gl.activeTexture(gl.TEXTURE2); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 2, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, b3dFill(o));
       B3.src = src; B3.W = W; B3.H = H; B3.pad = Math.ceil(W * .1);
     }
     await im.decode?.().catch(() => {}); if (tok !== B3.tok || !im.isConnected) return;
@@ -2213,17 +2237,17 @@ function b3dTick(t) {
   if (document.hidden || $('#sheetIn').scrollTop > 420) return;
   const s = (t - B3.t0) / 1000, q = B3.drag ? .45 : .09; B3.x += (B3.tx - B3.x) * q; B3.y += (B3.ty - B3.y) * q;
   B3.live = Math.abs(B3.tx - B3.x) + Math.abs(B3.ty - B3.y) > .004;
-  b3dDraw(B3.x + Math.sin(s * .75) * .2 * Math.min(1, s / 1.5) * (B3.drag ? 0 : 1), Math.max(.02, .11 + B3.y));
+  b3dDraw(B3.x + Math.sin(s * .75) * .15 * Math.min(1, s / 1.5) * (B3.drag ? 0 : 1), Math.max(.02, .11 + B3.y));
 }
 { // con el ratón sigue al puntero; con el dedo (o arrastrando) se gira
   const s = $('#sheetIn'), c = (v, m) => Math.max(-m, Math.min(m, v)), fine = matchMedia('(hover:hover) and (pointer:fine)');
   s.addEventListener('pointerdown', e => { if (e.target.closest('#shpic') && B3.cv?.isConnected) B3.drag = { x: e.clientX, b: B3.x } });
   addEventListener('pointermove', e => {
     if (!B3.cv?.isConnected || !st.open) return;
-    if (B3.drag) { B3.tx = c(B3.drag.b - (e.clientX - B3.drag.x) / 130, .62); return }
+    if (B3.drag) { B3.tx = c(B3.drag.b - (e.clientX - B3.drag.x) / 150, .46); return }
     if (!fine.matches || e.pointerType !== 'mouse') return;
     const r = B3.cv.getBoundingClientRect(), h = $('#hero')?.getBoundingClientRect(); if (!h || e.clientY > h.bottom) { B3.tx = B3.ty = 0; return }
-    B3.tx = c((r.left + r.width / 2 - e.clientX) / 420, 1) * .32; B3.ty = c((r.top + r.height / 2 - e.clientY) / 320, 1) * -.07;
+    B3.tx = c((r.left + r.width / 2 - e.clientX) / 420, 1) * .24; B3.ty = c((r.top + r.height / 2 - e.clientY) / 320, 1) * -.07;
   }, { passive: true });
   const off = () => { if (B3.drag) { B3.drag = null; B3.tx = B3.ty = 0 } };
   for (const n of ['pointerup', 'pointercancel']) addEventListener(n, off);
