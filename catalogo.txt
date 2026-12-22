@@ -446,8 +446,8 @@ Rueda|B|Torres|Verdeo
 Rueda|B|Castelo de Medina|Castelo de Medina Verdejo
 Rueda|B|Matarromera|Melior Verdejo
 Rueda|B|Pecholiebre|Pecholiebre Verdejo sobre Lías
-Rueda|B|Mayor de Castilla|Mayor de Castilla Verdejo
-Rueda|B|Pata Negra|Pata Negra Verdejo
+Rueda|B|García Carrión|Mayor de Castilla Verdejo
+Rueda|B|García Carrión|Pata Negra Verdejo
 # --- BLANCOS: CASTILLA Y LEÓN (fuera de DO) ---
 Castilla y León|B|Ossian|Quintaluna
 Castilla y León|B|Ossian|Ossian
@@ -802,3 +802,17 @@ León|R|Pincerna|Pincerna Rosado
 León|R|Valjunco|Valjunco Rosado
 Castilla y León|R|Frontaura|Frontaura Rosé
 Castilla y León|R|Peñascal|Peñascal Rosado
+Ribera del Duero|T|García Carrión|Pata Negra Ribera del Duero Roble
+Ribera del Duero|T|García Carrión|Pata Negra Ribera del Duero Crianza
+Ribera del Duero|T|García Carrión|Pata Negra Ribera del Duero Reserva
+Rioja|T|García Carrión|Pata Negra Rioja Crianza
+Rioja|T|García Carrión|Pata Negra Rioja Reserva
+Toro|T|García Carrión|Pata Negra Toro Roble
+Valdepeñas|T|García Carrión|Pata Negra Valdepeñas Reserva
+Valdepeñas|T|García Carrión|Pata Negra Valdepeñas Gran Reserva
+Jumilla|T|García Carrión|Pata Negra Jumilla Monastrell
+Rueda|B|García Carrión|Pata Negra Sauvignon Blanc
+Cava|B|García Carrión|Pata Negra Cava Brut
+Ribera del Duero|T|García Carrión|Mayor de Castilla Roble
+Ribera del Duero|T|García Carrión|Mayor de Castilla Crianza
+Ribera del Duero|T|García Carrión|Mayor de Castilla Reserva
