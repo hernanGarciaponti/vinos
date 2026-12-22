@@ -565,7 +565,7 @@ Sardón de Duero|T|Abadía Retuerta|Abadía Retuerta Rivola
 Sardón de Duero|T|Abadía Retuerta|Abadía Retuerta Selección Especial
 Sardón de Duero|T|Abadía Retuerta|Pago Negralada
 Sardón de Duero|T|Abadía Retuerta|Pago Valdebón
-Sardón de Duero|T|Abadía Retuerta|Le Domaine
+Sardón de Duero|B|Abadía Retuerta|Le Domaine
 Sardón de Duero|T|Abadía Retuerta|Cuvée Palomar
 Sardón de Duero|T|Quinta Sardonia|Quinta Sardonia
 Ribera del Duero|T|Cillar de Silos|Cillar de Silos Crianza

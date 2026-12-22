@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v48';
+const APPV = 'v49';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -1238,7 +1238,18 @@ $('#backup')?.addEventListener('click', async () => {
 // y nunca mientras el dedo la está moviendo (antes volvía al principio al arrancar la app)
 let tabAt = '', tabTouch = 0;
 { const t = $('#tabs'); if (t) { for (const ev of ['touchstart', 'pointerdown', 'wheel']) t.addEventListener(ev, () => { tabTouch = Date.now() }, { passive: true }); t.addEventListener('scroll', () => { if (Date.now() - tabTouch < 1500) tabTouch = Date.now() }, { passive: true }) } }
+// píldora que se desliza hasta la pestaña activa
+function glide(now) {
+  const t = $('#tabs'), a = t?.querySelector('[aria-current=page]'); if (!t || !a) return;
+  let g = t.querySelector('.glide'); if (!g) { g = document.createElement('i'); g.className = 'glide'; g.setAttribute('aria-hidden', 'true'); t.prepend(g); t.classList.add('glid'); now = true }
+  if (now) g.style.transition = 'none';
+  g.style.width = a.offsetWidth + 'px'; g.style.transform = `translateX(${a.offsetLeft}px)`;
+  if (now) { void g.offsetWidth; g.style.transition = '' }
+}
+addEventListener('resize', () => glide(true));
+document.fonts?.ready.then(() => glide(true));
 function centerTab() {
+  glide();
   const t = $('#tabs'), a = t?.querySelector('[aria-current=page]'); if (!a || tabAt === st.tab) return;
   if (Date.now() - tabTouch < 1500) return; tabAt = st.tab;
   t.scrollTo({ left: a.offsetLeft - (t.clientWidth - a.offsetWidth) / 2, behavior: 'smooth' });
