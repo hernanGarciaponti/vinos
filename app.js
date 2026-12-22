@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v87';
+const APPV = 'v89';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -1684,7 +1684,7 @@ function openSheet(id, draft) {
     </div>
     ${w.u ? `<button class="rmw" id="rmw">Borrar este vino de la lista</button>` : ''}</div>`;
   if (DESK.matches) { const c = document.querySelector('#sheetIn .scol'); for (const x of [$('#pc'), $('#sit'), $('#phs')]) c.append(x.closest('.box')) } // en el ordenador, las dos columnas igual de largas
-  b3dShow();
+  bgRO.disconnect(); { const p = $('#hero .bgph'); if (p) bgRO.observe(p) } b3dShow();
   $('#txt').value = d.note; $('#yr').value = d.y;
   pe.edit = false; sf.open = false;
   renderOther(); markDirty(); fillPrice(); fillRange(); renderPerf(); renderAna(); renderSit(); renderWant(); renderPasW(); renderCasaW(); perfEvents(); sitEvents(); wantEvents();
@@ -1959,16 +1959,17 @@ async function bodegaPhoto(file, bod = byId(st.open)?.b) {
   if (!fs) { toast('Falta conectar la base de datos'); return }
   if (!bod) return;
   try {
-    const im = await loadImg(file), [W, H] = dims(im), k = Math.min(1, 1600 / W), c = canvas(Math.round(W * k), Math.round(H * k));
+    const im = await loadImg(file), [W, H] = dims(im), k = Math.min(1, 2200 / W), c = canvas(Math.round(W * k), Math.round(H * k));
     const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
     // si pesa demasiado se achica un poco antes que comprimirla mucho (comprimida se ve a cuadritos)
-    let img, z = c, f = 1; for (;;) { img = z.toDataURL('image/jpeg', .86); if (img.length > 380000) img = z.toDataURL('image/jpeg', .74); if (img.length <= 380000 || f < .4) break;
+    const wp = canvas(2, 2).toDataURL('image/webp').startsWith('data:image/webp'), cod = q => z.toDataURL(wp ? 'image/webp' : 'image/jpeg', q); // webp: con el mismo peso cabe una foto bastante más grande
+    let img, z = c, f = 1; for (;;) { img = cod(.86); if (img.length > 380000) img = cod(.76); if (img.length <= 380000 || f < .4) break;
       f *= .88; z = canvas(Math.round(c.width * f), Math.round(c.height * f)); const q = z.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(c, 0, 0, z.width, z.height) }
     if (img.length > 380000) img = enc(z, 380000);
     const key = bslug(bod);
     BG[key] = img; admRender();
     api.setDoc(api.doc(fs, 'bodegas', key), { b: bod, img, t: Date.now() }).catch(e => { if (e?.code === 'permission-denied') { delete BG[key]; admRender(); toast('Falta actualizar las reglas de Firebase para guardar fotos de bodega') } else fail(e) });
-    toast(W < 1000 ? 'Fondo puesto (la foto es pequeña: en el ordenador se verá mejor con una más grande)' : 'Fondo de la bodega puesto');
+    toast(W < 1400 ? `Fondo puesto, pero la foto es pequeña (${W} de ancho): para el ordenador, mejor de 1.600 o más` : 'Fondo de la bodega puesto');
   } catch (e) { console.error(e); toast('No se pudo leer la foto') }
 }
 // Pegar una foto copiada (mantener pulsado → Copiar) sin guardarla en el carrete
@@ -2085,7 +2086,7 @@ function admRender() {
     const l = [...m.keys()].filter(ok).sort((a, b) => a.localeCompare(b, 'es'));
     const done = [...m.keys()].filter(b => BG[bslug(b)] || BG0[bslug(b)]).length;
     $('#adminfo').textContent = `${done} de ${m.size} bodegas con foto. Pega la foto una vez y sale de fondo en todos sus vinos.`;
-    h = (q.length ? '' : admSf()) + l.map(b => { const u = BG[bslug(b)] || BG0[bslug(b)]; return `<div class="arow"><div class="athumb bg">${u ? `<img src="${u}" alt="" loading="lazy">` : ''}</div><div class="atx"><b>${esc(b)}</b><small>${m.get(b)} ${m.get(b) === 1 ? 'vino' : 'vinos'}${u ? '' : ' · sin foto'}</small><div class="aact">${actBtns('b', b, !!BG[bslug(b)], 'bodega ' + b)}<button class="ic sm" data-act="bod" data-v="${esc(b)}">${IC.del}<span>${adm.bsure === b ? 'Pulsa otra vez para eliminarla' : 'Eliminar bodega'}</span></button></div></div></div>` }).join('');
+    h = (q.length ? '' : admSf()) + l.map(b => { const u = BG[bslug(b)] || BG0[bslug(b)]; return `<div class="arow"><div class="athumb bg">${u ? `<img src="${u}" alt="" loading="lazy" data-bgw>` : ''}</div><div class="atx"><b>${esc(b)}</b><small>${m.get(b)} ${m.get(b) === 1 ? 'vino' : 'vinos'}${u ? '' : ' · sin foto'}</small><div class="aact">${actBtns('b', b, !!BG[bslug(b)], 'bodega ' + b)}<button class="ic sm" data-act="bod" data-v="${esc(b)}">${IC.del}<span>${adm.bsure === b ? 'Pulsa otra vez para eliminarla' : 'Eliminar bodega'}</span></button></div></div></div>` }).join('');
   } else if (adm.tab === 'quitados') {
     const l = [...GONE].map(([id, x]) => ({ id, ...x, w: admW(id) })).filter(x => ok(x.n + ' ' + (x.w?.b || ''))).sort((a, b) => b.t - a.t);
     $('#adminfo').textContent = GONE.size + GONEB.size ? 'Lo que habéis quitado. Al recuperarlo vuelve con todo lo que tenía.' : 'Aquí salen los vinos y bodegas que quitéis, por si os arrepentís.';
@@ -2133,7 +2134,7 @@ $('#admf').addEventListener('change', e => { const f = e.target.files[0]; e.targ
 
 // ---- Botella en 3D en la ficha: la foto envuelve un cuerpo redondo. Al girar, la etiqueta se mueve por el cristal y los brillos se quedan quietos ----
 const VS3 = 'attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}';
-const FS3 = `precision highp float;varying vec2 v;uniform sampler2D T,P,F;uniform vec2 S;uniform float ry,rx,pad;
+const FS3 = `precision highp float;varying vec2 v;uniform sampler2D T,P,F,L;uniform vec2 S;uniform float ry,rx,pad;
 vec2 row1(float y){vec4 q=texture2D(P,vec2(.5,(y+.5)/S.y));return vec2(q.r*65280.+q.g*255.,q.b*65280.+q.a*255.)/65535.*S.x;}
 vec2 row(float y){y=clamp(y,0.,S.y-1.);float f=floor(y);return mix(row1(f),row1(min(f+1.,S.y-1.)),y-f);}
 float rad(float y){vec2 e=row(y);return (e.y-e.x)*.5;}
@@ -2143,9 +2144,15 @@ void main(){
   vec4 sil=texture2D(T,vec2(X/S.x,(clamp(y,-1.,S.y+1.)+.5)/S.y));
   float al=sil.a*step(-.5,y)*(1.-smoothstep(S.y-1.5,S.y-.2,y));if(al<.004){gl_FragColor=vec4(0.);return;}
   float th=asin(u),z=cos(th),ph=th+ry,sg=ph<0.?-1.:1.,ap=abs(ph),mx=(e.x+e.y)*.5,ty=(y+.5)/S.y;
-  // la foto solo tiene la cara de delante: gira de verdad y lo que asoma por el lado se rellena con el color liso del cristal o del papel de esa fila (F)
-  vec4 c=texture2D(T,vec2((mx+sg*min(sin(min(ap,1.5708)),.965)*R)/S.x,ty));vec3 k=c.a>.02?c.rgb/c.a:sil.rgb/max(sil.a,.02);
-  float w=smoothstep(1.17,1.42,ap)*smoothstep(0.,.14,abs(ry));k=mix(k,texture2D(F,vec2(.5+sg*.25,ty)).rgb,w);
+  // la foto se separa en dibujo y luz (L): el dibujo gira con la botella y la luz se queda quieta en su sitio.
+  // Lo que asoma por el lado, que la foto no tiene, sale liso (F: papel o cristal de esa fila) y recibe la misma luz: no hay costura
+  float up_=sg*min(sin(min(ap,1.5708)),.965),lt=(floor(y)+.5)/S.y;
+  vec4 c=texture2D(T,vec2((mx+up_*R)/S.x,ty));vec3 k=c.a>.02?c.rgb/c.a:sil.rgb/max(sil.a,.02);
+  vec4 l0=texture2D(L,vec2(up_*.5+.5,lt)),l1=texture2D(L,vec2(u*.5+.5,lt));vec3 fl=texture2D(F,vec2(.5,lt)).rgb;
+  float w=smoothstep(1.12,1.36,ap)*smoothstep(0.,.1,abs(ry));
+  if(l1.a>.5){k=mix(k/max(l0.rgb*2.,.2),fl,w)*l1.rgb*2.;}
+  else{vec3 a0=l0.rgb*2.-1.,a1=l1.rgb*2.-1.,p0=clamp(a0,0.,.8),p1=clamp(a1,0.,.8);
+    vec3 b=max((k-min(a0,0.)-p0)/(1.-p0),0.);b=mix(b,fl,w);k=max(b+p1*(1.-min(b,1.))+min(a1,0.),0.);}
   float h=S.y*.012,sl=(rad(y+h)-rad(y-h))/(2.*h);
   vec3 N=normalize(vec3(u,-sl,z));
   float d=max(0.,dot(N,normalize(vec3(-.3,-.16,.94))));
@@ -2168,9 +2175,9 @@ function b3dInit() {
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
   const a = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
   const tex = (n, f) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + n); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v) };
-  tex(0, gl.LINEAR); tex(1, gl.NEAREST); tex(2, gl.LINEAR);
-  B3.U = {}; for (const n of ['T', 'P', 'F', 'S', 'ry', 'rx', 'pad']) B3.U[n] = gl.getUniformLocation(pr, n);
-  gl.uniform1i(B3.U.T, 0); gl.uniform1i(B3.U.P, 1); gl.uniform1i(B3.U.F, 2);
+  tex(0, gl.LINEAR); tex(1, gl.NEAREST); tex(2, gl.LINEAR); tex(3, gl.LINEAR);
+  B3.U = {}; for (const n of ['T', 'P', 'F', 'L', 'S', 'ry', 'rx', 'pad']) B3.U[n] = gl.getUniformLocation(pr, n);
+  gl.uniform1i(B3.U.T, 0); gl.uniform1i(B3.U.P, 1); gl.uniform1i(B3.U.F, 2); gl.uniform1i(B3.U.L, 3);
   cv.className = 'b3d'; cv.addEventListener('webglcontextlost', () => { cv.remove(); $('#shpic')?.classList.remove('gl'); B3.cv = B3.gl = B3.src = null });
   B3.cv = cv; B3.gl = gl; return true;
 }
@@ -2186,27 +2193,71 @@ function b3dRows(o) {
   for (let j = 0; j < H; j++) { const p = Math.round(Math.max(0, l[j]) / W * 65535), q = Math.round(Math.min(W, r[j]) / W * 65535); b.set([p >> 8, p & 255, q >> 8, q & 255], j * 4) }
   return b;
 }
-// color liso de cada fila en cada costado (izquierdo y derecho), sin letras: en la etiqueta el papel y en el cristal el tono de fondo
-function b3dFill(o) {
-  const W = o.width, H = o.height, d = o.getContext('2d').getImageData(0, 0, W, H).data, out = new Uint8Array(H * 8), r = Math.max(2, Math.round(H * .045)), e = Math.max(1, r >> 4);
-  for (let sd = 0; sd < 2; sd++) {
-    const A = new Float32Array(H * 3), Z = new Uint8Array(H); let ok = false;
-    for (let j = 0; j < H; j++) {
-      let a = 0, b = W - 1; const al = i => d[(j * W + i) * 4 + 3] > 250; while (a < b && !al(a)) a++; while (b > a && !al(b)) b--;
-      const w = b - a, l = []; if (w > 6) for (let n = 0; n < 16; n++) { const t = w * (.03 + .24 * n / 15), k = (j * W + Math.round(sd ? b - t : a + t)) * 4; l.push([d[k] * .3 + d[k + 1] * .59 + d[k + 2] * .11, d[k], d[k + 1], d[k + 2]]) }
-      if (!l.length) { if (j) A.copyWithin(j * 3, j * 3 - 3, j * 3); continue }
-      l.sort((p, q) => p[0] - q[0]); const m = l[8], f = l[12][0] > 165 ? 10 : Math.max(m[1], m[2], m[3]) - Math.min(m[1], m[2], m[3]) > 45 ? 6 : 0; // papel claro, etiqueta de color, cristal
-      Z[j] = f === 10 ? 1 : 0;
-      for (let c = 0; c < 3; c++) A[j * 3 + c] = (l[f][c + 1] + l[f + 1][c + 1] + l[f + 2][c + 1]) / 3;
-      if (!ok) { ok = true; for (let n = 0; n < j; n++) A.copyWithin(n * 3, j * 3, j * 3 + 3) }
-    }
-    // un dibujo que llega hasta el borde: si hay papel justo por encima y por debajo, ahí detrás también hay papel
-    for (let j = 1, u = -1; j < H; j++) { if (!Z[j]) continue; if (u >= 0 && j - u > 1 && j - u < H * .14) for (let n = u + 1; n < j; n++) for (let c = 0; c < 3; c++) A[n * 3 + c] = A[u * 3 + c] + (A[j * 3 + c] - A[u * 3 + c]) * (n - u) / (j - u); u = j }
-    // mediana en vertical: quita las líneas de texto y respeta el borde de la etiqueta
-    for (let j = 0; j < H; j++) { const q = (j * 2 + sd) * 4; for (let c = 0; c < 3; c++) { const v = []; for (let i = -r; i <= r; i += e) v.push(A[Math.max(0, Math.min(H - 1, j + i)) * 3 + c]); out[q + c] = v.sort((x, y) => x - y)[v.length >> 1] } out[q + 3] = 255 }
+// Separa la foto en dibujo y luz. F: color liso de cada fila (papel o cristal). L: la luz de la foto, a lo ancho de la botella, en cada fila
+// (en las filas de papel multiplica, alfa 255; en las de cristal suma, alfa 0)
+function b3dLight(o) {
+  const W = o.width, H = o.height, d = o.getContext('2d').getImageData(0, 0, W, H).data, N = 48, G = new Float32Array(H * N * 3), F = new Float32Array(H * 3), Z = new Uint8Array(H), PS = new Float32Array(H);
+  const med = (v, q) => { v.sort((a, b) => a - b); return v[Math.min(v.length - 1, v.length * q | 0)] }, lum = (A, k) => A[k] * .3 + A[k + 1] * .59 + A[k + 2] * .11;
+  let j0 = -1;
+  for (let j = 0; j < H; j++) { // la fila, estirada a N puntos de lado a lado
+    let a = 0, b = W - 1; while (a < b && d[(j * W + a) * 4 + 3] <= 250) a++; while (b > a && d[(j * W + b) * 4 + 3] <= 250) b--;
+    if (b - a < 6) { if (j) { G.copyWithin(j * N * 3, (j - 1) * N * 3, j * N * 3); F.copyWithin(j * 3, j * 3 - 3, j * 3); Z[j] = Z[j - 1] } continue }
+    if (j0 < 0) j0 = j;
+    for (let n = 0; n < N; n++) { const x = a + (b - a) * n / (N - 1), p = (j * W + Math.max(a + 1, Math.min(b - 1, Math.round(x)))) * 4, q = (j * N + n) * 3; G[q] = d[p]; G[q + 1] = d[p + 1]; G[q + 2] = d[p + 2] }
+    const l = []; for (let n = 2; n < 14; n++) l.push((j * N + n) * 3, (j * N + N - 1 - n) * 3);
+    l.sort((x, y) => lum(G, x) - lum(G, y)); const hi = lum(G, l[17]), m = l[12], sat = Math.max(G[m], G[m + 1], G[m + 2]) - Math.min(G[m], G[m + 1], G[m + 2]);
+    const sd = z => { const v = []; for (let n = 2; n < 12; n++) v.push(lum(G, (j * N + (z ? N - 1 - n : n)) * 3)); return med(v, .7) }; // papel solo si lo hay en los dos costados: un brillo o un medallón no lo son
+    PS[j] = hi > 150 ? Math.min(sd(0), sd(1)) : 0; Z[j] = PS[j] > 115 ? 1 : 0; const f = Z[j] ? 16 : sat > 45 ? 10 : 5;
+    for (let c = 0; c < 3; c++) F[j * 3 + c] = (G[l[f] + c] + G[l[f + 1] + c] + G[l[f + 2] + c]) / 3;
   }
-  return out;
+  { const v = []; for (let j = 0; j < H; j++) if (Z[j]) v.push(PS[j]); const ref = v.length ? med(v, .6) : 0; for (let j = 0; j < H; j++) if (PS[j] < ref * .78) Z[j] = 0 }
+  if (j0 > 0) for (let j = 0; j < j0; j++) { G.copyWithin(j * N * 3, j0 * N * 3, (j0 + 1) * N * 3); F.copyWithin(j * 3, j0 * 3, j0 * 3 + 3); Z[j] = Z[j0] }
+  // huecos entre papel y papel (texto o dibujo hasta el borde): también son papel. Y una tira suelta de brillo no lo es
+  for (let j = 0, u = -1; j < H; j++) if (Z[j]) { if (u >= 0 && j - u < H * .1) for (let n = u + 1; n < j; n++) Z[n] = 1; u = j }
+  const seg = []; for (let j = 0; j < H;) { let e = j; while (e < H && Z[e] === Z[j]) e++; if (Z[j] && e - j < H * .05) for (let n = j; n < e; n++) Z[n] = 0; j = e }
+  for (let j = 0; j < H;) { let e = j; while (e < H && Z[e] === Z[j]) e++; seg.push([j, e]); j = e }
+  // color liso: mediana en vertical sin salirse del tramo (quita las líneas de texto)
+  const r = Math.max(2, Math.round(H * .045)), st = Math.max(1, r >> 4), F2 = new Float32Array(H * 3);
+  for (const [a, b] of seg) for (let j = a; j < b; j++) for (let c = 0; c < 3; c++) { const v = []; for (let i = -r; i <= r; i += st) { const y = j + i; if (y >= a && y < b) v.push(F[y * 3 + c]) } F2[j * 3 + c] = v.length ? med(v, Z[j] ? .65 : .5) : F[j * 3 + c] }
+  const out = new Uint8Array(H * N * 4), step = Math.max(1, H >> 8);
+  const smooth = P => { const Q = P.slice(); for (let n = 0; n < N; n++) for (let c = 0; c < 3; c++) P[n * 3 + c] = (Q[Math.max(0, n - 1) * 3 + c] + 2 * Q[n * 3 + c] + Q[Math.min(N - 1, n + 1) * 3 + c]) / 4; return P };
+  const prof = (a, b, light, q) => { const P = new Float32Array(N * 3), dy = Math.max(1, (b - a) / 40 | 0); for (let n = 0; n < N; n++) for (let c = 0; c < 3; c++) { const v = []; for (let j = a; j < b; j += dy) { if (!!Z[j] !== light) continue; const g = G[(j * N + n) * 3 + c], f = F2[j * 3 + c]; v.push(light ? g / Math.max(f, 30) : g - f) } P[n * 3 + c] = v.length ? med(v, q) : light ? 1 : 0 } return P };
+  const glass = prof(H * .3 | 0, H, false, .4); // brillos del cristal en todo el cuerpo: sirven donde un medallón o una etiqueta estrecha tapan los de esa altura
+  for (const [a, b] of seg) {
+    if (Z[a]) {
+      const P = smooth(prof(a, b, true, .78)); for (let n = 0; n < N; n++) { const mid = Math.abs(n / (N - 1) * 2 - 1) < .7; for (let c = 0; c < 3; c++) P[n * 3 + c] = Math.max(mid ? .78 : .3, Math.min(1.5, P[n * 3 + c])) }
+      for (let j = a; j < b; j++) for (let n = 0; n < N; n++) { const q = (j * N + n) * 4; for (let c = 0; c < 3; c++) out[q + c] = P[n * 3 + c] * 127.5; out[q + 3] = 255 }
+    } else for (let j = a; j < b; j += step) {
+      const P = prof(Math.max(a, j - r), Math.min(b, j + r + 1), false, .5);
+      for (let n = 0; n < N; n++) { const t = Math.abs(n / (N - 1) * 2 - 1), dl = Math.abs(lum(P, n * 3) - lum(glass, n * 3)); const lo = t > .75 ? 80 : 25, w = Math.max(0, Math.min(1, (dl - lo) / 45)); for (let c = 0; c < 3; c++) P[n * 3 + c] += (glass[n * 3 + c] - P[n * 3 + c]) * w }
+      smooth(P); for (let y = j; y < Math.min(b, j + step); y++) for (let n = 0; n < N; n++) { const q = (y * N + n) * 4; for (let c = 0; c < 3; c++) out[q + c] = Math.max(0, Math.min(255, P[n * 3 + c] / 2 + 127.5)); out[q + 3] = 0 }
+    }
+  }
+  // la luz del cristal se suaviza de arriba abajo, sin mezclarse con la etiqueta
+  for (const [a, b] of seg) if (!Z[a]) for (let n = 0; n < N; n++) for (let c = 0; c < 3; c++) {
+    const at = y => out[(Math.max(a, Math.min(b - 1, y)) * N + n) * 4 + c], h = Math.max(2, r >> 1), v = new Uint8Array(b - a); let m = 0;
+    for (let y = a - h; y <= a + h; y++) m += at(y);
+    for (let y = a; y < b; y++) { v[y - a] = m / (2 * h + 1); m += at(y + h + 1) - at(y - h) }
+    for (let y = a; y < b; y++) out[(y * N + n) * 4 + c] = v[y - a];
+  }
+  const f = new Uint8Array(H * 4); for (let j = 0; j < H; j++) { for (let c = 0; c < 3; c++) f[j * 4 + c] = F2[j * 3 + c]; f[j * 4 + 3] = 255 }
+  return { F: f, L: out, N };
 }
+// La foto de la bodega, en el ordenador: si es pequeña no se estira a todo el ancho (se vería a cuadritos). Sale nítida a la derecha y
+// el resto se llena con ella misma desenfocada, como el fondo de una foto de estudio
+function bgFit() {
+  const e = $('#bgimg'), p = e?.parentElement; if (!e) return;
+  if (!p.clientWidth) return;
+  if (!e.complete || !e.naturalWidth) { e.addEventListener('load', bgFit, { once: true }); return }
+  p.querySelector('.bgbl')?.remove(); e.classList.remove('part'); e.style.width = '';
+  const W = p.clientWidth, H = p.clientHeight, w = e.naturalWidth, h = e.naturalHeight, d = Math.min(2, devicePixelRatio || 1);
+  if (DESK.matches && W && H && Math.max(W / w, H / h) * d > 1.3) {
+    const pw = Math.round(Math.max(w * H / h, w * 1.25 / d));
+    if (pw < W * .92) { const b = new Image(); b.className = 'bgbl'; b.alt = ''; b.src = e.src; p.prepend(b); e.classList.add('part'); e.style.width = pw + 'px' }
+  }
+  e.classList.add('fit');
+}
+const bgRO = new ResizeObserver(() => bgFit()); // al abrirse la ficha y si cambia el tamaño de la ventana
 async function b3dShow() {
   const id = st.open, box = $('#shpic'), im = box?.querySelector('img.cut'), src = TH[id]; if (!im || !src) return;
   if (B3.gl === false || (!B3.gl && !b3dInit())) { B3.gl = false; return }
@@ -2217,7 +2268,8 @@ async function b3dShow() {
       const W = o.width, H = o.height, rows = b3dRows(o);
       gl.activeTexture(gl.TEXTURE0); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, o);
       gl.activeTexture(gl.TEXTURE1); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, rows);
-      gl.activeTexture(gl.TEXTURE2); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 2, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, b3dFill(o));
+      const lz = b3dLight(o); gl.activeTexture(gl.TEXTURE2); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, lz.F);
+      gl.activeTexture(gl.TEXTURE3); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, lz.N, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, lz.L);
       B3.src = src; B3.W = W; B3.H = H; B3.pad = Math.ceil(W * .1);
     }
     await im.decode?.().catch(() => {}); if (tok !== B3.tok || !im.isConnected) return;
@@ -2237,7 +2289,8 @@ function b3dTick(t) {
   if (document.hidden || $('#sheetIn').scrollTop > 420) return;
   const s = (t - B3.t0) / 1000, q = B3.drag ? .45 : .09; B3.x += (B3.tx - B3.x) * q; B3.y += (B3.ty - B3.y) * q;
   B3.live = Math.abs(B3.tx - B3.x) + Math.abs(B3.ty - B3.y) > .004;
-  b3dDraw(B3.x + Math.sin(s * .75) * .15 * Math.min(1, s / 1.5) * (B3.drag ? 0 : 1), Math.max(.02, .11 + B3.y));
+  const ry = B3.x + Math.sin(s * .75) * .15 * Math.min(1, s / 1.5) * (B3.drag ? 0 : 1); b3dDraw(ry, Math.max(.02, .11 + B3.y));
+  const bg = $('#bgimg'), lim = (v, m) => Math.max(-m, Math.min(m, v)).toFixed(3); if (bg) bg.style.transform = `translate3d(${lim(ry * 3, 2)}%,${lim(B3.y * 8, 2)}%,0) scale(1.05)`; // el fondo se mueve menos que la botella: queda por delante. Nunca enseña el borde
 }
 { // con el ratón sigue al puntero; con el dedo (o arrastrando) se gira
   const s = $('#sheetIn'), c = (v, m) => Math.max(-m, Math.min(m, v)), fine = matchMedia('(hover:hover) and (pointer:fine)');
@@ -3837,3 +3890,9 @@ if (document.querySelector('meta[name=app-version]')?.content === APPV) try { se
 window.__cavaOK = true;
 if (/[?&]debug\b/.test(location.search)) window.__cava = { predict, all, byId, taste, R };
 if (document.querySelector('meta[name=app-version]')?.content === APPV) document.getElementById('fixapp')?.remove();
+
+// Área personal: avisa de qué fotos de bodega son pequeñas para el ordenador
+document.addEventListener('load', e => {
+  const i = e.target; if (!i.matches?.('img[data-bgw]') || i.naturalWidth >= 1200) return;
+  const t = i.closest('.arow')?.querySelector('.atx small'); if (t && !t.dataset.sm) { t.dataset.sm = 1; t.append(` · foto pequeña (${i.naturalWidth} de ancho)`) }
+}, true);
