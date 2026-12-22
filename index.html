@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="v83">
+<meta name="app-version" content="v86">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>La Cava</title>
 <meta name="description" content="La cata de Hernán y Baron: puntúa vinos españoles: tintos, blancos y rosados.">
@@ -1770,9 +1770,10 @@ input,select,textarea{touch-action:manipulation}input[type=range]{touch-action:a
 :is(.gcard,.pitem,.bws) .row .tx{display:block}
 :is(.gcard,.pitem,.bws) .row .nm{display:block;margin-bottom:4px}
 :is(.gcard,.pitem,.bws) .row .mt,:is(.gcard,.pitem,.bws) .row .mp{display:inline;margin:0;padding:0;background:none;font-size:13.5px;font-weight:400;color:var(--mute)}
-:is(.gcard,.pitem,.bws) .row .mp::before{content:" · "}
+:is(.gcard,.pitem,.bws) .row .mp{white-space:nowrap}
+:is(.gcard,.pitem,.bws) .row .mt:has(+.mp)::after{content:" · "}
 :is(.gcard,.pitem,.bws) .row .scs{flex-direction:row;gap:6px;align-items:center}
-:is(.gcard,.pitem,.bws) .row .sc{display:grid;place-items:center;width:38px;height:38px;min-width:0;padding:0;border-radius:50%;background:none;box-shadow:inset 0 0 0 1.5px currentColor;font:400 15.5px/1 var(--serif)}
+:is(.gcard,.pitem,.bws) .row .sc{display:grid;place-items:center;place-content:center;gap:0;text-align:center;width:38px;height:38px;min-width:0;padding:0;border-radius:50%;background:none;box-shadow:inset 0 0 0 1.5px currentColor;font:400 15px/1 var(--serif);letter-spacing:-.03em}
 :is(.gcard,.pitem,.bws) .row .sc i{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0}
 :is(.gcard,.pitem,.bws) .row .sc.x{opacity:1;box-shadow:none;border:1.2px dashed var(--line2);color:transparent}
 /* --- ficha --- */
@@ -1849,7 +1850,7 @@ input,select,textarea{touch-action:manipulation}input[type=range]{touch-action:a
 @media (min-width:1000px){
 .fbtn{display:none}
 .gcard .row .scs{justify-self:end}
-#list .gcard .row .sc{width:36px;height:36px;font-size:15px}
+#list .gcard .row .sc{width:38px;height:38px;font-size:15px}
 #sheet{inset:0 0 0 var(--sw);margin:0;width:auto;max-width:none;height:100dvh;max-height:none;border-radius:0;border:0;box-shadow:none}
 #sheet::backdrop{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
 #sheetIn{min-height:100%;column-gap:36px;padding:0 max(44px,calc((100% - 1240px)/2)) 48px}
@@ -1882,8 +1883,8 @@ input,select,textarea{touch-action:manipulation}input[type=range]{touch-action:a
 .btl{position:absolute;left:0;right:0;top:24px;height:168px;display:block;transition:transform .3s var(--ease)}
 .btl>span{position:absolute;left:50%;bottom:0;transform:translateX(-50%);transform-origin:50% 100%}
 .btl .ph,.btl img.ph{display:block;width:72px;height:166px;border-radius:0;object-fit:contain;object-position:50% 100%;background:none;padding:0;filter:drop-shadow(5px 2px 5px rgba(0,0,0,.55))}
-.btl .k2{transform:translateX(calc(-50% + 20px)) scale(.93);filter:brightness(.55)}
-.btl .k3{transform:translateX(calc(-50% - 20px)) scale(.93);filter:brightness(.55)}
+.btl .k2{transform:translateX(calc(-50% + 29px)) scale(.9);filter:brightness(.6)}
+.btl .k3{transform:translateX(calc(-50% - 29px)) scale(.9);filter:brightness(.6)}
 .slb:active .btl{transform:translateY(-5px)}
 @media (hover:hover){.slb:hover .btl{transform:translateY(-6px)}}
 .tag{position:absolute;top:18px;right:6px;z-index:2;min-width:32px;padding:0 7px;border-radius:999px;background:#f0c38a;color:#2c1408;font:400 15px/26px var(--serif);text-align:center;box-shadow:0 3px 8px rgba(0,0,0,.4)}
@@ -1896,9 +1897,14 @@ input,select,textarea{touch-action:manipulation}input[type=range]{touch-action:a
 .slot .stp button{background:rgba(255,200,150,.12);color:#f0c38a;box-shadow:none}
 .slot .stp.ro{font-size:12.5px;padding:3px 11px;gap:5px}.slot .stp.ro b{min-width:0;font-size:14px}
 #casa .btn{background:linear-gradient(180deg,#f3cb95,#d69a56);color:#2c1408}
-@media (min-width:1000px){.shelf{margin:20px 0 0;border-radius:18px;overflow:hidden;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));box-shadow:0 0 0 7px #5b341b,0 0 0 8px #2a1509,0 24px 50px -24px rgba(40,15,5,.6)}.btl .k2{transform:translateX(calc(-50% + 26px)) scale(.93)}.btl .k3{transform:translateX(calc(-50% - 26px)) scale(.93)}}
+@media (min-width:1000px){.shelf{margin:20px 0 0;border-radius:18px;overflow:hidden;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));box-shadow:0 0 0 7px #5b341b,0 0 0 8px #2a1509,0 24px 50px -24px rgba(40,15,5,.6)}.btl .k2{transform:translateX(calc(-50% + 34px)) scale(.9)}.btl .k3{transform:translateX(calc(-50% - 34px)) scale(.9)}}
 #casa .anaf{display:block;margin-top:24px}
 @media (prefers-reduced-motion:reduce){.btl{transition:none}}
+/* v86: al dejar el dedo encima no sale el menú del móvil (guardar foto, copiar…). En la foto abierta en grande sí, para poder guardarla */
+img,button,.grp,.tabs a,.side a,.morepop a{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+button img,.grp img{pointer-events:none;-webkit-user-drag:none}
+.btl svg.ph{transform:translateY(5px)}
+#pv img{-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;pointer-events:auto}
 </style>
 </head>
 <body>

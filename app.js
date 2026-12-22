@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v83';
+const APPV = 'v86';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -1412,7 +1412,7 @@ let tabAt = '', tabTouch = 0;
 const MI = {
   probados: ['Probados', '<path d="M8 3h8l-1 7a3 3 0 0 1-6 0z"/><path d="M12 13v7M8.5 20.5h7"/>', () => { const n = all().filter(w => rt(w.id, me || 'hernan')).length; return n ? `${n} ${n === 1 ? 'vino puntuado' : 'vinos puntuados'}` : 'Lo que ya habéis catado' }],
   pasaporte: ['Pasaporte', '<rect x="5" y="3.5" width="14" height="17" rx="2.2"/><circle cx="12" cy="11" r="3.4"/><path d="M8.6 11h6.8M12 7.6c1 1 1.4 2.2 1.4 3.4s-.4 2.4-1.4 3.4c-1-1-1.4-2.2-1.4-3.4s.4-2.4 1.4-3.4zM9 17.5h6"/>', () => { const n = pasStamped(me || 'hernan').size; return n ? `${n} ${n === 1 ? 'vino sellado' : 'vinos sellados'}` : 'Todos los vinos que has probado' }],
-  casa: ['En casa', '<path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 10v9.5h11V10"/><path d="M10 19.5v-5h4v5"/>', () => { const n = CASA.filter(x => x.who === me).reduce((a, x) => a + x.n, 0); return n ? `${n} ${n === 1 ? 'botella' : 'botellas'} en tu casa` : 'Tu bodega en casa' }],
+  casa: ['Mi bodega', '<path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 10v9.5h11V10"/><path d="M10 19.5v-5h4v5"/>', () => { const n = CASA.filter(x => x.who === me).reduce((a, x) => a + x.n, 0); return n ? `${n} ${n === 1 ? 'botella' : 'botellas'} en tu bodega` : 'Las botellas que tienes guardadas' }],
   pendientes: ['Pendientes', '<path d="M12 4.5l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L4.8 9.8l5-.7z"/>', () => { const n = PEN.filter(x => !x.hecho).length; return n ? `${n} por probar o visitar` : 'Vinos y bodegas por probar' }],
   planes: ['Planes', '<path d="M4 7h16M4 12h16M4 17h10"/><circle cx="18" cy="17" r="2.2"/>', () => 'Qué abro hoy y ruta de bodegas']
 };
@@ -1623,7 +1623,7 @@ function renderQa() {
   const q = $('#qa'), w = byId(st.open); if (!q || !w || !me) return;
   const want = myPen('v', w.id), n = casaN(w.id, me), pas = pasOf(w.id, me) || rt(w.id, me), ot = penOf('v', w.id).some(x => x.who !== me);
   const b = (k, on, ic, t) => `<button type="button" data-qa="${k}"${k === 'cmp' ? '' : ` aria-pressed="${!!on}"`}>${svgI(ic)}<span>${t}</span></button>`;
-  const h = b('want', want, MI.pendientes[1], want ? 'En tu lista' : rt(w.id, me) ? 'Repetir' : 'Probar') + b('casa', n, MI.casa[1], n ? 'En casa: ' + n : 'En casa') + b('pas', pas, MI.pasaporte[1], pas ? 'Sellado' : 'Sellar') + b('cmp', 0, LIBRA, 'Comparar');
+  const h = b('want', want, MI.pendientes[1], want ? 'En tu lista' : rt(w.id, me) ? 'Repetir' : 'Probar') + b('casa', n, MI.casa[1], n ? 'Tengo ' + n : 'Mi bodega') + b('pas', pas, MI.pasaporte[1], pas ? 'Sellado' : 'Sellar') + b('cmp', 0, LIBRA, 'Comparar');
   if (q.dataset.h !== h) { q.dataset.h = h; q.innerHTML = h }
   const g = document.querySelector('#sheetIn .qgrp'); if (g) g.hidden = !(want || n || pas || ot);
 }
@@ -1676,7 +1676,7 @@ function openSheet(id, draft) {
       <div class="acts"><button class="ghost" id="prsave">Guardar precio</button></div><small id="prinfo"></small>
     </div>
     <div class="box n sit" id="sit"></div>
-    <div class="box n"><label>Fotos de cuando lo tomamos</label><p class="phhint">De la copa, la comida o el sitio. Las de la botella guardada van arriba, en «En tu casa».</p>
+    <div class="box n"><label>Fotos de cuando lo tomamos</label><p class="phhint">De la copa, la comida o el sitio. Las de la botella guardada van arriba, en «En tu bodega».</p>
       <div class="phs" id="phs"></div><small id="phinfo"></small>
       <input type="file" id="pf" class="vh" accept="image/*" multiple tabindex="-1" aria-hidden="true">
       <div class="acts"><button class="btn" id="pfbtn">+ Subir fotos</button></div>
@@ -2015,7 +2015,7 @@ const actBtns = (kind, key, has, q) => `<a class="ic sm" href="${esc(gq(q))}" ta
 const admW = id => conNom(base.concat(custom).find(w => w.id === id));
 function admHas(id) {
   const o = []; for (const k of ['hernan', 'baron']) { const r = rt(id, k); if (r) o.push(`nota de ${P[k]} (${num(r.s)})`) }
-  const n = casaN(id); if (n) o.push(n === 1 ? '1 botella en casa' : n + ' botellas en casa');
+  const n = casaN(id); if (n) o.push(n === 1 ? '1 botella en la bodega' : n + ' botellas en la bodega');
   if (PAS.some(x => x.w === id)) o.push('sello en el pasaporte'); return o.join(', ');
 }
 function admDups(w) {
@@ -2048,7 +2048,7 @@ function admName(id, n) {
 // ---- bodegas: quitar una, o de golpe todas las que no tienen foto ----
 const SALVA = new Set(['García Carrión']); // esta se queda aunque no tenga foto
 const sinFoto = () => bodegas().filter(o => !bodPic(o.b) && !SALVA.has(o.b)).sort((a, b) => a.b.localeCompare(b.b, 'es'));
-const bodHas = o => { const n = o.ws.reduce((a, w) => a + casaN(w.id), 0), p = o.ws.some(w => PAS.some(x => x.w === w.id)); return [o.rated && (o.rated === 1 ? '1 vino con nota' : o.rated + ' vinos con nota'), n && (n === 1 ? '1 botella en casa' : n + ' botellas en casa'), p && 'sello en el pasaporte'].filter(Boolean).join(', ') };
+const bodHas = o => { const n = o.ws.reduce((a, w) => a + casaN(w.id), 0), p = o.ws.some(w => PAS.some(x => x.w === w.id)); return [o.rated && (o.rated === 1 ? '1 vino con nota' : o.rated + ' vinos con nota'), n && (n === 1 ? '1 botella en la bodega' : n + ' botellas en la bodega'), p && 'sello en el pasaporte'].filter(Boolean).join(', ') };
 function admBodGone(l) {
   if (!fs || !me) { toast('Falta conectar la base de datos'); return }
   for (const b of l) api.setDoc(api.doc(fs, 'wines', '~b~' + bslug(b)), { n: b.slice(0, 120), b: '', r: QUIT, c: 'T', by: me, t: Date.now() }).catch(fail);
@@ -2397,7 +2397,7 @@ $('#addf').addEventListener('submit', e => {
   api.setDoc(api.doc(fs, 'wines', id), { n: n.slice(0, 120), b: b.slice(0, 80), r: r.slice(0, 60), c, by: me || '', t: Date.now() }).catch(fail);
   if (!custom.some(w => w.id === id)) custom = custom.concat([{ id, n, b, r, c, u: 1, t: Date.now() }]);
   $('#addf').reset(); $('#add').close(); toast('Vino añadido');
-  if (casaPend) { const n = casaPend; casaPend = 0; casaSet(id, n); toast(`Vino añadido y ${n === 1 ? '1 botella apuntada' : n + ' botellas apuntadas'} en casa`) }
+  if (casaPend) { const n = casaPend; casaPend = 0; casaSet(id, n); toast(`Vino añadido y ${n === 1 ? '1 botella apuntada' : n + ' botellas apuntadas'} en la bodega`) }
   render(); openSheet(id);
 });
 
@@ -2510,6 +2510,8 @@ let rq = 0;
 // dedo en la pantalla o el menú abierto: si se cambia lo que estás tocando, el móvil pierde el toque.
 let rqT = 0, rfAt = 0, fing = 0, fingUp = 0;
 addEventListener('touchstart', () => { fing = Date.now() }, { passive: true, capture: true });
+// Android: dejar el dedo en una foto o un botón tampoco abre el menú del navegador (en el ordenador, el botón derecho sigue igual)
+addEventListener('contextmenu', e => { if (Date.now() - fing < 3000 && e.target.closest?.('img,button,.grp,.tabs a,.morepop a') && !e.target.closest('#pv')) e.preventDefault() });
 for (const n of ['touchend', 'touchcancel']) addEventListener(n, e => { if (!e.touches.length) { fing = 0; fingUp = Date.now() } }, { passive: true, capture: true });
 const touching = () => { const n = Date.now(); return (fing && n - fing < 4000) || n - fingUp < 350 };
 function scheduleRefresh() {
@@ -2542,7 +2544,7 @@ function casaSet(id, n, extra) {
   }
   const d = { w: id, who: me, n, y: String(extra?.y ?? old?.y ?? '').slice(0, 10), nota: String(extra?.nota ?? old?.nota ?? '').slice(0, 140), t: Date.now() };
   CASA = CASA.filter(x => !(x.w === id && x.who === me)).concat(d); refreshCasa();
-  api.setDoc(api.doc(fs, 'casa', did), d).catch(e => { if (e?.code === 'permission-denied') toast('Falta actualizar las reglas de Firebase para guardar las botellas de casa'); else fail(e) });
+  api.setDoc(api.doc(fs, 'casa', did), d).catch(e => { if (e?.code === 'permission-denied') toast('Falta actualizar las reglas de Firebase para guardar las botellas de tu bodega'); else fail(e) });
 }
 function refreshCasa() {
   if (st.tab === 'casa') renderCasa();
@@ -2550,7 +2552,7 @@ function refreshCasa() {
   if (st.open && $('#sheet').open) renderCasaW();
 }
 const stepper = (id, n, lbl) => `<span class="stp"><button type="button" data-cm="${esc(id)}" aria-label="Una menos de ${esc(lbl)}">−</button><b>${n}</b><button type="button" data-cp="${esc(id)}" aria-label="Una más de ${esc(lbl)}">+</button></span>`;
-// fotos de la bodega (las botellas guardadas en casa): se cargan al entrar en «En casa»
+// fotos de la bodega (las botellas guardadas en casa): se cargan al entrar en «Mi bodega»
 let CPH = {}, cphOn = false;
 function watchCasaPh() {
   if (cphOn || !fs) return; cphOn = true;
@@ -2572,10 +2574,10 @@ function renderCasa() {
   const item = x => { const w = x.wi, pi = priceInfo(w), r = rt(w.id, who), cp = CPH[w.id + '__' + who] || CPH[w.id + '__' + other(who)], b = pic(w);
     return `<div class="slot"><button class="slb" data-id="${esc(w.id)}" aria-label="${esc(w.n)}, ${x.n} ${x.n === 1 ? 'botella' : 'botellas'}"><span class="btl">${x.n > 2 ? `<span class="k3">${b}</span>` : ''}${x.n > 1 ? `<span class="k2">${b}</span>` : ''}<span class="k1">${b}</span></span>${r ? `<i class="tag">${num(r.s)}</i>` : ''}${cp ? `<img class="cpm" src="${cp}" alt="" decoding="async">` : ''}<span class="lab"><b>${esc(w.n)}</b><small>${[x.y ? esc(x.y) : '', pi ? esc(ptxt(pi)) : ''].filter(Boolean).join(' · ') || esc(w.r)}</small>${x.nota ? `<em>${esc(x.nota)}</em>` : ''}</span></button>${mine ? stepper(w.id, x.n, w.n) : `<span class="stp ro"><b>${x.n}</b> ${x.n === 1 ? 'botella' : 'botellas'}</span>`}</div>` };
   const hits = cst.add && q.length > 1 ? all().filter(w => { const t = norm(w.n + ' ' + w.b); return q.split(/\s+/).every(x => t.includes(x)) }).slice(0, 8) : [];
-  box.innerHTML = `<div class="chips">${['hernan', 'baron'].map(k => `<button data-cf="${k}" aria-pressed="${who === k}">${k === me ? 'Mi casa' : 'Casa de ' + P[k]}</button>`).join('')}</div>
+  box.innerHTML = `<div class="chips">${['hernan', 'baron'].map(k => `<button data-cf="${k}" aria-pressed="${who === k}">${k === me ? 'Mi bodega' : 'La de ' + P[k]}</button>`).join('')}</div>
     <div class="cstats"><div><strong>${tot}</strong><small>${tot === 1 ? 'botella' : 'botellas'}</small></div><div><strong>${l.length}</strong><small>${l.length === 1 ? 'vino' : 'vinos'}</small></div><div><strong>${val ? '≈ ' + eur(Math.round(val)) : '–'}</strong><small>valor aprox.</small></div><div><strong>${sinp}</strong><small>sin probar</small></div></div>
     ${mine ? `<div class="cacts"><button class="btn" id="cscan">${IC.cam} Añadir con foto</button><button class="ghost" id="cadd" aria-pressed="${cst.add}">+ Buscar en la lista</button></div>` : ''}
-    <div class="padd"><input type="search" id="cq" placeholder="${cst.add ? 'Escribe el vino o la bodega para añadirlo' : 'Buscar en ' + (mine ? 'tu casa' : 'su casa')}" autocomplete="off" value="${esc(cst.q)}">
+    <div class="padd"><input type="search" id="cq" placeholder="${cst.add ? 'Escribe el vino o la bodega para añadirlo' : 'Buscar en ' + (mine ? 'tu bodega' : 'su bodega')}" autocomplete="off" value="${esc(cst.q)}">
       ${hits.length ? `<div class="phits">${hits.map(w => `<button class="phit" data-cadd1="${esc(w.id)}"><span><b>${esc(w.n)}</b><small>${esc(w.b)} · ${esc(w.r)}${casaN(w.id, me) ? ` · ya tienes ${casaN(w.id, me)}` : ''}</small></span><span class="star">+1</span></button>`).join('')}</div>` : cst.add && q.length > 1 ? '<small class="pvw">No está en la lista: añádelo con «+ Añadir vino» o con la foto.</small>' : ''}</div>
     ${bods.length ? `<div class="shelf">${bods.map(b => g.get(b).sort((a, c) => a.wi.n.localeCompare(c.wi.n, 'es')).map(item).join('')).join('')}</div>`
       : `<p class="empty">${q && l.length ? 'Nada con esa búsqueda.' : mine ? 'Aún no has apuntado botellas. Pulsa «Añadir con foto», haz una foto a la etiqueta y pon cuántas tienes.' : P[who] + ' aún no ha apuntado botellas.'}</p>`}
@@ -2585,7 +2587,7 @@ function renderCasa() {
 $('#casa')?.addEventListener('click', e => {
   const t = e.target.closest('button,[data-bod]'); if (!t) return; const d = t.dataset;
   if (d.cf) { cst.f = d.cf; store.set('vino.casaf', d.cf); renderCasa(); return }
-  if (d.cm) { const n = casaN(d.cm, me) - 1; if (n <= 0 && !confirm('¿Quitar este vino de casa? (te quedan 0 botellas)')) return; casaSet(d.cm, n); return }
+  if (d.cm) { const n = casaN(d.cm, me) - 1; if (n <= 0 && !confirm('¿Quitar este vino de tu bodega? (te quedan 0 botellas)')) return; casaSet(d.cm, n); return }
   if (d.cp) { casaSet(d.cp, casaN(d.cp, me) + 1); return }
   if (d.cadd1) { casaSet(d.cadd1, casaN(d.cadd1, me) + 1); toast('Apuntada: ' + (byId(d.cadd1)?.n || '')); cst.q = ''; cst.add = false; renderCasa(); return }
   if (t.id === 'cscan') { scanOpen('casa'); return }
@@ -2602,11 +2604,11 @@ function renderCasaW() {
   const b = $('#casaw'), w = byId(st.open); if (!b || !w || !me) return;
   if (b.contains(document.activeElement) && document.activeElement.tagName === 'INPUT' && casaN(w.id, me)) return; // no cortar lo que se está escribiendo
   const n = casaN(w.id, me), o = casaN(w.id, other(me)), x = casaOf(w.id, me);
-  b.innerHTML = n ? `<div class="casaw on"><span class="ci qi" aria-hidden="true">${svgI(MI.casa[1])}</span><span class="ct"><b>En tu casa</b><small>${o ? `${P[other(me)]} tiene ${o}` : 'Toca + o − cuando abras o compres'}</small></span>${stepper(w.id, n, w.n)}</div>
+  b.innerHTML = n ? `<div class="casaw on"><span class="ci qi" aria-hidden="true">${svgI(MI.casa[1])}</span><span class="ct"><b>En tu bodega</b><small>${o ? `${P[other(me)]} tiene ${o}` : 'Toca + o − cuando abras o compres'}</small></span>${stepper(w.id, n, w.n)}</div>
       <div class="cmeta"><input id="casay" inputmode="numeric" maxlength="10" placeholder="Añada" value="${esc(x?.y || '')}" aria-label="Añada"><input id="casan" maxlength="140" placeholder="Nota: dónde está, para cuándo…" value="${esc(x?.nota || '')}" aria-label="Nota de la botella"></div>
-      <div class="cph"><div class="cphh"><span><b>📷 En la bodega</b><small>Así está guardada en casa</small></span><button type="button" class="ghost sm" id="pfcbtn">${IC.cam} Foto</button></div><div class="phs cphs" id="phc"></div><small id="phcinfo"></small>
+      <div class="cph"><div class="cphh"><span><b>📷 Dónde está</b><small>Así está guardada en tu bodega</small></span><button type="button" class="ghost sm" id="pfcbtn">${IC.cam} Foto</button></div><div class="phs cphs" id="phc"></div><small id="phcinfo"></small>
         <input type="file" id="pfc" class="vh" accept="image/*" multiple tabindex="-1" aria-hidden="true"></div>`
-    : `<button type="button" class="casaw" data-cp="${esc(w.id)}"><span class="ci qi" aria-hidden="true">${svgI(MI.casa[1])}</span><span class="ct"><b>Tengo esta botella en casa</b><small>${o ? `${P[other(me)]} tiene ${o} en su casa` : 'Para llevar la cuenta de lo que tenéis'}</small></span><span class="cplus">+</span></button>`;
+    : `<button type="button" class="casaw" data-cp="${esc(w.id)}"><span class="ci qi" aria-hidden="true">${svgI(MI.casa[1])}</span><span class="ct"><b>Tengo esta botella en mi bodega</b><small>${o ? `${P[other(me)]} tiene ${o} en su bodega` : 'Para llevar la cuenta de lo que tenéis'}</small></span><span class="cplus">+</span></button>`;
   renderQa(); renderPhotos();
 }
 $('#sheet').addEventListener('click', e => {
@@ -2614,8 +2616,8 @@ $('#sheet').addEventListener('click', e => {
   { const b = e.target.closest('#phc [data-pi]'); if (b) { openPhoto(Number(b.dataset.pi)); return } }
   if (e.target.closest('#cmpb')) { openCmp(st.open, cx.b && cx.b !== st.open ? cx.b : null); return }
   const t = e.target.closest('#casaw [data-cm],#casaw [data-cp]'); if (!t) return;
-  if (t.dataset.cp) { casaSet(t.dataset.cp, casaN(t.dataset.cp, me) + 1); if (casaN(t.dataset.cp, me) === 1) toast('Apuntada en «En casa»') }
-  else { const n = casaN(t.dataset.cm, me) - 1; if (n <= 0 && !confirm('¿Quitar este vino de casa?')) return; casaSet(t.dataset.cm, n) }
+  if (t.dataset.cp) { casaSet(t.dataset.cp, casaN(t.dataset.cp, me) + 1); if (casaN(t.dataset.cp, me) === 1) toast('Apuntada en «Mi bodega»') }
+  else { const n = casaN(t.dataset.cm, me) - 1; if (n <= 0 && !confirm('¿Quitar este vino de tu bodega?')) return; casaSet(t.dataset.cm, n) }
 });
 $('#sheet').addEventListener('change', e => {
   const w = byId(st.open); if (!w) return;
@@ -2686,7 +2688,7 @@ function sealSvg(w, o, i) {
     <text x="100" y="127" text-anchor="middle" font-size="9.5" font-weight="700" letter-spacing="1.5" font-family="Inter,system-ui,sans-serif">${esc(rz.toUpperCase())}</text></g></svg>`;
 }
 function pasOrder(who, mode, sm) {
-  if (mode === 'sel') return [...sm.values()].sort((a, b) => (a.t || 0) - (b.t || 0) || a.w.n.localeCompare(b.w.n, 'es')).map(o => o.w);
+  if (mode === 'sel') return pasOrder(who, 'all', sm).filter(w => sm.has(w.id)); // mismo orden que los números del pasaporte
   const cnt = {}; for (const w of all()) cnt[w.r] = (cnt[w.r] || 0) + 1;
   return all().slice().sort((a, b) => cnt[b.r] - cnt[a.r] || a.r.localeCompare(b.r, 'es') || a.b.localeCompare(b.b, 'es') || a.n.localeCompare(b.n, 'es'));
 }
@@ -2704,7 +2706,7 @@ function renderPas() {
       <header><span>Reino de La Cava · Visados</span><b>Nº ${String(NUM.get(w.id) || i).padStart(4, '0')}</b></header>
       <div class="pvz">${esc(w.r)}</div>
       <h4>${esc(w.n)}</h4><p class="pbd">${esc(w.b)}</p><p class="pmt">${COLN[w.c] || ''}${priceInfo(w) ? ' · ' + esc(ptxt(priceInfo(w))) : ''}</p>
-      <div class="pst">${o ? sealSvg(w, o, i) : `<div class="pnone"><span>Sin sellar</span>${mine ? `<button type="button" data-pseal="${esc(w.id)}">🛂 Sellar</button>` : ''}</div>`}</div>
+      <div class="pst">${o ? sealSvg(w, o, NUM.get(w.id) || i) : `<div class="pnone"><span>Sin sellar</span>${mine ? `<button type="button" data-pseal="${esc(w.id)}">🛂 Sellar</button>` : ''}</div>`}</div>
       <footer>${o?.r ? `<span class="pnota">nota <b>${num(o.r.s)}</b></span>` : ''}${desc ? `<p class="pdesc">«${esc(desc)}»</p>` : ''}<button type="button" class="popen" data-id="${esc(w.id)}">Ver ficha ›</button></footer>
     </section>` };
   const cover = `<div class="ppw"><section class="ppage cover ${K[who]}"><span class="cvk">Reino de La Cava</span>
@@ -2845,7 +2847,7 @@ function cmpHtml(inl) {
   if (hb >= 0 && bb >= 0 && hb !== bb) v.push(['👥', `No coincidís: a ${me === 'hernan' ? 'ti te' : 'Hernán le'} va más ${nm(hb)} y a ${me === 'baron' ? 'ti' : 'Baron'}, ${nm(bb)}.`]);
   if (bv >= 0) v.push(['💶', bv === bw ? 'Y además es mejor compra por lo que cuesta.' : `Mejor compra por lo que cuesta: ${nm(bv)}.`]);
   const dc = (pf[1].cuerpo ?? 0) - (pf[0].cuerpo ?? 0); if (Math.abs(dc) >= 12) v.push(['🍷', `${nm(dc > 0 ? 1 : 0)} tiene más cuerpo; ${nm(dc > 0 ? 0 : 1)} es más ligero.`]);
-  if (cs[0] || cs[1]) v.push(['🏠', cs[0] && cs[1] ? 'Tenéis los dos en casa.' : `${nm(cs[0] ? 0 : 1)} lo tenéis en casa.`]);
+  if (cs[0] || cs[1]) v.push(['🏠', cs[0] && cs[1] ? 'Tenéis los dos en la bodega.' : `${nm(cs[0] ? 0 : 1)} lo tenéis en la bodega.`]);
   const ring = (val, cl) => `<span class="cxring ${cl}" style="--p:${val == null ? 0 : Math.round(val * 10)}"><b>${val == null ? '–' : pTxt(val)}</b></span>`;
   const win = `<div class="cxwin${bw < 0 ? ' tie' : ''}"><div class="cxwt"><small>${bw < 0 ? 'Empate técnico' : 'Os pega más'}</small><strong>${bw < 0 ? 'Os gustarán parecido' : esc(W[bw].n)}</strong>${par != null ? `<span class="cxpar">Se parecen un <b>${par}%</b></span>` : ''}</div>
     <div class="cxrs">${ring(both[0], 'a')}<span class="cxrsv">nota de<br>los dos</span>${ring(both[1], 'b')}</div>
@@ -2960,7 +2962,7 @@ try { const x = JSON.parse(store.get('vino.qovis') || '[]'); if (Array.isArray(x
 let dishAll = false;
 function renderHoy() {
   const { d, pick, more } = openToday(), os = qo.who === 'both', yo = qo.who === me;
-  const enj = o => enj0(o) + (casaN(o.w.id, os ? null : qo.who) ? `<span class="chp eur">🏠 ${casaN(o.w.id, os ? null : qo.who)} en casa</span>` : '');
+  const enj = o => enj0(o) + (casaN(o.w.id, os ? null : qo.who) ? `<span class="chp eur">🏠 ${casaN(o.w.id, os ? null : qo.who)} en la bodega</span>` : '');
   const enj0 = o => o.real ? `<span class="chp ok">${os ? 'Os gustó' : yo ? 'Te gustó' : 'Le gustó'} · ${num(Math.round(o.e * 10) / 10)}</span>`
     : `<span class="chp">${o.some ? 'Nota' : 'Sin probar · nota prevista'} ≈ ${pTxt(o.e)}</span>`;
   const items = pick.map((o, i) => `<button class="rk qo${i < 3 ? ' top' + (i + 1) : ''}" data-id="${esc(o.w.id)}" style="--i:${i}"><span class="n">${i + 1}</span>${pic(o.w, 'xs')}<span><span class="nm">${esc(o.w.n)}</span><span class="mt">${esc(o.w.b)} · ${esc(o.w.r)}${o.pi ? ` · <b class="eu">${esc(ptxt(o.pi))}</b>` : ''}</span>
@@ -2971,9 +2973,9 @@ function renderHoy() {
     <div class="qpanel"><div class="qrow"><span class="ql">Para</span><div class="chips">${[['both', 'Los dos'], ['hernan', 'Hernán'], ['baron', 'Baron']].map(([k, t]) => `<button data-qw="${k}" aria-pressed="${qo.who === k}">${t}</button>`).join('')}</div></div>
     <div class="qrow"><span class="ql">Hasta</span><div class="chips">${[[10, '10 €'], [15, '15 €'], [20, '20 €'], [30, '30 €'], [50, '50 €'], [0, 'Sin límite']].map(([k, t]) => `<button data-qm="${k}" aria-pressed="${qo.max === k}">${t}</button>`).join('')}</div></div>
     <div class="qrow"><span class="ql">Vinos</span><div class="chips">${[['all', 'Todos'], ['no', '✨ Sin probar'], ['si', 'Ya probados']].map(([k, t]) => `<button data-qv="${k}" aria-pressed="${qo.ver === k}">${t}</button>`).join('')}</div></div>
-    <label class="qtog"><input type="checkbox" id="qcasa" ${qo.casa ? 'checked' : ''}> 🏠 Solo lo que ${os ? 'tenéis' : yo ? 'tienes' : 'tiene'} en casa</label></div>
+    <label class="qtog"><input type="checkbox" id="qcasa" ${qo.casa ? 'checked' : ''}> 🏠 Solo lo que ${os ? 'tenéis' : yo ? 'tienes' : 'tiene'} en la bodega</label></div>
     <h3 class="qhd"><span aria-hidden="true">${d.ico}</span> <b>${qo.ver === 'no' ? 'Por descubrir con' : 'Buenas opciones para'} ${esc(d.n.toLowerCase())}</b></h3>
-    ${items && more ? items + '<button class="btn qmix" type="button" data-qmix="1">🔄 Dame otras opciones</button>' : items || `<p class="empty">No hay vinos que encajen${qo.casa ? ' entre los que hay en casa' : ''}${qo.max ? ' por ese precio' : ''}. Prueba a subir el presupuesto${qo.ver === 'all' ? '' : ' o a poner «Todos» en Vinos'}.</p>`}
+    ${items && more ? items + '<button class="btn qmix" type="button" data-qmix="1">🔄 Dame otras opciones</button>' : items || `<p class="empty">No hay vinos que encajen${qo.casa ? ' entre los que hay en la bodega' : ''}${qo.max ? ' por ese precio' : ''}. Prueba a subir el presupuesto${qo.ver === 'all' ? '' : ' o a poner «Todos» en Vinos'}.</p>`}
     ${d.k === 'postre' ? '<small class="anaf">En la lista casi no hay vinos dulces: estos son los que mejor aguantan un postre.</small>' : ''}
     <small class="anaf">El % mezcla lo bien que va con el plato (color, cuerpo, tanino, acidez y toques) y lo que ${os ? 'os' : yo ? 'te' : 'le'} va a gustar según ${os ? 'vuestras' : yo ? 'tus' : 'sus'} notas. Precios con ≈: orientativos de tienda.</small>`;
 }
@@ -3401,10 +3403,10 @@ function scanOpen(mode) {
 function scanRender() {
   const box = $('#scanIn'); if (!box) return;
   const cm = sc.mode === 'casa';
-  const head = `<div class="shh"><div><h2>${cm ? 'Añadir a casa' : 'Escanear'}</h2><p>${cm ? 'Foto de la botella (o de varias juntas)' : 'Etiqueta, contraetiqueta o carta de vinos'}</p></div><button type="button" class="x" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>`;
+  const head = `<div class="shh"><div><h2>${cm ? 'Añadir a mi bodega' : 'Escanear'}</h2><p>${cm ? 'Foto de la botella (o de varias juntas)' : 'Etiqueta, contraetiqueta o carta de vinos'}</p></div><button type="button" class="x" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>`;
   const pick = `<div class="acts"><button class="btn" type="button" id="scango">${IC.cam} ${sc.res ? 'Otra foto' : 'Hacer o elegir foto'}</button></div>`;
   if (sc.busy) { box.innerHTML = head + `${sc.img ? `<img class="scimg${sc.sg?.length ? ' sm' : ''}" src="${sc.img}" alt="">` : ''}<p class="scbusy"><span class="typing"><i><b></b><b></b><b></b></i><span id="scstep">${esc(sc.step)}</span></span></p>${scanSg('¿Es uno de estos? Tócalo y listo')}`; return }
-  if (!sc.res && cm) { box.innerHTML = head + `<div class="scintro">${IC.cam}<p>Haz una foto a la <b>etiqueta</b> de la botella. Si tienes varias distintas, puedes sacarlas juntas en la misma foto.</p><p class="mute">Leo de qué bodega y qué vino es, y tú pones cuántas botellas tienes. Quedan ordenadas por bodega en «En casa».</p></div>` + pick; return }
+  if (!sc.res && cm) { box.innerHTML = head + `<div class="scintro">${IC.cam}<p>Haz una foto a la <b>etiqueta</b> de la botella. Si tienes varias distintas, puedes sacarlas juntas en la misma foto.</p><p class="mute">Leo de qué bodega y qué vino es, y tú pones cuántas botellas tienes. Quedan ordenadas por bodega en «Mi bodega».</p></div>` + pick; return }
   if (!sc.res) {
     box.innerHTML = head + `<div class="scintro">${IC.cam}<p>Haz una foto a la <b>etiqueta</b> (vale aunque solo se vea un trozo o la de atrás) o a la <b>carta de vinos</b> del bar o restaurante.</p><p class="mute">Te digo si ya lo tenéis en la lista, vuestra nota y, si no lo habéis probado, cuánto os gustaría según vinos parecidos.</p></div>` + pick; return
   }
@@ -3437,9 +3439,9 @@ function scanCasaHtml() {
       const ya = casaN(w.id, me);
       return `<div class="scit${sv ? ' ok' : ''}"><div class="scr"><span class="tx"><span class="nm">${esc(w.n)}</span><span class="mt"><b>${esc(w.b)}</b> · ${esc(w.r)}${v.anada ? ' · ' + esc(v.anada) : ''}${it.ok ? '' : ' · <i>puede ser</i>'}</span>${ya && !sv ? `<span class="mp">Ya tienes ${ya}: se suman</span>` : ''}</span></div>
         ${it.alts?.length && !sv ? `<div class="scalt">¿O es ${it.alts.map(x => `<button type="button" data-si="${i}" data-salt="${esc(x.id)}">${esc(x.n)}</button>`).join(' o ')}?</div>` : ''}
-        <div class="scno">${sv ? `<span class="okk">✓ ${sv} ${sv === 1 ? 'botella apuntada' : 'botellas apuntadas'}</span>` : `${qty}<button type="button" class="btn sm" data-ssave="${i}">Guardar en casa</button>`}</div>
+        <div class="scno">${sv ? `<span class="okk">✓ ${sv} ${sv === 1 ? 'botella apuntada' : 'botellas apuntadas'}</span>` : `${qty}<button type="button" class="btn sm" data-ssave="${i}">Guardar en mi bodega</button>`}</div>
         ${!it.ok && it.alt && !sv ? `<button type="button" class="lnk sm" data-scadd="${i}">¿No es ninguno? Añadir «${esc(v.nombre)}»</button>` : ''}</div>`;
-    }).join('') + (pend > 1 ? `<div class="acts"><button class="btn" type="button" data-ssall="1">Guardar las ${pend} en casa</button></div>` : '');
+    }).join('') + (pend > 1 ? `<div class="acts"><button class="btn" type="button" data-ssall="1">Guardar las ${pend} en mi bodega</button></div>` : '');
 }
 // Pasos que se ven mientras tanto, con los segundos, para que se note que está trabajando
 function scanStep(t) { sc.step = t; const e = $('#scstep'); if (e) e.textContent = t + (sc.t0 ? ` · ${Math.round((Date.now() - sc.t0) / 1000)} s` : '') }
@@ -3546,7 +3548,7 @@ $('#scan')?.addEventListener('click', e => {
     if (nuevos.length && sc.img && fs) loadImg(sc.img).then(im => { const [W, H] = dims(im), k = Math.min(1, 1100 / Math.max(W, H)), img = jpeg(im, Math.round(W * k), Math.round(H * k), 0, 0, W, H, .72);
       if (img.length < 690000) for (const id of new Set(nuevos)) api.setDoc(api.doc(fs, 'photos', 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)), { w: id, who: me, img, t: Date.now(), k: 'casa' }).catch(() => { }) }).catch(() => { });
     for (const i of idx) { const x = sc.res.items[i]; if (!x?.m) continue; const n = sc.q[i] || 1; casaSet(x.m.id, casaN(x.m.id, me) + n, x.v.anada && !casaOf(x.m.id, me)?.y ? { y: String(x.v.anada) } : undefined); sc.saved[i] = n; tot += n }
-    toast(tot === 1 ? '1 botella apuntada en casa' : `${tot} botellas apuntadas en casa`);
+    toast(tot === 1 ? '1 botella apuntada en tu bodega' : `${tot} botellas apuntadas en tu bodega`);
     if (sc.res.items.every((x, i) => !x.m || sc.saved[i])) { animClose($('#scan')); if (st.tab !== 'casa') location.hash = 'casa' } else scanRender();
     return;
   }
