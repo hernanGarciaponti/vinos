@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v78';
+const APPV = 'v79';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -1944,7 +1944,7 @@ async function pasteImg(fn) {
 /* ---------- área personal ---------- */
 // Solo oculta el panel de fotos: no es una protección real (la app es pública).
 const ADM_HASH = '801e3b4f8b2e5111e34033b2787126404105433a8dd86e5b93cb71ebdefb9471';
-const adm = { tab: 'bodegas', q: '', target: null, rm: null, dup: false, dq: '' };
+const adm = { tab: 'bodegas', q: '', target: null, rm: null, dup: false, dq: '', n: 80, tot: 0 };
 const isAdm = () => store.get('vino.adm') === ADM_HASH;
 async function sha(t) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('') }
 $('#admbtn').addEventListener('click', () => { if (isAdm()) openAdm(); else { $('#loginf').reset(); $('#lerr').textContent = ''; $('#login').showModal(); setTimeout(() => $('#lu').focus(), 50) } });
@@ -1954,10 +1954,13 @@ $('#loginf').addEventListener('submit', async e => {
   if (h !== ADM_HASH) { $('#lerr').textContent = 'Usuario o contraseña incorrectos'; $('#lp').value = ''; return }
   store.set('vino.adm', h); $('#login').close(); openAdm();
 });
+// la lista de vinos se va completando al bajar (pintar los 786 de golpe la haría lenta)
+$('#admlist').addEventListener('scroll', e => { const b = e.currentTarget; if (adm.tab !== 'vinos' || adm.n >= adm.tot || b.scrollHeight - b.scrollTop - b.clientHeight > 1200) return;
+  const n = adm.n; adm.n += 80; const t = document.createElement('template'); t.innerHTML = admRows(n, adm.n); b.append(t.content) }, { passive: true });
 function openAdm() { $('#adm').showModal(); admRender() }
 $('#admout').addEventListener('click', () => { localStorage.removeItem('vino.adm'); $('#adm').close(); toast('Has salido del área personal') });
-$('#admseg').addEventListener('click', e => { const b = e.target.closest('[data-at]'); if (!b) return; adm.tab = b.dataset.at; adm.q = ''; adm.rm = null; $('#admq').value = ''; admRender(); $('#admlist').scrollTop = 0 });
-let aqt; $('#admq').addEventListener('input', e => { clearTimeout(aqt); aqt = setTimeout(() => { adm.q = e.target.value; admRender() }, 120) });
+$('#admseg').addEventListener('click', e => { const b = e.target.closest('[data-at]'); if (!b) return; adm.tab = b.dataset.at; adm.q = ''; adm.rm = null; adm.n = 80; $('#admq').value = ''; admRender(); $('#admlist').scrollTop = 0 });
+let aqt; $('#admq').addEventListener('input', e => { clearTimeout(aqt); aqt = setTimeout(() => { adm.q = e.target.value; adm.n = 80; admRender(); $('#admlist').scrollTop = 0 }, 120) });
 const gq = q => 'https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(q);
 const actBtns = (kind, key, has, q) => `<a class="ic sm" href="${esc(gq(q))}" target="_blank" rel="noopener">${IC.search}<span>Buscar</span></a><button class="ic sm" data-act="paste" data-k="${kind}" data-v="${esc(key)}">${IC.paste}<span>Pegar</span></button><button class="ic sm" data-act="up" data-k="${kind}" data-v="${esc(key)}">${IC.cam}<span>Subir</span></button>${has ? `<button class="ic sm" data-act="del" data-k="${kind}" data-v="${esc(key)}">${IC.del}<span>Quitar foto</span></button>` : ''}`;
 // ---- quitar vinos: uno que ya no existe se quita; uno repetido se junta con el bueno. Todo se puede recuperar ----
@@ -1986,6 +1989,8 @@ function admGone(id, to) {
   api.setDoc(api.doc(fs, 'wines', '~' + id), { n: w.n.slice(0, 120), b: to || '', r: QUIT, c: w.c, by: me, t: Date.now() }).catch(fail);
   toast(to ? `Juntado con ${byId(to).n}` : 'Vino quitado. Puedes recuperarlo en «Quitados»');
 }
+const admL = () => { const q = norm(adm.q).trim().split(/\s+/).filter(Boolean), ok = t => q.every(x => norm(t).includes(x)); return all().filter(w => ok(w.n + ' ' + w.b + ' ' + w.r)).sort((a, b) => a.b.localeCompare(b.b, 'es') || a.n.localeCompare(b.n, 'es')) };
+const admRows = (a, z) => admL().slice(a, z).map(w => `<div class="arow"><div class="athumb">${pic(w, 'xs')}</div><div class="atx"><b>${esc(w.n)}</b><small>${esc(w.b)} · ${esc(w.r)}</small><div class="aact">${actBtns('w', w.id, !!TH[w.id], w.n + (norm(w.n).includes(norm(w.b)) ? '' : ' ' + w.b) + ' botella vino')}<button class="ic sm" data-act="rm" data-v="${esc(w.id)}" aria-expanded="${adm.rm === w.id}">${IC.del}<span>Eliminar vino</span></button></div>${adm.rm === w.id ? admPanel(w) : ''}</div></div>`).join('');
 function admRender() {
   if (!$('#adm').open || document.activeElement?.id === 'armq') return;
   document.querySelectorAll('#admseg [data-at]').forEach(b => b.setAttribute('aria-selected', b.dataset.at === adm.tab));
@@ -2004,10 +2009,11 @@ function admRender() {
     $('#adminfo').textContent = GONE.size ? 'Los vinos que habéis quitado. Al recuperar uno vuelve con todo lo que tenía.' : 'Aquí salen los vinos que quitéis, por si os arrepentís.';
     h = l.map(x => `<div class="arow"><div class="atx"><b>${esc(x.n)}</b><small>${esc(x.w ? x.w.b + ' · ' + x.w.r : 'Ya no está en el catálogo')}</small><small>${x.to ? 'Juntado con ' + esc(admW(x.to)?.n || 'otro vino') : 'Quitado'}${P[x.by] ? ' por ' + P[x.by] : ''}${x.t ? ' el ' + day(x.t) : ''}</small><div class="aact"><button class="ic sm" data-act="back" data-v="${esc(x.id)}"><span>Recuperar</span></button></div></div></div>`).join('') || (GONE.size ? '' : '<p class="empty">No habéis quitado ningún vino.</p>');
   } else {
-    const l = all().filter(w => ok(w.n + ' ' + w.b + ' ' + w.r)).sort((a, b) => a.b.localeCompare(b.b, 'es') || a.n.localeCompare(b.n, 'es'));
+    const l = admL();
     const done = all().filter(w => TH[w.id]).length;
-    $('#adminfo').textContent = `${done} de ${all().length} vinos con foto de botella.` + (l.length > 80 ? ` Mostrando 80 de ${l.length}: usa el buscador.` : '');
-    h = l.slice(0, 80).map(w => `<div class="arow"><div class="athumb">${pic(w, 'xs')}</div><div class="atx"><b>${esc(w.n)}</b><small>${esc(w.b)} · ${esc(w.r)}</small><div class="aact">${actBtns('w', w.id, !!TH[w.id], w.n + (norm(w.n).includes(norm(w.b)) ? '' : ' ' + w.b) + ' botella vino')}<button class="ic sm" data-act="rm" data-v="${esc(w.id)}" aria-expanded="${adm.rm === w.id}">${IC.del}<span>Eliminar vino</span></button></div>${adm.rm === w.id ? admPanel(w) : ''}</div></div>`).join('');
+    $('#adminfo').textContent = `${done} de ${all().length} vinos con foto de botella.`;
+    adm.tot = l.length;
+    h = admRows(0, adm.n);
   }
   $('#admlist').innerHTML = h || '<p class="empty">No hay resultados.</p>';
 }
