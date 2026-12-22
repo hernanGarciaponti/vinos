@@ -36,21 +36,23 @@ service cloud.firestore {
           || (request.resource.data.botella is number && request.resource.data.botella >= 0 && request.resource.data.botella < 100000))
         && request.resource.data.keys().hasOnly(['copa', 'botella', 'by', 't']);
     }
-    // Fotos de cuando tomamos el vino (JPEG reducido en base64)
+    // Fotos del vino (JPEG reducido en base64): de cuando lo tomamos o, con k = 'casa', de la botella guardada en casa
     match /photos/{id} {
       allow read, delete: if signed();
       allow create: if signed() && request.resource.data.who == me()
         && request.resource.data.w is string
         && request.resource.data.img is string && request.resource.data.img.size() < 700000
         && fotoSitio(request.resource.data)
-        && request.resource.data.keys().hasOnly(['w', 'who', 'img', 't', 'tk', 'lat', 'lng', 'lugar', 'dir']);
+        && (request.resource.data.get('k', null) == null || request.resource.data.k == 'casa')
+        && request.resource.data.keys().hasOnly(['w', 'who', 'img', 't', 'tk', 'lat', 'lng', 'lugar', 'dir', 'k']);
       // cambiar o quitar dónde se hizo (la foto, el autor y la fecha no se tocan)
       allow update: if signed()
         && request.resource.data.w == resource.data.w && request.resource.data.who == resource.data.who
         && request.resource.data.img == resource.data.img && request.resource.data.get('t', null) == resource.data.get('t', null)
         && request.resource.data.get('tk', null) == resource.data.get('tk', null)
+        && request.resource.data.get('k', null) == resource.data.get('k', null)
         && fotoSitio(request.resource.data)
-        && request.resource.data.keys().hasOnly(['w', 'who', 'img', 't', 'tk', 'lat', 'lng', 'lugar', 'dir']);
+        && request.resource.data.keys().hasOnly(['w', 'who', 'img', 't', 'tk', 'lat', 'lng', 'lugar', 'dir', 'k']);
     }
     function fotoSitio(d) {
       return (d.get('lat', null) == null || (d.lat is number && d.lat >= -90 && d.lat <= 90))
@@ -152,6 +154,18 @@ service cloud.firestore {
         && request.resource.data.nota is string && request.resource.data.nota.size() <= 140
         && request.resource.data.t is number
         && request.resource.data.keys().hasOnly(['w', 'who', 'n', 'y', 'nota', 't']);
+    }
+
+    // Pasaporte de vinos: sellos de vinos probados sin nota exacta (id = <persona>__<vino>)
+    match /pasaporte/{id} {
+      allow read: if signed();
+      allow delete: if signed() && resource.data.who == me();
+      allow create, update: if signed() && request.resource.data.who == me()
+        && id == me() + '__' + request.resource.data.w
+        && request.resource.data.w is string && request.resource.data.w.size() <= 90
+        && request.resource.data.s is list && request.resource.data.s.size() >= 1 && request.resource.data.s.size() <= 30
+        && request.resource.data.t is number
+        && request.resource.data.keys().hasOnly(['w', 'who', 's', 't']);
     }
   }
 }

@@ -307,7 +307,6 @@ Ribera del Duero|T|Torremilanos|Torre Albéniz Reserva
 Ribera del Duero|T|Comenge|Comenge
 Ribera del Duero|T|Comenge|Don Miguel Comenge
 Ribera del Duero|T|Dehesa de los Canónigos|Dehesa de los Canónigos Crianza
-Ribera del Duero|T|Dehesa de los Canónigos|Dehesa de los Canónigos Reserva
 Ribera del Duero|T|Tarsus|Quinta de Tarsus
 Ribera del Duero|T|Tarsus|Tarsus Reserva
 Ribera del Duero|T|Portia|Portia Crianza
@@ -518,7 +517,6 @@ Tenerife|B|Suertes del Marqués|Trenzado
 # --- AMPLIACIÓN (revisión de bodegas) ---
 Ribera del Duero|R|Protos|Protos Clarete
 Ribera del Duero|T|Emilio Moro|Emilio Moro Reserva
-Ribera del Duero|T|Emilio Moro|Finca Resalso Roble
 Ribera del Duero|T|Pago de Carraovejas|Pago de Carraovejas Reserva
 Ribera del Duero|T|Pago de los Capellanes|Pago de los Capellanes Joven
 Ribera del Duero|T|Dehesa de los Canónigos|Solideo
@@ -530,13 +528,11 @@ Ribera del Duero|T|Baden Numen|Baden Numen Gran Reserva
 Castilla y León|T|Mauro|Mauro
 Castilla y León|T|Mauro|Mauro Vendimia Seleccionada
 Castilla y León|T|Mauro|Terreus
-Castilla y León|T|Mauro|Terreus Pago de Cueva Baja
 Toro|T|Maurodos|San Román
 Toro|T|Maurodos|Prima
 Toro|T|Maurodos|Maurodos
 # --- AMPLIACIÓN 2: Ribera del Duero y Rioja ---
 Ribera del Duero|T|Pesquera|Pesquera Janus Gran Reserva
-Ribera del Duero|T|Pesquera|Pesquera Crianza
 Ribera del Duero|T|Valtravieso|Valtravieso Roble
 Ribera del Duero|T|Valtravieso|Valtravieso Reserva
 Ribera del Duero|T|Valtravieso|Valtravieso Vendimia Seleccionada
@@ -600,7 +596,6 @@ Rioja|R|Marqués de Riscal|Marqués de Riscal Rosado
 Rioja|T|Muga|Muga Crianza
 Rioja|T|La Rioja Alta|Viña Alberdi Crianza
 Rioja|T|La Rioja Alta|Viña Arana Reserva
-Rioja|T|Marqués de Murrieta|Ygay Reserva
 Rioja|T|Marqués de Murrieta|Ygay Gran Reserva
 Rioja|T|Marqués de Murrieta|Colección 2100 Reserva
 Rioja|T|Campo Viejo|Campo Viejo Garnacha
@@ -688,8 +683,6 @@ Rioja|T|Olivier Rivière|Mirando al Sur
 # --- AMPLIACIÓN 3: comprobado en internet y marcas habituales ---
 Ribera del Duero|T|Emilio Moro|La Felisa
 Ribera del Duero|T|Emilio Moro|Emilio Moro Vendimia Seleccionada
-Ribera del Duero|T|Dehesa de los Canónigos|Dehesa de los Canónigos Crianza 15 Meses
-Ribera del Duero|T|Dehesa de los Canónigos|Solideo Reserva 24 Meses
 Ribera del Duero|T|Dehesa de los Canónigos|Quinta Generación
 Ribera del Duero|T|Altos de Tamarón|Altos de Tamarón Joven
 Ribera del Duero|T|Altos de Tamarón|Altos de Tamarón Roble

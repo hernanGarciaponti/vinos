@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="v54">
+<meta name="app-version" content="v58">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>La Cava</title>
 <meta name="description" content="La cata de Hernán y Baron: puntúa vinos españoles: tintos, blancos y rosados.">
@@ -1137,15 +1137,15 @@ html,body{overflow-x:clip}
 .mph{margin:6px 10px 6px;font-size:10.5px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--mute)}
 .morepop a{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:15px;text-decoration:none;color:var(--ink);opacity:0;transform:translateY(-4px);transition:background .2s}
 .morepop.in a{animation:mpi .35s cubic-bezier(.2,.8,.2,1) both}
-.morepop.in a:nth-of-type(2){animation-delay:.04s}.morepop.in a:nth-of-type(3){animation-delay:.08s}.morepop.in a:nth-of-type(4){animation-delay:.12s}
+.morepop.in a:nth-of-type(2){animation-delay:.04s}.morepop.in a:nth-of-type(3){animation-delay:.08s}.morepop.in a:nth-of-type(4){animation-delay:.12s}.morepop.in a:nth-of-type(5){animation-delay:.16s}
 @keyframes mpi{to{opacity:1;transform:none}}
 .morepop a:active{background:var(--sunk)}
 @media (hover:hover){.morepop a:hover{background:var(--sunk)}}
 .morepop a[aria-current=page]{background:color-mix(in srgb,var(--wine) 12%,transparent)}
 .mic{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:#fff;background:linear-gradient(145deg,color-mix(in srgb,var(--wine) 80%,#fff),var(--wine));box-shadow:0 6px 14px -6px var(--wine)}
-.morepop a:nth-of-type(2) .mic{background:linear-gradient(145deg,#d9b15a,#9c7422);box-shadow:0 6px 14px -6px #9c7422}
-.morepop a:nth-of-type(3) .mic{background:linear-gradient(145deg,#e08aa0,#a8385a);box-shadow:0 6px 14px -6px #a8385a}
-.morepop a:nth-of-type(4) .mic{background:linear-gradient(145deg,#6c8fd6,#2f4f9a);box-shadow:0 6px 14px -6px #2f4f9a}
+.morepop a[href="#casa"] .mic{background:linear-gradient(145deg,#d9b15a,#9c7422);box-shadow:0 6px 14px -6px #9c7422}
+.morepop a[href="#pendientes"] .mic{background:linear-gradient(145deg,#e08aa0,#a8385a);box-shadow:0 6px 14px -6px #a8385a}
+.morepop a[href="#planes"] .mic{background:linear-gradient(145deg,#6c8fd6,#2f4f9a);box-shadow:0 6px 14px -6px #2f4f9a}
 .mic svg{width:20px;height:20px}
 .mtx{display:flex;flex-direction:column;min-width:0}
 .mtx b{font-size:15px;font-weight:600}
@@ -1173,7 +1173,7 @@ html,body{overflow-x:clip}
 .qgrp .wantb,.qgrp .casaw,.qgrp .cmpb{margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent;padding:14px 16px}
 .qgrp .wantb.on{background:color-mix(in srgb,#c9a24a 8%,transparent)}
 .qgrp .pendw input{display:block;width:calc(100% - 32px);margin:0 16px 12px}
-.qgrp>.casawb:not(:empty),.qgrp>.cmpb{border-top:1px solid var(--line)!important}
+.qgrp>.casawb:not(:empty),.qgrp>.cmpb,.qgrp>.pasw:not(:empty){border-top:1px solid var(--line)!important}
 .qgrp .casaw.on{background:color-mix(in srgb,var(--wine) 5%,transparent)}
 .qgrp .cmeta{padding:0 14px 12px}
 /* tu nota: dial que se rellena, palabra y notas rápidas */
@@ -1232,8 +1232,8 @@ html,body{overflow-x:clip}
 .otx small{margin-top:4px!important}
 /* el resto de secciones: menos «cajas», más de revista */
 #sheet .box.n:not(.ana):not(.bodlink):not(.perf){background:transparent;border:0;box-shadow:none;border-radius:0;padding:22px 4px 6px;margin-top:6px;border-top:1px solid var(--line)}
-#sheet .box.n>label{display:flex;align-items:center;gap:10px;font:400 22px/1.1 var(--serif)!important;letter-spacing:-.01em!important;text-transform:none!important;color:var(--ink)!important;margin-bottom:12px}
-#sheet .box.n>label::before{content:"";width:7px;height:7px;transform:rotate(45deg);background:linear-gradient(135deg,#e9cf86,#b8862f);flex:none}
+#sheet .box.n>label:not(.tgl){display:flex;align-items:center;gap:10px;font:400 22px/1.1 var(--serif)!important;letter-spacing:-.01em!important;text-transform:none!important;color:var(--ink)!important;margin-bottom:12px}
+#sheet .box.n>label:not(.tgl)::before{content:"";width:7px;height:7px;transform:rotate(45deg);background:linear-gradient(135deg,#e9cf86,#b8862f);flex:none}
 #sheet .box.perf{border:0;background:linear-gradient(180deg,color-mix(in srgb,var(--wine) 5%,var(--surf)),var(--surf))}
 #sheet .bodlink{border:0;background:linear-gradient(110deg,color-mix(in srgb,#c9a24a 12%,var(--surf)),var(--surf))}
 #sheet .box.n input:not([type=checkbox]):not([type=range]),#sheet .box.n textarea{border-radius:14px}
@@ -1295,6 +1295,76 @@ html,body{overflow-x:clip}
 .dish button span{width:42px;height:42px;font-size:24px!important}
 .dish .dmore{border-style:dashed;color:var(--mute);background:transparent;box-shadow:none}
 .dish .dmore span{font-size:20px!important;color:var(--wine2);font-weight:700}
+#cmp .cxhelp{display:grid!important;grid-template-columns:48px minmax(0,1fr);gap:14px;align-items:center;padding:16px 18px;border-radius:20px;border:1px solid var(--line);background:var(--surf);box-shadow:var(--shadow),var(--hl)}
+#cmp .cxhelp>span{position:static!important;display:grid;place-items:center;width:48px;height:48px;margin:0!important;border-radius:15px;font-size:26px;line-height:1;transform:none!important;background:linear-gradient(145deg,color-mix(in srgb,#e9cf86 30%,var(--surf)),color-mix(in srgb,#c9a24a 18%,var(--surf)))}
+#cmp .cxhelp p{margin:0!important;padding:0!important;font-size:14px;line-height:1.45;color:var(--mute)}
+
+/* ---- pasaporte de vinos (v55) ---- */
+.secth.pasaporte .mic,.morepop a[href="#pasaporte"] .mic{background:linear-gradient(145deg,#3d5a8c,#172a4d)!important;box-shadow:0 6px 14px -6px #172a4d!important}
+.pasb{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;padding:14px 16px;border:0;background:transparent;color:inherit;font:inherit;text-align:start}
+.pasb.on{background:color-mix(in srgb,#3d5a8c 8%,transparent)}
+.pasb .pbi{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:21px;background:color-mix(in srgb,#3d5a8c 14%,var(--sunk))}
+.pasb .pbt{display:flex;flex-direction:column;min-width:0}.pasb .pbt b{font-size:15px}.pasb .pbt small{font-size:12.5px;color:var(--mute)}
+.pasb .cplus{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:18px;font-weight:600;color:#fff;background:linear-gradient(145deg,#4d6ea6,#22396a)}
+.pasw .pform{border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;margin:0!important}
+.pform{padding:2px 16px 16px;display:flex;flex-direction:column;gap:10px;animation:mpi .3s ease both;opacity:0;transform:translateY(-4px)}
+.pform .pl{margin:4px 0 0!important;font-size:11px!important;letter-spacing:.14em!important;color:var(--mute)!important}
+.pvs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pvs button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:16px;border:1px solid var(--line2);background:var(--surf);color:var(--ink);font:500 12px/1.2 Inter,sans-serif}
+.pvs button span{font-size:26px;line-height:1;transition:transform .3s cubic-bezier(.3,1.6,.5,1)}
+.pvs button[aria-pressed=true]{border-color:transparent;background:linear-gradient(160deg,#3d5a8c,#1d3360);color:#fff;box-shadow:0 8px 18px -10px #1d3360}
+.pvs button[aria-pressed=true] span{transform:scale(1.18)}
+.prow{display:grid;grid-template-columns:1fr 1.4fr;gap:8px}
+.pform input{min-height:42px;border-radius:13px;font-size:16px!important;min-width:0;width:100%}
+.pseal{min-height:48px;height:auto;flex:none;background:linear-gradient(180deg,#4d6ea6,#22396a)!important;border-color:transparent!important;color:#fff!important}
+.pmini{display:flex;flex-wrap:wrap;gap:6px}
+.pm{display:inline-flex;align-items:center;gap:6px;padding:4px 4px 4px 10px;border-radius:999px;font-size:12.5px;font-weight:600;background:var(--sunk);border:1px solid var(--line)}
+.pm button{width:22px;height:22px;min-height:0;padding:0;border:0;border-radius:50%;background:var(--surf);color:var(--mute);font-size:11px}
+/* página */
+#pasap>.chips{margin:4px 0 12px}
+.pcover{position:relative;overflow:hidden;display:grid;grid-template-columns:1fr auto;gap:10px;padding:22px 20px 16px;border-radius:24px;color:#f4e6c2;
+  background:radial-gradient(80% 70% at 100% 0,rgba(233,207,134,.22),transparent 60%),repeating-linear-gradient(45deg,rgba(255,255,255,.025) 0 2px,transparent 2px 6px),linear-gradient(155deg,#22396a,#0e1a33);
+  box-shadow:0 24px 46px -24px rgba(10,20,50,.85),inset 0 1px 0 rgba(255,255,255,.12),inset 0 0 0 1px rgba(233,207,134,.18)}
+.pcover::after{content:"";position:absolute;inset:8px;border-radius:18px;border:1px dashed rgba(233,207,134,.22);pointer-events:none}
+.pcl small{font-size:10px;font-weight:700;letter-spacing:.26em;text-transform:uppercase;color:#e9cf86}
+.pcl h3{margin:6px 0 8px;font:400 31px/1 var(--serif);color:#fff}
+.pcn{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:.06em;background:rgba(233,207,134,.16);color:#f3dc9a}
+.pcrest{align-self:start;width:70px;height:70px;border-radius:50%;display:grid;place-items:center;font:400 24px/1 var(--serif);color:#e9cf86;border:1.5px solid rgba(233,207,134,.6);box-shadow:inset 0 0 0 5px rgba(14,26,51,.9),inset 0 0 0 6px rgba(233,207,134,.35);transform:rotate(-8deg)}
+.pcrest i{font-style:italic;font-size:16px}
+.pcs{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px;padding-top:12px;border-top:1px solid rgba(233,207,134,.2);position:relative;z-index:1}
+.pcs div{text-align:center}.pcs b{display:block;font:400 24px/1 var(--serif);color:#fff}.pcs small{font-size:11px;color:rgba(244,230,194,.7)}
+#pasap .padd{margin-top:14px}
+.pvisa{display:flex;align-items:baseline;justify-content:space-between;margin:22px 4px 10px;padding-bottom:8px;border-bottom:1px dashed color-mix(in srgb,var(--sc) 45%,var(--line))}
+.pvisa h3{margin:0;display:flex;align-items:center;gap:10px;font:400 23px/1.1 var(--serif)}
+.pvisa h3 span{font:700 9.5px/1 Inter,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#fff;background:var(--sc);padding:5px 8px;border-radius:6px;transform:rotate(-4deg)}
+.pvisa small{font-size:12px;color:var(--mute)}
+.stamps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px}
+.stamp{transform:rotate(var(--rot,0deg));animation:cascade .5s cubic-bezier(.2,.8,.2,1) both}
+.stb{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;padding:14px 10px 12px;border-radius:18px;text-align:center;color:var(--sc);font:inherit;
+  background:color-mix(in srgb,var(--sc) 5%,var(--surf));border:2px solid color-mix(in srgb,var(--sc) 70%,transparent);box-shadow:inset 0 0 0 3px var(--surf),inset 0 0 0 4px color-mix(in srgb,var(--sc) 40%,transparent),var(--shadow)}
+@media (prefers-color-scheme:dark){.stb{color:color-mix(in srgb,var(--sc) 45%,#fff);border-color:color-mix(in srgb,var(--sc) 60%,#fff 10%)}}
+.stz{font:700 9px/1 Inter,sans-serif;letter-spacing:.18em;text-transform:uppercase;opacity:.85}
+.stn{font:400 16.5px/1.15 var(--serif);color:var(--ink);overflow-wrap:anywhere}
+.sty{font:800 13px/1 Inter,sans-serif;letter-spacing:.08em;padding:3px 8px;border-radius:6px;border:1.5px solid currentColor;margin-top:3px}
+.ste{position:absolute;top:-10px;right:-8px;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:18px;background:var(--surf);box-shadow:0 4px 10px -4px rgba(0,0,0,.4)}
+.std{font-size:11px;color:var(--mute)}
+.stno{margin:6px 4px 0;font:italic 400 14px/1.3 "Cormorant Garamond",Georgia,serif;color:var(--mute);text-align:center;overflow-wrap:anywhere}
+.pempty{display:flex;flex-direction:column;align-items:center;gap:6px;margin:22px 0;padding:26px 20px;border-radius:22px;border:1.5px dashed var(--line2);text-align:center;color:var(--mute)}
+.pempty span{font-size:40px}.pempty p{margin:0;font-size:14px;line-height:1.5}
+.morepop{max-height:calc(100dvh - 90px);overflow-y:auto}
+/* ---- fotos de la bodega (v56) ---- */
+.cph{margin:0 16px 14px;padding:12px;border-radius:16px;background:color-mix(in srgb,#c9a24a 7%,var(--sunk));border:1px solid color-mix(in srgb,#c9a24a 22%,var(--line))}
+.cphh{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.cphh span{display:flex;flex-direction:column}.cphh b{font-size:14px}.cphh small{font-size:12px;color:var(--mute)}
+.cphh .ghost.sm{display:inline-flex;align-items:center;gap:6px;flex:none}
+.cphs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+.cphs:empty{display:none}
+#phcinfo{display:block;margin-top:8px;font-size:12px;color:var(--mute)}
+#phcinfo:empty{display:none}
+.phhint{margin:-4px 0 12px;font-size:12.5px;color:var(--mute)}
+.cpth{position:relative;flex:none;width:44px;height:58px;border-radius:12px;overflow:hidden;box-shadow:0 4px 10px -4px rgba(0,0,0,.35)}
+.cpth img{width:100%;height:100%;object-fit:cover;display:block}
+.cpth i{position:absolute;right:2px;bottom:2px;font-size:10px;font-style:normal;line-height:1;padding:2px;border-radius:6px;background:rgba(0,0,0,.45)}
 </style>
 </head>
 <body>
@@ -1371,6 +1441,7 @@ html,body{overflow-x:clip}
   <div id="pend" hidden></div>
   <div id="plan" hidden></div>
   <div id="casa" hidden></div>
+  <div id="pasap" hidden></div>
 <button type="button" class="ghost backup" id="backup">⬇︎ Copia de seguridad en Excel</button>
 <p class="ver" id="ver"></p>
 </main>
