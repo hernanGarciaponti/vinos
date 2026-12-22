@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="v74">
+<meta name="app-version" content="v75">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>La Cava</title>
 <meta name="description" content="La cata de Hernán y Baron: puntúa vinos españoles: tintos, blancos y rosados.">
@@ -1710,6 +1710,15 @@ main{max-width:none;margin:0 var(--mx) 0 calc(var(--sw) + var(--mx));padding:0 v
 .live.bad{position:absolute;top:calc(100% - 2px);right:0}
 }
 @media (max-width:365px){.brand{grid-column:1}.crest{display:block}.me .cmpbtn{width:42px;padding:0}}
+/* ================= v75: botella 3D ================= */
+#sheet #shpic{touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#sheet #shpic .b3d{position:absolute;z-index:1;pointer-events:none;animation:fadein .35s both}
+#sheet #shpic>img.ph.cut{-webkit-user-drag:none;transform:none}
+#sheet .stage>#shpic.gl{animation:popout .75s cubic-bezier(.2,.9,.25,1.12) both,hover3 7s ease-in-out .75s infinite;cursor:grab}
+#sheet .stage>#shpic.gl:active{cursor:grabbing}
+@keyframes hover3{50%{transform:translateY(-4px)}}
+@keyframes fadein{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){#sheet .stage>#shpic.gl,#sheet #shpic .b3d{animation:none}}
 </style>
 </head>
 <body>
