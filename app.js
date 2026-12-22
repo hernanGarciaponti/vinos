@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v53';
+const APPV = 'v54';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -2117,7 +2117,7 @@ const cmpInput = e => { const i = e.target.dataset?.cxq; if (i == null) return; 
 $('#cmp')?.addEventListener('click', e => { if (e.target === e.currentTarget || e.target.closest('[data-close]')) { animClose(e.currentTarget); return } cmpClick(e) });
 $('#cmp')?.addEventListener('input', cmpInput);
 // al escribir en Comparar, sube la casilla arriba del todo para que los resultados queden por encima del teclado
-$('#cmp')?.addEventListener('focusin', e => { if (e.target.dataset?.cxq == null) return; setTimeout(() => { const sh = $('#cmpIn'), g = e.target.closest('.cxg'); if (sh && g) sh.scrollTo({ top: Math.max(0, g.offsetTop - 8), behavior: 'smooth' }); scrollTo(0, 0) }, 320) });
+$('#cmp')?.addEventListener('focusin', e => { if (e.target.dataset?.cxq == null) return; setTimeout(() => { const sh = $('#cmp'), g = e.target.closest('.cxg'); if (sh && g) sh.scrollTo({ top: Math.max(0, g.offsetTop - 8), behavior: 'smooth' }); scrollTo(0, 0) }, 320) });
 $('#cmpbtn')?.addEventListener('click', () => openCmp());
 
 /* ---------- planes: «Qué abro hoy» y «Ruta de bodegas» ---------- */
@@ -2177,6 +2177,7 @@ function openToday() {
   for (const o of out) { const k = norm(o.w.b); if ((nb.get(k) || 0) >= 2) continue; nb.set(k, (nb.get(k) || 0) + 1); pick.push(o); if (pick.length === 8) break }
   return { d, pick, total: out.length };
 }
+let dishAll = false;
 function renderHoy() {
   const { d, pick } = openToday(), os = qo.who === 'both', yo = qo.who === me;
   const enj = o => enj0(o) + (casaN(o.w.id, os ? null : qo.who) ? `<span class="chp eur">🏠 ${casaN(o.w.id, os ? null : qo.who)} en casa</span>` : '');
@@ -2185,7 +2186,8 @@ function renderHoy() {
   const items = pick.map((o, i) => `<button class="rk qo${i < 3 ? ' top' + (i + 1) : ''}" data-id="${esc(o.w.id)}" style="--i:${i}"><span class="n">${i + 1}</span>${pic(o.w, 'xs')}<span><span class="nm">${esc(o.w.n)}</span><span class="mt">${esc(o.w.b)} · ${esc(o.w.r)}${o.pi ? ` · <b class="eu">${esc(ptxt(o.pi))}</b>` : ''}</span>
     <span class="chs">${enj(o)}<span class="chp">${esc(styleTxt(o.w, o.pf.p))}</span>${o.pf.fm.slice(0, 2).map(f => `<span class="tq ${f}">${esc(FAMN[f])}</span>`).join('')}</span></span><span class="qring" style="--p:${Math.round(o.sc * 100)}"><b>${Math.round(o.sc * 100)}<small>%</small></b></span></button>`).join('');
   return `<div class="phero hoy"><span class="phi" aria-hidden="true">${d.ico}</span><small>Maridaje</small><h3>¿Qué abrimos hoy?</h3><p>Elige qué vais a comer y cuánto queréis gastar: os saco los vinos de la lista que mejor le van al plato y más os pueden gustar.</p></div>
-    <div class="dish" role="group" aria-label="Plato">${PLATOS.map(x => `<button data-dish="${x.k}" aria-pressed="${x.k === d.k}"><span aria-hidden="true">${x.ico}</span>${esc(x.n)}</button>`).join('')}</div>
+    <div class="dish" role="group" aria-label="Plato">${(() => { const N = 7, sel = PLATOS.findIndex(x => x.k === d.k), l = dishAll || sel >= N ? PLATOS : PLATOS.slice(0, N);
+      return l.map(x => `<button data-dish="${x.k}" aria-pressed="${x.k === d.k}"><span aria-hidden="true">${x.ico}</span>${esc(x.n)}</button>`).join('') + (l.length < PLATOS.length ? `<button class="dmore" data-dmore="1"><span aria-hidden="true">＋</span>${PLATOS.length - N} platos más</button>` : dishAll && sel < N ? `<button class="dmore" data-dmore="0"><span aria-hidden="true">−</span>Ver menos</button>` : '') })()}</div>
     <div class="qpanel"><div class="qrow"><span class="ql">Para</span><div class="chips">${[['both', 'Los dos'], ['hernan', 'Hernán'], ['baron', 'Baron']].map(([k, t]) => `<button data-qw="${k}" aria-pressed="${qo.who === k}">${t}</button>`).join('')}</div></div>
     <div class="qrow"><span class="ql">Hasta</span><div class="chips">${[[10, '10 €'], [15, '15 €'], [20, '20 €'], [30, '30 €'], [50, '50 €'], [0, 'Sin límite']].map(([k, t]) => `<button data-qm="${k}" aria-pressed="${qo.max === k}">${t}</button>`).join('')}</div></div>
     <label class="qtog"><input type="checkbox" id="qnew" ${qo.nuevos ? 'checked' : ''}> Incluir vinos que aún no ${os ? 'habéis' : yo ? 'has' : 'ha'} probado</label>
@@ -2359,6 +2361,7 @@ $('#plan')?.addEventListener('click', e => {
   const d = t.dataset;
   if (d.pk2) { plan.k = d.pk2; store.set('vino.plan', plan.k); renderPlan(); return }
   if (d.dish) { qo.dish = d.dish; saveQo(); renderPlan(); return }
+  if (d.dmore) { dishAll = d.dmore === '1'; renderPlan(); return }
   if (d.qw) { qo.who = d.qw; saveQo(); renderPlan(); return }
   if (d.qm != null) { qo.max = +d.qm; saveQo(); renderPlan(); return }
   if (d.rh != null) { ru.h = +d.rh; saveRu(); renderPlan(); return }
