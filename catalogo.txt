@@ -752,6 +752,14 @@ Ribera del Duero|T|Carramimbre|Carramimbre Crianza
 Ribera del Duero|T|Carramimbre|Carramimbre Reserva
 Ribera del Duero|T|Carramimbre|Altamimbre
 Rueda|B|Carramimbre|Carramimbre Verdejo
+Rueda|B|Reina de Castilla|Reina de Castilla Verdejo
+Rueda|B|Reina de Castilla|Reina de Castilla Sauvignon Blanc
+Rueda|B|Reina de Castilla|Reina de Castilla Fermentado en Barrica
+Rueda|B|Reina de Castilla|Reina de Castilla Ecológico
+Rueda|B|Reina de Castilla|El Bufón Verdejo
+Rueda|B|Reina de Castilla|Isabelino Verdejo
+Rueda|B|Reina de Castilla|Vasallo Verdejo
+Rueda|B|Reina de Castilla|El Paje Vendimia Seleccionada
 Cigales|R|Carramimbre|Carramimbre Rosado
 # --- ROSADOS DE CASTILLA Y LEÓN (comprobados en premios, ferias y tiendas) ---
 Cigales|R|Sinforiano|Sinfo Rosado

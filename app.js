@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v66';
+const APPV = 'v67';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -2356,7 +2356,8 @@ $('#cmpbtn')?.addEventListener('click', () => openCmp());
 /* ---------- planes: «Qué abro hoy» y «Ruta de bodegas» ---------- */
 const plan = { k: store.get('vino.plan') === 'ruta' ? 'ruta' : 'hoy' };
 const jget = (k, d) => { try { return { ...d, ...JSON.parse(store.get(k) || '{}') } } catch { return { ...d } } };
-const qo = jget('vino.qo', { dish: 'carne', who: 'both', max: 0, nuevos: true, casa: false });
+const qo = jget('vino.qo', { dish: 'carne', who: 'both', max: 0, ver: '', casa: false });
+if (!qo.ver) qo.ver = qo.nuevos === false ? 'si' : 'all'; delete qo.nuevos; // all: todos · no: solo sin probar · si: solo probados
 const ru = jget('vino.ruta', { from: 'Palencia', lat: 42.010, lng: -4.528, h: 2, col: 'all', zona: 'all', pend: false, sel: [], dur: {}, done: {}, start: '10:00', comer: true });
 if (!Array.isArray(ru.sel)) ru.sel = []; if (typeof ru.dur !== 'object' || !ru.dur) ru.dur = {}; if (typeof ru.done !== 'object' || !ru.done) ru.done = {}; ru.busy = false;
 const saveQo = () => store.set('vino.qo', JSON.stringify(qo));
@@ -2399,20 +2400,39 @@ function openToday() {
     if (qo.casa && !whos.some(k => casaN(w.id, k))) continue;
     const pr = priceOf(w); if (qo.max && !(pr > 0 && pr <= qo.max)) continue;
     const real = whos.map(k => rt(w.id, k)?.s ?? null);
-    if (!qo.nuevos && real.every(x => x == null)) continue;
+    const prob = real.some(x => x != null); if (qo.ver === 'no' ? prob : qo.ver === 'si' && !prob) continue;
     const pf = pairFit(w, d); if (!pf || pf.v < .3) continue;
     const vs = whos.map((k, i) => real[i] ?? predC(w, k)?.v ?? null), ok = vs.filter(x => x != null);
     const e = ok.length ? ok.reduce((a, b) => a + b, 0) / ok.length : 6.5;
-    out.push({ w, e, real: real.every(x => x != null), some: real.some(x => x != null), pf, pi: priceInfo(w), sc: .55 * e / 10 + .45 * pf.v });
+    out.push({ w, e, real: real.every(x => x != null), some: real.some(x => x != null), pf, pi: priceInfo(w), sc: .55 * e / 10 + .45 * pf.v, px: qo.max ? Math.min(1, pr / qo.max) : 0 });
   }
-  out.sort((a, b) => b.sc - a.sc);
-  const pick = [], nb = new Map();
-  for (const o of out) { const k = norm(o.w.b); if ((nb.get(k) || 0) >= 2) continue; nb.set(k, (nb.get(k) || 0) + 1); pick.push(o); if (pick.length === 8) break }
-  return { d, pick, total: out.length };
+  // De los que mejor encajan se saca una tanda distinta cada vez. Los que ya han salido esperan a que salgan los demás,
+  // y con presupuesto se tira un poco hacia los que se acercan a él. Al volver a pintar (sin cambiar nada) sale la misma tanda.
+  const key = JSON.stringify([qo.dish, qo.who, qo.max, qo.ver, qo.casa]), byW = new Map(out.map(o => [o.w.id, o]));
+  let pick = qoT.key === key ? qoT.ids.map(id => byW.get(id)).filter(Boolean) : [];
+  const rk = o => o.sc + .08 * o.px, l = out.sort((a, b) => rk(b) - rk(a)), top = l[0] ? rk(l[0]) : 0;
+  const pool = l.filter((o, i) => i < 8 || (i < 64 && rk(o) >= top - .16));
+  if (!pick.length && pool.length) {
+    const nb = new Map(), take = (from, n) => {
+      const c = from.map(o => [o, Math.random() ** (1 / Math.exp((rk(o) - top) * 9))]).sort((a, b) => b[1] - a[1]);
+      for (const [o] of c) { if (pick.length >= n) break; const k = norm(o.w.b); if (pick.includes(o) || (nb.get(k) || 0) >= 2) continue; nb.set(k, (nb.get(k) || 0) + 1); pick.push(o) }
+    };
+    take(pool.filter(o => !qoSeen.includes(o.w.id)), 8);
+    if (pick.length < 8) { // ya han salido casi todos: se completa con los que hace más que no salen
+      const old = pool.filter(o => qoSeen.includes(o.w.id)).sort((a, b) => qoSeen.indexOf(a.w.id) - qoSeen.indexOf(b.w.id));
+      for (let i = 0; i < old.length && pick.length < 8; i += 8) take(old.slice(i, i + 8), 8);
+    }
+    const ids = pick.map(o => o.w.id); qoT = { key, ids };
+    qoSeen = qoSeen.filter(id => !ids.includes(id)).concat(ids).slice(-160); store.set('vino.qovis', JSON.stringify(qoSeen));
+  }
+  pick.sort((a, b) => rk(b) - rk(a));
+  return { d, pick, more: pool.length > pick.length };
 }
+let qoT = { key: '', ids: [] }, qoSeen = [];
+try { const x = JSON.parse(store.get('vino.qovis') || '[]'); if (Array.isArray(x)) qoSeen = x } catch { }
 let dishAll = false;
 function renderHoy() {
-  const { d, pick } = openToday(), os = qo.who === 'both', yo = qo.who === me;
+  const { d, pick, more } = openToday(), os = qo.who === 'both', yo = qo.who === me;
   const enj = o => enj0(o) + (casaN(o.w.id, os ? null : qo.who) ? `<span class="chp eur">🏠 ${casaN(o.w.id, os ? null : qo.who)} en casa</span>` : '');
   const enj0 = o => o.real ? `<span class="chp ok">${os ? 'Os gustó' : yo ? 'Te gustó' : 'Le gustó'} · ${num(Math.round(o.e * 10) / 10)}</span>`
     : `<span class="chp">${o.some ? 'Nota' : 'Sin probar · nota prevista'} ≈ ${pTxt(o.e)}</span>`;
@@ -2423,10 +2443,10 @@ function renderHoy() {
       return l.map(x => `<button data-dish="${x.k}" aria-pressed="${x.k === d.k}"><span aria-hidden="true">${x.ico}</span>${esc(x.n)}</button>`).join('') + (l.length < PLATOS.length ? `<button class="dmore" data-dmore="1"><span aria-hidden="true">＋</span>${PLATOS.length - N} platos más</button>` : dishAll && sel < N ? `<button class="dmore" data-dmore="0"><span aria-hidden="true">−</span>Ver menos</button>` : '') })()}</div>
     <div class="qpanel"><div class="qrow"><span class="ql">Para</span><div class="chips">${[['both', 'Los dos'], ['hernan', 'Hernán'], ['baron', 'Baron']].map(([k, t]) => `<button data-qw="${k}" aria-pressed="${qo.who === k}">${t}</button>`).join('')}</div></div>
     <div class="qrow"><span class="ql">Hasta</span><div class="chips">${[[10, '10 €'], [15, '15 €'], [20, '20 €'], [30, '30 €'], [50, '50 €'], [0, 'Sin límite']].map(([k, t]) => `<button data-qm="${k}" aria-pressed="${qo.max === k}">${t}</button>`).join('')}</div></div>
-    <label class="qtog"><input type="checkbox" id="qnew" ${qo.nuevos ? 'checked' : ''}> Incluir vinos que aún no ${os ? 'habéis' : yo ? 'has' : 'ha'} probado</label>
+    <div class="qrow"><span class="ql">Vinos</span><div class="chips">${[['all', 'Todos'], ['no', '✨ Sin probar'], ['si', 'Ya probados']].map(([k, t]) => `<button data-qv="${k}" aria-pressed="${qo.ver === k}">${t}</button>`).join('')}</div></div>
     <label class="qtog"><input type="checkbox" id="qcasa" ${qo.casa ? 'checked' : ''}> 🏠 Solo lo que ${os ? 'tenéis' : yo ? 'tienes' : 'tiene'} en casa</label></div>
-    <h3 class="qhd"><span aria-hidden="true">${d.ico}</span> Lo mejor para ${esc(d.n.toLowerCase())}</h3>
-    ${items || `<p class="empty">No hay vinos que encajen${qo.casa ? ' entre los que hay en casa' : ''}${qo.max ? ' por ese precio' : ''}. Prueba a subir el presupuesto${qo.nuevos ? '' : ' o incluye los que no habéis probado'}.</p>`}
+    <h3 class="qhd"><span aria-hidden="true">${d.ico}</span> <b>${qo.ver === 'no' ? 'Por descubrir con' : 'Buenas opciones para'} ${esc(d.n.toLowerCase())}</b></h3>
+    ${items && more ? items + '<button class="btn qmix" type="button" data-qmix="1">🔄 Dame otras opciones</button>' : items || `<p class="empty">No hay vinos que encajen${qo.casa ? ' entre los que hay en casa' : ''}${qo.max ? ' por ese precio' : ''}. Prueba a subir el presupuesto${qo.ver === 'all' ? '' : ' o a poner «Todos» en Vinos'}.</p>`}
     ${d.k === 'postre' ? '<small class="anaf">En la lista casi no hay vinos dulces: estos son los que mejor aguantan un postre.</small>' : ''}
     <small class="anaf">El % mezcla lo bien que va con el plato (color, cuerpo, tanino, acidez y toques) y lo que ${os ? 'os' : yo ? 'te' : 'le'} va a gustar según ${os ? 'vuestras' : yo ? 'tus' : 'sus'} notas. Precios con ≈: orientativos de tienda.</small>`;
 }
@@ -2595,6 +2615,8 @@ $('#plan')?.addEventListener('click', e => {
   if (d.pk2) { plan.k = d.pk2; store.set('vino.plan', plan.k); renderPlan(); return }
   if (d.dish) { qo.dish = d.dish; saveQo(); renderPlan(); return }
   if (d.dmore) { dishAll = d.dmore === '1'; renderPlan(); return }
+  if (d.qv) { qo.ver = d.qv; saveQo(); renderPlan(); return }
+  if (d.qmix) { qoT = { key: '', ids: [] }; renderPlan(); $('#plan .qhd')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return }
   if (d.qw) { qo.who = d.qw; saveQo(); renderPlan(); return }
   if (d.qm != null) { qo.max = +d.qm; saveQo(); renderPlan(); return }
   if (d.rh != null) { ru.h = +d.rh; saveRu(); renderPlan(); return }
@@ -2627,8 +2649,7 @@ $('#plan')?.addEventListener('click', e => {
 });
 $('#plan')?.addEventListener('change', e => {
   const t = e.target;
-  if (t.id === 'qnew') { qo.nuevos = t.checked; saveQo(); renderPlan() }
-  else if (t.id === 'qcasa') { qo.casa = t.checked; saveQo(); renderPlan() }
+  if (t.id === 'qcasa') { qo.casa = t.checked; saveQo(); renderPlan() }
   else if (t.id === 'rpend') { ru.pend = t.checked; saveRu(); renderPlan() }
   else if (t.id === 'rzo') { ru.zona = t.value; saveRu(); renderPlan() }
   else if (t.id === 'rcomer') { ru.comer = t.checked; saveRu(); renderPlan() }
@@ -3142,12 +3163,12 @@ navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.open) { 
 // El fondo oscuro se aclara con una animación en pausa que se va moviendo con el dedo: así no se recalculan los estilos de toda la página
 const bdAnim = d => { try { const a = d.animate([{ opacity: 1 }, { opacity: 0 }], { pseudoElement: '::backdrop', duration: 1000, fill: 'both' }); a.pause(); return a } catch { return null } };
 function swipeClose(dlg) {
-  let y0 = 0, x0 = 0, dy = 0, mode = null, raf = 0, samples = [], armed = false, h0 = 1, bd = null, tm = 0;
+  let y0 = 0, x0 = 0, dy = 0, mode = null, raf = 0, samples = [], oy = 0, h0 = 1, bd = null, tm = 0;
   const scrolledUp = el => { for (; el && el !== dlg.parentNode; el = el.parentElement) if (el.scrollTop > 0) return false; return true };
   const H = () => h0; // la altura se mide una sola vez, al empezar
   const paint = () => {
     raf = 0;
-    const y = dy >= 0 ? dy : -Math.min(18, Math.sqrt(-dy) * 2.2); // hacia arriba, solo un poco de goma
+    const y = oy + (dy >= 0 ? dy : -18 * (1 - Math.exp(dy / 45))); // hacia arriba, solo un poco de goma
     dlg.style.transform = `translate3d(0,${y}px,0)`;
     if (bd) bd.currentTime = Math.max(0, Math.min(1, dy / h0)) * 900;
   };
@@ -3160,7 +3181,7 @@ function swipeClose(dlg) {
     if (xb) { xp = [e.touches[0].clientX, e.touches[0].clientY]; mode = 'no'; return }
     if (e.touches.length !== 1 || e.target.closest('input[type=range],textarea,select,.chlog')) { mode = 'no'; return }
     if (dlg.classList.contains('back')) { mode = 'no'; return }
-    y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; dy = 0; samples = []; armed = false;
+    y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; dy = 0; samples = []; oy = 0;
     mode = scrolledUp(e.target) ? null : 'no';
   }, { passive: true });
   dlg.addEventListener('touchmove', e => {
@@ -3171,26 +3192,30 @@ function swipeClose(dlg) {
       if (d > 0 && d > Math.abs(dx) && e.cancelable) e.preventDefault();
       if (Math.abs(d) < 6 && Math.abs(dx) < 6) return;
       if (!(d > 0 && d > Math.abs(dx) * 1.2)) { mode = 'no'; return }
-      mode = 'drag'; y0 = t.clientY; h0 = dlg.offsetHeight || innerHeight; dlg.classList.add('drag'); dlg.style.animation = 'none'; bd = bdAnim(dlg);
+      mode = 'drag'; y0 = t.clientY; h0 = dlg.offsetHeight || innerHeight;
+      // si aún estaba subiendo al abrirse, se sigue desde donde está, sin saltos
+      if (dlg.getAnimations().some(a => a.playState === 'running')) { const t0 = getComputedStyle(dlg).transform; oy = t0 && t0 !== 'none' ? new DOMMatrix(t0).m42 : 0 }
+      dlg.classList.add('drag'); dlg.style.animation = 'none'; bd = bdAnim(dlg);
     }
     if (e.cancelable) e.preventDefault();
     dy = t.clientY - y0;
     samples.push([e.timeStamp, dy]); if (samples.length > 6) samples.shift();
-    const over = dy > H() * .25;
-    if (over !== armed) { armed = over; if (over) navigator.vibrate?.(8) }
     if (!raf) raf = requestAnimationFrame(paint);
   }, { passive: false });
-  const end = () => {
+  const end = ts => {
     if (mode !== 'drag') { mode = null; return }
     mode = null; cancelAnimationFrame(raf); raf = 0;
-    const [t1, y1] = samples[0] || [0, 0], [t2, y2] = samples[samples.length - 1] || [1, dy];
-    const v = (y2 - y1) / Math.max(1, t2 - t1); // px por ms
+    // velocidad del dedo justo al soltar (si se había parado, cero)
+    const ls = samples.filter(x => ts - x[0] < 90), [t1, y1] = ls[0] || [0, 0], [t2, y2] = ls[ls.length - 1] || [1, 0];
+    const v = ls.length > 1 ? (y2 - y1) / Math.max(1, t2 - t1) : 0; // px por ms
+    paint(); // coloca la ficha donde está el dedo antes de soltarla
     dlg.classList.remove('drag'); dlg.classList.add('back');
     if ((dy > H() * .25 && v > -0.2) || (v > .45 && dy > 20)) {
-      const rest = H() - dy, ms = Math.max(160, Math.min(320, rest / Math.max(v, 1.2)));
-      dlg.style.transition = `transform ${ms}ms cubic-bezier(.25,.8,.35,1)`;
-      dlg.style.transform = `translate3d(0,${H() + 40}px,0)`; if (bd) { bd.playbackRate = 1000 / ms; bd.play() }
-      tm = setTimeout(() => { dlg.close(); reset() }, ms);
+      // la caída arranca a la misma velocidad que llevaba el dedo: si no, se nota un tirón al soltar
+      const rest = H() + 40 - dy, ms = Math.max(170, Math.min(340, 1.8 * rest / Math.max(v, .9))), k = Math.min(1, .35 * Math.max(.25, v * ms / rest));
+      dlg.style.transition = `transform ${ms}ms cubic-bezier(.35,${k.toFixed(3)},.65,1)`;
+      dlg.style.transform = `translate3d(0,${H() + 40}px,0)`; if (bd) { bd.playbackRate = Math.max(.1, 1000 - (bd.currentTime || 0)) / ms; bd.play() }
+      tm = setTimeout(() => { dlg.close(); reset() }, ms + 20);
     } else {
       dlg.style.transition = 'transform .32s cubic-bezier(.25,.9,.35,1)';
       dlg.style.transform = ''; if (bd) { bd.playbackRate = -3; bd.play() }
@@ -3203,9 +3228,9 @@ function swipeClose(dlg) {
       if (t && Math.hypot(t.clientX - xp[0], t.clientY - xp[1]) < 40) { e.preventDefault(); b.click() }
       mode = null; return;
     }
-    end();
+    end(e.timeStamp);
   });
-  dlg.addEventListener('touchcancel', () => { if (xb) { xb = null; mode = null; return } end() });
+  dlg.addEventListener('touchcancel', e => { if (xb) { xb = null; mode = null; return } end(e.timeStamp) });
 }
 for (const d of ['#sheet', '#add', '#pv', '#login', '#adm', '#chat', '#bod', '#scan', '#cmp']) swipeClose($(d));
 

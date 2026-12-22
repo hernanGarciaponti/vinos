@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="v66">
+<meta name="app-version" content="v67">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>La Cava</title>
 <meta name="description" content="La cata de Hernán y Baron: puntúa vinos españoles: tintos, blancos y rosados.">
@@ -1445,6 +1445,11 @@ html:has(dialog[open]) .band::before,html:has(dialog[open]) .band h1,html:has(di
 .scsg{margin:12px 0;padding:14px;border-radius:20px;border:1px solid light-dark(#e2c98a,#5a4720);background:light-dark(#fffaf0,#1b150c);animation:rise .35s var(--ease) both}
 .scsg p{margin:0 0 10px;font-weight:600;font-size:15px}.scsg .scmh{width:100%;margin-top:7px;justify-content:flex-start}.scsg .scmh>span:nth-last-child(2){display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
 .scsg .scmh>:first-child{flex:none;width:40px;height:48px;object-fit:contain}
+/* ---- v67: ficha sin tirones al deslizar y otras opciones en Planes ---- */
+@media (pointer:coarse){dialog[open]{will-change:transform}}
+dialog,dialog .sh{overscroll-behavior-y:none}
+.qhd{scroll-margin-top:90px}.qhd b{font-weight:400}
+.qmix{width:100%;margin:12px 0 4px}
 </style>
 </head>
 <body>
