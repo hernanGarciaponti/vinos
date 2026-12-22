@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v59';
+const APPV = 'v60';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -1257,7 +1257,7 @@ let tabAt = '', tabTouch = 0;
 // Menú de los tres puntos: Probados, En casa, Pendientes y Planes
 const MI = {
   probados: ['Probados', '<path d="M8 3h8l-1 7a3 3 0 0 1-6 0z"/><path d="M12 13v7M8.5 20.5h7"/>', () => { const n = all().filter(w => rt(w.id, me || 'hernan')).length; return n ? `${n} ${n === 1 ? 'vino puntuado' : 'vinos puntuados'}` : 'Lo que ya habéis catado' }],
-  pasaporte: ['Pasaporte', '<rect x="5" y="3.5" width="14" height="17" rx="2.2"/><circle cx="12" cy="11" r="3.4"/><path d="M8.6 11h6.8M12 7.6c1 1 1.4 2.2 1.4 3.4s-.4 2.4-1.4 3.4c-1-1-1.4-2.2-1.4-3.4s.4-2.4 1.4-3.4zM9 17.5h6"/>', () => { const l = pasList(me || 'hernan'), n = l.reduce((a, x) => a + x.s.length, 0); return n ? `${n} ${n === 1 ? 'sello' : 'sellos'} · ${l.length} ${l.length === 1 ? 'vino' : 'vinos'}` : 'Todos los vinos que has probado' }],
+  pasaporte: ['Pasaporte', '<rect x="5" y="3.5" width="14" height="17" rx="2.2"/><circle cx="12" cy="11" r="3.4"/><path d="M8.6 11h6.8M12 7.6c1 1 1.4 2.2 1.4 3.4s-.4 2.4-1.4 3.4c-1-1-1.4-2.2-1.4-3.4s.4-2.4 1.4-3.4zM9 17.5h6"/>', () => { const n = pasStamped(me || 'hernan').size; return n ? `${n} ${n === 1 ? 'vino sellado' : 'vinos sellados'}` : 'Todos los vinos que has probado' }],
   casa: ['En casa', '<path d="M4 11.5 12 5l8 6.5"/><path d="M6.5 10v9.5h11V10"/><path d="M10 19.5v-5h4v5"/>', () => { const n = CASA.filter(x => x.who === me).reduce((a, x) => a + x.n, 0); return n ? `${n} ${n === 1 ? 'botella' : 'botellas'} en tu casa` : 'Tu bodega en casa' }],
   pendientes: ['Pendientes', '<path d="M12 4.5l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5L4.8 9.8l5-.7z"/>', () => { const n = PEN.filter(x => !x.hecho).length; return n ? `${n} por probar o visitar` : 'Vinos y bodegas por probar' }],
   planes: ['Planes', '<path d="M4 7h16M4 12h16M4 17h10"/><circle cx="18" cy="17" r="2.2"/>', () => 'Qué abro hoy y ruta de bodegas']
@@ -2068,12 +2068,13 @@ $('#sheet').addEventListener('change', e => {
 });
 
 /* ---------- pasaporte de vinos ----------
-   Vinos que probasteis (a veces hace tiempo) sin nota exacta: cada vez es un «sello» con la añada, qué tal estuvo, cuándo y una nota.
-   Va aparte de las notas: no cambia el ranking ni las medias. Un documento por persona y vino (id = <persona>__<vino>). */
+   Una libreta como un pasaporte de verdad: portada y una página por vino. Los vinos que has probado llevan el sello
+   de su bodega: los puntuados, solos; y los que probaste hace tiempo, con «Añadir al pasaporte» (y una descripción si quieres).
+   Los añadidos a mano no cambian el ranking ni las medias. Un documento por persona y vino (id = <persona>__<vino>). */
 let PAS = [];
-const pas = { f: store.get('vino.pasf') || '', q: '', form: false, v: 0 };
-const PV = { 1: ['😕', 'No me convenció'], 2: ['🙂', 'Estaba bien'], 3: ['😍', 'Me encantó'] };
+const pas = { f: store.get('vino.pasf') || '', q: '', m: store.get('vino.pasm') || 'sel', pg: { sel: 0, all: 0 } };
 const pasOf = (id, who) => PAS.find(x => x.w === id && x.who === who) || null;
+const pasDesc = x => (x?.s || []).map(z => z.n).filter(Boolean).join(' · ');
 function pasSave(id, l) {
   if (!fs || !me) { toast('Primero inicia sesión'); return }
   const did = me + '__' + id; l = l.slice(-30);
@@ -2085,73 +2086,112 @@ function pasSave(id, l) {
 function refreshPas() {
   if (st.tab === 'pasaporte') renderPas();
   if (st.open && $('#sheet').open) renderPasW();
-  if (MORE.includes(st.tab)) { const h = $('#secth small'); if (h && st.tab === 'pasaporte') h.textContent = MI.pasaporte[2]() }
+  if (st.tab === 'pasaporte') { const h = $('#secth small'); if (h) h.textContent = MI.pasaporte[2]() }
 }
-const RCOL = r => ({ 'Ribera del Duero': '#8e1838', 'Rioja': '#7a2a5a', 'Rueda': '#9c7422', 'Rías Baixas': '#2f6f8f', 'Cigales': '#b2476a', 'Toro': '#6a2c1c', 'Bierzo': '#5b3a7a', 'Valdeorras': '#4f7a3a', 'Txakoli': '#2f7a6a' }[r] || '#5a4a3a');
-const stampHtml = (x, z, i, mine) => { const w = byId(x.w); if (!w) return '';
-  return `<div class="stamp v${z.v}${z.nota != null ? ' nt' : ''}" style="--sc:${RCOL(w.r)};--rot:${((w.id.length * 7 + i * 13) % 9) - 4}deg"><button class="stb" data-id="${esc(w.id)}"><span class="stz">${esc(w.r)}</span><span class="stn">${esc(w.n)}</span><span class="sty">${z.y ? esc(z.y) : 'Añada ?'}</span>${z.nota != null ? `<span class="ste nota" aria-label="Nota ${num(z.nota)}">${num(z.nota)}</span>` : `<span class="ste" aria-label="${PV[z.v][1]}">${PV[z.v][0]}</span>`}${z.d ? `<span class="std">${esc(z.d)}</span>` : ''}</button>${z.n ? `<p class="stno">«${esc(z.n)}»</p>` : ''}</div>` };
-// sellos de un pasaporte: los puestos a mano y, además, uno por cada vino puntuado (con su nota)
-function pasList(who) {
+const RCOL = r => ({ 'Ribera del Duero': '#8e1838', 'Rioja': '#6e2a6a', 'Rueda': '#8a6414', 'Rías Baixas': '#1f5f86', 'Cigales': '#a8325a', 'Toro': '#6a2c1c', 'Bierzo': '#4f3a8a', 'Valdeorras': '#3f6e2a', 'Txakoli': '#1f6e5e', 'Sardón de Duero': '#7a3a1a' }[r] || '#3a4a6a');
+// vinos sellados de una persona: id -> { w, r (su nota, si la hay), x (añadido a mano), t (cuándo) }
+function pasStamped(who) {
   const m = new Map();
-  for (const x of PAS) if (x.who === who && byId(x.w)) m.set(x.w, { w: x.w, s: x.s.slice() });
-  for (const w of all()) { const r = rt(w.id, who); if (!r) continue;
-    const z = { nota: r.s, y: r.y ? String(r.y) : '', d: r.t ? day(r.t) : '', n: '', t: r.t || 0, v: r.s >= 8.5 ? 3 : r.s >= 6 ? 2 : 1 };
-    if (!m.has(w.id)) m.set(w.id, { w: w.id, s: [] }); m.get(w.id).s.push(z) }
-  return [...m.values()];
+  for (const x of PAS) if (x.who === who) { const w = byId(x.w); if (w) m.set(w.id, { w, x, r: null, t: x.s[0]?.t || x.t || 0 }) }
+  for (const w of all()) { const r = rt(w.id, who); if (!r) continue; const o = m.get(w.id);
+    if (o) { o.r = r; if (r.t && (!o.t || r.t < o.t)) o.t = r.t } else m.set(w.id, { w, r, x: null, t: r.t || 0 }) }
+  return m;
+}
+const MES = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+const COLN = { T: 'Tinto', B: 'Blanco', R: 'Rosado' };
+function sealSvg(w, o, i) {
+  const B = w.b.toUpperCase(), ring = B.length < 16 ? `${B} ✦ ${B} ✦ ` : `${B} ✦ `, d = o.t ? new Date(o.t) : null;
+  const ds = d ? `${String(d.getDate()).padStart(2, '0')} ${MES[d.getMonth()]} ${d.getFullYear()}` : 'SIN FECHA';
+  const rz = w.r.length > 18 ? w.r.split(' ')[0] : w.r;
+  return `<svg class="seal" viewBox="0 0 200 200" style="--rot:${(i * 37 % 17) - 8}deg" role="img" aria-label="Sello de ${esc(w.b)}">
+    <defs><path id="sp${i}" d="M100,100 m-70,0 a70,70 0 1,1 140,0 a70,70 0 1,1 -140,0"/></defs>
+    <g filter="url(#ink)" fill="currentColor"><circle cx="100" cy="100" r="93" fill="none" stroke="currentColor" stroke-width="5"/><circle cx="100" cy="100" r="85" fill="none" stroke="currentColor" stroke-width="1.6"/>
+    <circle cx="100" cy="100" r="55" fill="none" stroke="currentColor" stroke-width="2"/>
+    <text font-size="15" font-weight="800" font-family="Inter,system-ui,sans-serif"><textPath href="#sp${i}" textLength="432" lengthAdjust="spacingAndGlyphs">${esc(ring)}</textPath></text>
+    <text x="100" y="80" text-anchor="middle" font-size="10.5" font-weight="800" letter-spacing="3" font-family="Inter,system-ui,sans-serif">CATADO</text>
+    <text x="100" y="106" text-anchor="middle" font-size="18" font-weight="800" font-family="Inter,system-ui,sans-serif">${ds}</text>
+    <text x="100" y="127" text-anchor="middle" font-size="9.5" font-weight="700" letter-spacing="1.5" font-family="Inter,system-ui,sans-serif">${esc(rz.toUpperCase())}</text></g></svg>`;
+}
+function pasOrder(who, mode, sm) {
+  if (mode === 'sel') return [...sm.values()].sort((a, b) => (a.t || 0) - (b.t || 0) || a.w.n.localeCompare(b.w.n, 'es')).map(o => o.w);
+  const cnt = {}; for (const w of all()) cnt[w.r] = (cnt[w.r] || 0) + 1;
+  return all().slice().sort((a, b) => cnt[b.r] - cnt[a.r] || a.r.localeCompare(b.r, 'es') || a.b.localeCompare(b.b, 'es') || a.n.localeCompare(b.n, 'es'));
 }
 function renderPas() {
   const box = $('#pasap'); if (!box) return;
-  const who = pas.f || me || 'hernan', mine = who === me;
-  const l = pasList(who);
-  const ns = l.reduce((a, x) => a + x.s.length, 0), regs = new Set(l.map(x => byId(x.w).r)), love = l.reduce((a, x) => a + x.s.filter(z => z.v === 3).length, 0);
-  const q = norm(pas.q).trim(), hits = mine && q.length > 1 ? all().filter(w => { const t = norm(w.n + ' ' + w.b); return q.split(/\s+/).every(y => t.includes(y)) }).slice(0, 8) : [];
-  const g = new Map(); l.forEach(x => { const r = byId(x.w).r; if (!g.has(r)) g.set(r, []); g.get(r).push(x) });
-  const rs = [...g.keys()].sort((a, b) => g.get(b).length - g.get(a).length || a.localeCompare(b, 'es'));
+  if (!document.getElementById('inkdefs')) document.body.insertAdjacentHTML('beforeend', '<svg id="inkdefs" width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="ink" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.6" result="d"/><feTurbulence type="fractalNoise" baseFrequency="2.2" seed="3" result="g"/><feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.6 1.25" result="m"/><feComposite in="d" in2="m" operator="in"/></filter></svg>');
+  const who = pas.f || me || 'hernan', mine = who === me, sm = pasStamped(who), mode = pas.m === 'all' ? 'all' : 'sel';
+  const ws = pasOrder(who, mode, sm), bods = new Set([...sm.values()].map(o => o.w.b)), regs = new Set([...sm.values()].map(o => o.w.r));
+  const q = norm(pas.q).trim(), hits = q.length > 1 ? all().filter(w => { const t = norm(w.n + ' ' + w.b); return q.split(/\s+/).every(y => t.includes(y)) }).slice(0, 6) : [];
+  const old = $('#pbook'), keep = old?.dataset.ok ? Math.round(old.scrollLeft / Math.max(1, old.clientWidth)) : null;
+  if (pas.jump != null) { pas.pg[mode] = pas.jump; pas.jump = null } else if (keep != null && pas.lastMode === mode && pas.lastWho === who) pas.pg[mode] = keep;
+  pas.lastMode = mode; pas.lastWho = who;
+  const page = (w, i) => { const o = sm.get(w.id), desc = pasDesc(o?.x);
+    return `<div class="ppw"><section class="ppage${o ? ' on' : ''}" style="--sc:${RCOL(w.r)}">
+      <header><span>Reino de La Cava · Visados</span><b>Nº ${String(i).padStart(4, '0')}</b></header>
+      <div class="pvz">${esc(w.r)}</div>
+      <h4>${esc(w.n)}</h4><p class="pbd">${esc(w.b)}</p><p class="pmt">${COLN[w.c] || ''}${priceInfo(w) ? ' · ' + esc(ptxt(priceInfo(w))) : ''}</p>
+      <div class="pst">${o ? sealSvg(w, o, i) : `<div class="pnone"><span>Sin sellar</span>${mine ? `<button type="button" data-pseal="${esc(w.id)}">🛂 Sellar</button>` : ''}</div>`}</div>
+      <footer>${o?.r ? `<span class="pnota">nota <b>${num(o.r.s)}</b></span>` : ''}${desc ? `<p class="pdesc">«${esc(desc)}»</p>` : ''}<button type="button" class="popen" data-id="${esc(w.id)}">Ver ficha ›</button></footer>
+    </section></div>` };
+  const cover = `<div class="ppw"><section class="ppage cover ${K[who]}"><span class="cvk">Reino de La Cava</span>
+      <svg class="cvcrest" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="60" cy="60" r="47" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="2 3"/>
+        <path d="M44 34h32l-3 22a13 13 0 0 1-26 0z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M60 69v15M49 86h22" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M47 46c8 4 18 4 26 0" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+      <h3>Pasaporte</h3><span class="cvs">del vino · wine passport</span>
+      <div class="cvn"><small>Titular</small><b>${esc(P[who])}</b></div>
+      <div class="cvst"><div><b>${sm.size}</b><small>${sm.size === 1 ? 'vino' : 'vinos'}</small></div><div><b>${bods.size}</b><small>${bods.size === 1 ? 'bodega' : 'bodegas'}</small></div><div><b>${regs.size}</b><small>${regs.size === 1 ? 'región' : 'regiones'}</small></div></div>
+      <svg class="cvchip" viewBox="0 0 40 26" aria-hidden="true"><rect x="1" y="1" width="38" height="24" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="20" cy="13" r="6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M1 13h13M26 13h13" stroke="currentColor" stroke-width="1.6"/></svg>
+      <span class="cvhint">Desliza para pasar página ›</span></section></div>`;
+  const N = ws.length + 1;
   box.innerHTML = `<div class="chips">${['hernan', 'baron'].map(k => `<button data-pf="${k}" aria-pressed="${who === k}">${k === me ? 'Mi pasaporte' : 'El de ' + P[k]}</button>`).join('')}</div>
-    <div class="pcover ${K[who]}"><div class="pcl"><small>Reino de La Cava</small><h3>Pasaporte<br>del vino</h3><span class="pcn">${esc(P[who])}</span></div><span class="pcrest" aria-hidden="true">H<i>&amp;</i>B</span>
-      <div class="pcs"><div><b>${ns}</b><small>${ns === 1 ? 'sello' : 'sellos'}</small></div><div><b>${l.length}</b><small>${l.length === 1 ? 'vino' : 'vinos'}</small></div><div><b>${regs.size}</b><small>${regs.size === 1 ? 'región' : 'regiones'}</small></div><div><b>${love}</b><small>😍</small></div></div></div>
-    ${mine ? `<div class="padd"><input type="search" id="pq" placeholder="Sellar un vino: nombre o bodega" autocomplete="off" value="${esc(pas.q)}">
-      ${hits.length ? `<div class="phits">${hits.map(w => `<button class="phit" data-pasadd="${esc(w.id)}"><span><b>${esc(w.n)}</b><small>${esc(w.b)} · ${esc(w.r)}${pasOf(w.id, me) ? ` · ${pasOf(w.id, me).s.length} ${pasOf(w.id, me).s.length === 1 ? 'sello' : 'sellos'}` : ''}</small></span><span class="star">🛂</span></button>`).join('')}</div>` : q.length > 1 ? '<small class="pvw">No está en la lista</small>' : ''}</div>` : ''}
-    ${rs.length ? rs.map(r => { const xs = g.get(r).flatMap(x => x.s.map((z, i) => ({ x, z, i }))).sort((a, b) => (b.z.t || 0) - (a.z.t || 0));
-      return `<div class="pvisa" style="--sc:${RCOL(r)}"><h3><span>Visado</span>${esc(r)}</h3><small>${xs.length} ${xs.length === 1 ? 'sello' : 'sellos'}</small></div><div class="stamps">${xs.map(o => stampHtml(o.x, o.z, o.i, mine)).join('')}</div>` }).join('')
-      : `<div class="pempty"><span aria-hidden="true">🛂</span><p>${mine ? 'Tu pasaporte está en blanco. Cada vino que puntúes se sella solo con su nota. Y los que probaste sin recordar la nota exacta, séllalos desde aquí arriba o con el botón «Pasaporte» en la ficha de cada vino.' : P[who] + ' aún no tiene ningún vino sellado.'}</p></div>`}
-    ${l.length ? '<small class="anaf">Los vinos puntuados salen con su nota; los sellos con carita son los que añadiste sin nota exacta, y esos no cambian el ranking ni las medias.</small>' : ''}`;
+    <div class="pmode" role="tablist"><button data-pm="sel" aria-selected="${mode === 'sel'}">Sellados · ${sm.size}</button><button data-pm="all" aria-selected="${mode === 'all'}">Todos los vinos · ${all().length}</button></div>
+    <div class="pbook" id="pbook">${cover}${ws.map((w, i) => page(w, i + 1)).join('')}${mode === 'sel' && !sm.size ? `<div class="ppw"><section class="ppage"><div class="pnone big"><span>Aún no hay sellos</span><p>${mine ? 'Cada vino que puntúes se sella solo. Y los que probaste hace tiempo, añádelos con «Añadir al pasaporte» en su ficha.' : P[who] + ' aún no tiene sellos.'}</p></div></section></div>` : ''}</div>
+    <div class="pnav"><button type="button" data-pnav="-1" aria-label="Página anterior">‹</button><span id="pcnt">Portada</span><button type="button" data-pnav="1" aria-label="Página siguiente">›</button></div>
+    <input type="range" id="prng" min="0" max="${Math.max(0, N - 1)}" step="1" value="0" aria-label="Ir a la página">
+    <div class="padd"><input type="search" id="pq" placeholder="Buscar un vino en el pasaporte" autocomplete="off" value="${esc(pas.q)}">
+      ${hits.length ? `<div class="phits">${hits.map(w => `<button class="phit" data-pgo="${esc(w.id)}"><span><b>${esc(w.n)}</b><small>${esc(w.b)} · ${sm.has(w.id) ? 'sellado' : 'sin sellar'}</small></span><span class="star">${sm.has(w.id) ? '🛂' : '›'}</span></button>`).join('')}</div>` : q.length > 1 ? '<small class="pvw">No está en la lista</small>' : ''}</div>
+    <small class="anaf">Los vinos que puntúas se sellan solos. Los añadidos a mano no cambian el ranking ni las medias.</small>`;
+  const b = $('#pbook'), cnt = $('#pcnt'), rg = $('#prng');
+  const upd = () => { if (!b.isConnected || !b.dataset.ok) return; const i = Math.round(b.scrollLeft / Math.max(1, b.clientWidth)); pas.pg[mode] = i; if (cnt) cnt.textContent = i ? `Página ${i} de ${N - 1}` : 'Portada'; if (rg && document.activeElement !== rg) rg.value = i };
+  b.addEventListener('scroll', () => requestAnimationFrame(upd), { passive: true });
+  const go = pas.pg[mode] || 0; requestAnimationFrame(() => { if (!b.isConnected) return; b.scrollLeft = go * b.clientWidth; b.dataset.ok = '1'; upd() });
+  if (pas.focus) { pas.focus = false; const i = $('#pq'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length) } }
 }
+const pasGo = i => { const b = $('#pbook'); if (b) b.scrollTo({ left: i * b.clientWidth, behavior: 'smooth' }) };
 $('#pasap')?.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return; const d = t.dataset;
-  if (d.pf) { pas.f = d.pf; store.set('vino.pasf', d.pf); renderPas(); return }
-  if (d.pasadd) { pas.q = ''; pas.form = d.pasadd; pas.v = 0; renderPas(); openSheet(d.pasadd); setTimeout(() => $('#pasw')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 450); return }
+  if (d.pf) { pas.f = d.pf; store.set('vino.pasf', d.pf); pas.pg = { sel: 0, all: 0 }; renderPas(); return }
+  if (d.pm) { pas.m = d.pm; store.set('vino.pasm', d.pm); renderPas(); return }
+  if (d.pnav) { const b = $('#pbook'); if (b) pasGo(Math.round(b.scrollLeft / b.clientWidth) + Number(d.pnav)); return }
+  if (d.pseal) { pasSave(d.pseal, [{ y: '', v: 2, d: '', n: '', t: Date.now() }]); toast('🛂 Sellado en tu pasaporte'); return }
+  if (d.pgo) { const who = pas.f || me || 'hernan', sm = pasStamped(who); if (!sm.has(d.pgo) && pas.m !== 'all') { pas.m = 'all'; store.set('vino.pasm', 'all') }
+    const i = pasOrder(who, pas.m, sm).findIndex(w => w.id === d.pgo) + 1; pas.q = ''; pas.jump = i; renderPas(); $('#pbook')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return }
   if (d.id) openSheet(d.id);
 });
 $('#pasap')?.addEventListener('input', e => {
-  if (e.target.id !== 'pq') return; pas.q = e.target.value; const pos = e.target.selectionStart; renderPas();
-  const i = $('#pq'); if (i) { i.focus(); i.setSelectionRange(pos, pos) }
+  if (e.target.id === 'prng') { const b = $('#pbook'); if (b) b.scrollLeft = Number(e.target.value) * b.clientWidth; return }
+  if (e.target.id !== 'pq') return; pas.q = e.target.value; pas.focus = true; renderPas();
 });
-// En la ficha del vino, junto a «Quiero probarlo»
+// En la ficha del vino, junto a «Quiero probarlo»: un toque para sellarlo y, si quieres, una descripción
 function renderPasW() {
   const b = $('#pasw'), w = byId(st.open); if (!b || !w || !me) return;
-  const x = pasOf(w.id, me), n = x?.s.length || 0, o = pasOf(w.id, other(me)), op = pas.form === w.id;
-  const head = `<button type="button" class="pasb${n ? ' on' : ''}" id="pastg" aria-expanded="${op}"><span class="pbi" aria-hidden="true">🛂</span><span class="pbt"><b>${n ? `En tu pasaporte · ${n} ${n === 1 ? 'sello' : 'sellos'}` : 'Añadir al pasaporte'}</b><small>${o ? `${P[other(me)]} también lo tiene sellado` : n ? 'Toca para añadir otra añada o verlos' : 'Lo probaste pero no recuerdas la nota exacta'}</small></span><span class="cplus">${op ? '−' : '+'}</span></button>`;
-  if (!op) { b.innerHTML = head; return }
-  b.innerHTML = head + `<div class="pform">
-    ${n ? `<div class="pmini">${x.s.map((z, i) => `<span class="pm v${z.v}">${PV[z.v][0]} ${z.y ? esc(z.y) : 'Añada ?'}${z.d ? ' · ' + esc(z.d) : ''}<button type="button" data-pdel="${i}" aria-label="Quitar este sello">✕</button></span>`).join('')}</div>` : ''}
-    <label class="pl">¿Qué tal estuvo?</label>
-    <div class="pvs">${[1, 2, 3].map(v => `<button type="button" data-pv="${v}" aria-pressed="${pas.v === v}"><span>${PV[v][0]}</span>${PV[v][1]}</button>`).join('')}</div>
-    <div class="prow"><input id="pasy" inputmode="numeric" maxlength="10" placeholder="Añada" aria-label="Añada"><input id="pasd" maxlength="40" placeholder="Cuándo o dónde" aria-label="Cuándo o dónde"></div>
-    <input id="pasn" maxlength="140" placeholder="Nota: qué recuerdas, con qué lo tomaste…" aria-label="Nota del sello">
-    <button type="button" class="btn pseal" id="passeal">🛂 Sellar en el pasaporte</button></div>`;
+  if (b.contains(document.activeElement) && document.activeElement.id === 'pasn') return;
+  const x = pasOf(w.id, me), r = rt(w.id, me), o = !!(pasOf(w.id, other(me)) || rt(w.id, other(me)));
+  b.innerHTML = x || r ? `<div class="pasb on"><span class="pbi" aria-hidden="true">🛂</span><span class="pbt"><b>Sellado en tu pasaporte</b><small>${r ? 'Por haberlo puntuado' : 'Con el sello de ' + esc(w.b)}${o ? ` · ${P[other(me)]} también` : ''}</small></span>${x && !r ? '<button type="button" class="pasx" id="pasdel">Quitar</button>' : ''}</div>
+      <div class="pasd"><input id="pasn" maxlength="140" placeholder="Descripción (opcional): cuándo, con quién, qué recuerdas…" value="${esc(pasDesc(x))}" aria-label="Descripción para el pasaporte"></div>`
+    : `<button type="button" class="pasb" id="pasadd"><span class="pbi" aria-hidden="true">🛂</span><span class="pbt"><b>Añadir al pasaporte</b><small>${o ? `${P[other(me)]} ya lo tiene sellado` : 'Si ya lo has probado: se sella con el nombre de la bodega'}</small></span><span class="cplus">+</span></button>`;
 }
 $('#sheet').addEventListener('click', e => {
-  const t = e.target.closest('#pastg,#pasw [data-pv],#pasw [data-pdel],#passeal'); if (!t) return;
-  const w = byId(st.open); if (!w) return;
-  if (t.id === 'pastg') { pas.form = pas.form === w.id ? false : w.id; pas.v = 0; renderPasW(); return }
-  if (t.dataset.pv) { pas.v = Number(t.dataset.pv); document.querySelectorAll('#pasw [data-pv]').forEach(b => b.setAttribute('aria-pressed', String(b === t))); return }
-  if (t.dataset.pdel != null) { const x = pasOf(w.id, me); if (!x || !confirm('¿Quitar este sello del pasaporte?')) return; pasSave(w.id, x.s.filter((_, i) => i !== Number(t.dataset.pdel))); return }
-  if (t.id === 'passeal') {
-    if (!pas.v) { toast('Elige qué tal estuvo: 😕, 🙂 o 😍'); return }
-    const y = ($('#pasy').value || '').trim().slice(0, 10), z = { y, v: pas.v, d: ($('#pasd').value || '').trim().slice(0, 40), n: ($('#pasn').value || '').trim().slice(0, 140), t: Date.now() };
-    pasSave(w.id, (pasOf(w.id, me)?.s || []).concat(z)); pas.v = 0; pas.form = false; renderPasW(); toast('🛂 Sellado en tu pasaporte');
-  }
+  const t = e.target.closest('#pasadd,#pasdel'); if (!t) return; const w = byId(st.open); if (!w) return;
+  if (t.id === 'pasadd') { pasSave(w.id, [{ y: '', v: 2, d: '', n: '', t: Date.now() }]); toast('🛂 Sellado en tu pasaporte'); return }
+  if (t.id === 'pasdel' && confirm('¿Quitar este vino de tu pasaporte?')) pasSave(w.id, []);
+});
+$('#sheet').addEventListener('change', e => {
+  if (e.target.id !== 'pasn') return; const w = byId(st.open); if (!w) return;
+  const v = e.target.value.trim().slice(0, 140), x = pasOf(w.id, me);
+  if (!x && !v) return;
+  pasSave(w.id, x ? [{ ...x.s[0], n: v }] : [{ y: '', v: 2, d: '', n: v, t: Date.now() }]); toast('Descripción guardada');
 });
 
 /* ---------- comparar dos vinos ----------

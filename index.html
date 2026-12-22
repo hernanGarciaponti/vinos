@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="v59">
+<meta name="app-version" content="v60">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>La Cava</title>
 <meta name="description" content="La cata de Hernán y Baron: puntúa vinos españoles: tintos, blancos y rosados.">
@@ -1366,6 +1366,61 @@ html,body{overflow-x:clip}
 .cpth img{width:100%;height:100%;object-fit:cover;display:block}
 .cpth i{position:absolute;right:2px;bottom:2px;font-size:10px;font-style:normal;line-height:1;padding:2px;border-radius:6px;background:rgba(0,0,0,.45)}
 .ste.nota{width:auto;min-width:36px;height:30px;padding:0 7px;border-radius:999px;font:400 17px/1 var(--serif);color:#3b2608;background:linear-gradient(135deg,#f6e3a8,#c9a24a);box-shadow:0 4px 10px -4px rgba(120,80,10,.6)}
+
+/* ---- pasaporte como libreta (v60) ---- */
+.pmode{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:0 0 14px;border-radius:16px;background:var(--sunk);border:1px solid var(--line)}
+.pmode button{min-height:38px;border:0;border-radius:12px;background:none;font:600 13.5px/1 Inter,sans-serif;color:var(--mute)}
+.pmode button[aria-selected=true]{background:var(--surf);color:var(--ink);box-shadow:var(--shadow)}
+.pbook{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -16px;padding:6px 0 14px;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.pbook::-webkit-scrollbar{display:none}
+.ppw{flex:0 0 100%;display:flex;justify-content:center;padding:0 16px;scroll-snap-align:center;scroll-snap-stop:always}
+.ppage{position:relative;width:min(100%,360px);aspect-ratio:5/7;display:flex;flex-direction:column;align-items:center;text-align:center;padding:16px 18px 14px;border-radius:6px 16px 16px 6px;overflow:hidden;color:#2b2a33;
+  background:radial-gradient(70% 45% at 50% 48%,color-mix(in srgb,var(--sc,#3a4a6a) 9%,transparent),transparent 70%),
+    repeating-radial-gradient(circle at 50% 130%,transparent 0 9px,color-mix(in srgb,var(--sc,#3a4a6a) 7%,transparent) 9px 10px),
+    repeating-linear-gradient(115deg,transparent 0 14px,rgba(40,70,120,.035) 14px 15px),#f6f0e1;
+  box-shadow:inset 16px 0 18px -14px rgba(60,40,20,.35),inset 0 0 0 1px rgba(120,100,70,.18),0 22px 40px -22px rgba(0,0,0,.55),3px 3px 0 -1px #ebe3cf,6px 6px 0 -2px #e2d8c0}
+@media (prefers-color-scheme:dark){.ppage:not(.cover){filter:brightness(.92) saturate(.95)}}
+.ppage header{width:100%;display:flex;justify-content:space-between;align-items:center;padding-bottom:8px;border-bottom:1px solid rgba(80,70,50,.2);font:700 8.5px/1 Inter,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#6d6656}
+.ppage header b{font:600 11px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;color:#a03a3a}
+.pvz{margin-top:14px;padding:4px 10px;border:1.5px solid var(--sc);border-radius:4px;font:800 9.5px/1 Inter,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:var(--sc)}
+.ppage h4{margin:12px 0 0;font:400 25px/1.08 var(--serif);color:#1f1d26;overflow-wrap:anywhere}
+.pbd{margin:4px 0 0;font:italic 500 17px/1.2 "Cormorant Garamond",Georgia,serif;color:#5b5548}
+.pmt{margin:3px 0 0;font-size:12px;color:#7a7364}
+.pst{flex:1;width:100%;display:grid;place-items:center;min-height:0}
+.seal{width:min(68%,200px);aspect-ratio:1;color:var(--sc);transform:rotate(var(--rot,0deg));mix-blend-mode:multiply;opacity:.9}
+.ppage.on .seal{animation:stampin .55s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes stampin{0%{transform:rotate(var(--rot,0deg)) scale(1.5);opacity:0}60%{opacity:.95}100%{transform:rotate(var(--rot,0deg)) scale(1);opacity:.9}}
+.pnone{width:min(62%,180px);aspect-ratio:1;border-radius:50%;border:2px dashed rgba(90,80,60,.3);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#8a8270;font:700 10px/1 Inter,sans-serif;letter-spacing:.2em;text-transform:uppercase}
+.pnone button{min-height:34px;padding:0 14px;border-radius:999px;border:0;font:600 13px/1 Inter,sans-serif;letter-spacing:0;text-transform:none;color:#fff;background:linear-gradient(180deg,#3d5a8c,#1d3360);box-shadow:0 8px 16px -8px #1d3360}
+.pnone.big{width:86%;aspect-ratio:auto;border-radius:20px;padding:26px 16px;margin:auto}
+.pnone.big p{margin:0;font:400 13px/1.45 Inter,sans-serif;letter-spacing:0;text-transform:none;color:#6d6656}
+.ppage footer{width:100%;display:flex;flex-direction:column;align-items:center;gap:4px}
+.pnota{font:italic 500 19px/1 "Cormorant Garamond",Georgia,serif;color:#2c3e78;transform:rotate(-3deg)}
+.pnota b{font-size:26px}
+.pdesc{margin:0;max-height:3.9em;overflow:hidden;font:italic 400 15.5px/1.3 "Cormorant Garamond",Georgia,serif;color:#2c3e78}
+.popen{margin-top:2px;border:0;background:none;min-height:30px;font:600 12px/1 Inter,sans-serif;color:#6d6656}
+/* portada */
+.ppage.cover{justify-content:center;gap:10px;color:#e9cf86;border-radius:6px 18px 18px 6px;
+  background:radial-gradient(120% 70% at 30% 0,rgba(255,255,255,.08),transparent 60%),repeating-linear-gradient(45deg,rgba(255,255,255,.018) 0 2px,transparent 2px 5px),linear-gradient(160deg,#1f3768,#0d1a36 70%,#0a1429);
+  box-shadow:inset 14px 0 16px -12px rgba(0,0,0,.6),inset 0 0 0 1px rgba(233,207,134,.15),0 26px 44px -22px rgba(5,10,30,.85),3px 3px 0 -1px #e9e1cc,6px 6px 0 -2px #ddd2b8}
+.ppage.cover.b{background:radial-gradient(120% 70% at 30% 0,rgba(255,255,255,.08),transparent 60%),repeating-linear-gradient(45deg,rgba(255,255,255,.018) 0 2px,transparent 2px 5px),linear-gradient(160deg,#5c1428,#300812 70%,#22050c)}
+.cvk{font:700 10px/1 Inter,sans-serif;letter-spacing:.32em;text-transform:uppercase}
+.cvcrest{width:42%;margin:6px 0 2px;filter:drop-shadow(0 1px 0 rgba(0,0,0,.4))}
+.ppage.cover h3{margin:0;font:400 38px/1 var(--serif);letter-spacing:.06em;text-transform:uppercase;background:linear-gradient(180deg,#f6e3a8,#c9a24a 60%,#a17b2c);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 1px 0 rgba(0,0,0,.45))}
+.cvs{font:italic 500 16px/1 "Cormorant Garamond",Georgia,serif;color:#d9bf7a}
+.cvn{margin-top:8px;display:flex;flex-direction:column;align-items:center;gap:3px}.cvn small{font:700 8.5px/1 Inter,sans-serif;letter-spacing:.24em;text-transform:uppercase;opacity:.7}.cvn b{font:400 22px/1 var(--serif);color:#fff}
+.cvst{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:6px}.cvst div{display:flex;flex-direction:column;align-items:center}.cvst b{font:400 22px/1 var(--serif);color:#fff}.cvst small{font-size:10.5px;opacity:.75}
+.cvchip{width:40px;margin-top:6px;opacity:.85}
+.cvhint{position:absolute;bottom:12px;right:16px;font:600 10.5px/1 Inter,sans-serif;opacity:.6;animation:hintx 2.4s ease-in-out infinite}
+@keyframes hintx{50%{transform:translateX(4px)}}
+.pnav{display:flex;align-items:center;justify-content:center;gap:16px;margin:2px 0 4px}
+.pnav button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line2);background:var(--surf);font-size:22px;line-height:1;color:var(--ink);box-shadow:var(--shadow)}
+.pnav span{min-width:130px;text-align:center;font:600 13px/1 Inter,sans-serif;color:var(--mute);font-variant-numeric:tabular-nums}
+#prng{--c:#3d5a8c;--p:0%;margin:0 0 6px}
+/* en la ficha */
+.pasx{flex:none;min-height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line2);background:var(--surf);color:var(--mute);font:600 12.5px/1 Inter,sans-serif}
+.pasd{padding:0 16px 14px}
+.pasd input{width:100%;min-height:42px;border-radius:13px;font-size:16px!important}
 </style>
 </head>
 <body>
