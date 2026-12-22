@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v92';
+const APPV = 'v94';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -838,7 +838,15 @@ function renderAna() {
     + `<small class="anaf">Calculado en el móvil con el sabor (cuerpo, tanino, acidez, dulzor y toques), el precio y vuestras notas.</small>`;
 }
 
+// Cabecera del ordenador: cómo es el vino en una frase y sus aromas, entre la botella y la foto de la bodega
+function hxHtml(w) {
+  const own = PF[w.id] || localPF(w)?.p, p = own || guessPF(w); if (!p) return '';
+  const l = fbFor(w).map(([k, a, b]) => [p[k] ?? 50, a, b]).filter(([v]) => Math.abs(v - 50) >= 8).sort((x, y) => Math.abs(y[0] - 50) - Math.abs(x[0] - 50)).slice(0, 3).map(([v, a, b]) => (v < 50 ? a : b).toLowerCase());
+  const q = [...new Set(l)], t = q.length > 1 ? q.slice(0, -1).join(', ') + (/^h?i/.test(q.at(-1)) ? ' e ' : ' y ') + q.at(-1) : q[0] || '';
+  return (t ? `<p class="hxs">${own ? 'Un vino' : 'Suele ser'} ${esc(t)}</p>` : '') + ((p.notas || []).length ? `<div class="hxn" aria-label="Aromas">${p.notas.slice(0, 5).map(n => `<span class="${famOf(n)}">${esc(n)}</span>`).join('')}</div>` : '');
+}
 function renderPerf() {
+  { const e = $('#hx'), w = byId(st.open); if (e && w) e.innerHTML = hxHtml(w) }
   const box = $('#perf'), w = byId(st.open); if (!box || !w) return;
   const saved = PF[w.id], lp = saved || pe.edit ? null : localPF(w), p = pe.edit ? pe.draft : saved || lp?.p || guessPF(w);
   const bars = fbFor(w).map(([k, a, b]) => {
@@ -1645,7 +1653,7 @@ function openSheet(id, draft) {
   $('#sheetIn').innerHTML =
     `<div class="hero c${w.c} has-bg${bgOf(w) ? '' : ' nop'}" id="hero"><div class="bgph" aria-hidden="true">${bgOf(w) ? `<img id="bgimg" data-src="${bgOf(w)}" src="${bgOf(w)}" alt="">` : ''}</div><button class="x" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       <div class="stage"><span id="shpic">${pic(w, 'lg')}</span></div>
-      <div class="ht"><h2${w.n.length > 24 || w.n.split(/\s+/).some(x => x.length > 11) ? ' class="lg"' : ''}>${esc(w.n)}</h2><p class="hm">${esc(COL[w.c] || '')} · ${esc(w.r)}</p><p class="hm">${esc(w.b)}</p><span class="hpr" id="hpr">${hprHtml(w)}</span></div>
+      <div class="ht"><h2${w.n.length > 24 || w.n.split(/\s+/).some(x => x.length > 11) ? ' class="lg"' : ''}>${esc(w.n)}</h2><p class="hm">${esc(COL[w.c] || '')} · ${esc(w.r)}</p><p class="hm">${esc(w.b)}</p><span class="hpr" id="hpr">${hprHtml(w)}</span><div class="hx" id="hx">${hxHtml(w)}</div></div>
       <button type="button" class="hsc" id="hsc" aria-label="Vuestras notas. Toca para poner la tuya">${hscHtml(w.id)}</button>
       <div class="qa" id="qa"></div>
     </div>
@@ -2005,6 +2013,32 @@ function admMore() {
   }
 }
 $('#adm').addEventListener('scroll', admMore, { passive: true, capture: true });
+// Ordenador: índice de letras, letra grande mientras bajas y botón para volver arriba
+function admAz() {
+  const n = $('#admaz'), l = !DESK.matches || adm.tab === 'quitados' ? [] : [...new Set(adm.tab === 'vinos' ? admL().map(w => az1(w.b)) : [...document.querySelectorAll('#admlist .alet')].map(e => e.dataset.l))];
+  n.hidden = l.length < 4; const h = l.map(c => `<button type="button" data-az="${c}" aria-label="Ir a la ${c}">${c}</button>`).join(''); if (n._h !== h) { n._h = h; n.innerHTML = h } admMark(true);
+}
+let admJ = 0, admT = 0, admC = '';
+function admMark(quiet) {
+  if (!DESK.matches) return; const d = $('#adm'), r = $('#admlist').getBoundingClientRect(); $('#admup').classList.toggle('in', d.scrollTop > 700);
+  $('.admin .shh').style.setProperty('--pg', Math.min(1, d.scrollTop / Math.max(1, d.scrollHeight - d.clientHeight) * (adm.tab === 'vinos' ? Math.min(1, adm.n / Math.max(1, adm.tot)) : 1)).toFixed(4));
+  let e = null; for (const y of [150, 190, 230]) { e = document.elementsFromPoint(r.left + 60, y).find(x => x.closest?.('.arow,.alet'))?.closest('.arow,.alet'); if (e) break }
+  const c = e?.dataset.l || (d.scrollTop < 200 ? document.querySelector('#admlist .alet')?.dataset.l : ''); if (!c) return;
+  if (c !== admC) { admC = c; const b = $('#admbig'); b.textContent = c; if (!quiet) b.animate?.([{ transform: 'translateY(-50%) scale(.8)' }, { transform: 'translateY(-50%) scale(1)' }], { duration: 200, easing: 'cubic-bezier(.2,.9,.3,1.3)' }) }
+  document.querySelectorAll('#admaz button').forEach(b => b.classList.toggle('on', b.dataset.az === c));
+  if (quiet || $('#admaz').hidden) return; $('#admbig').classList.add('in'); clearTimeout(admT); admT = setTimeout(() => $('#admbig').classList.remove('in'), 650);
+}
+$('#adm').addEventListener('scroll', () => { if (!admJ && DESK.matches) admJ = requestAnimationFrame(() => { admJ = 0; admMark() }) }, { passive: true });
+function admGo(y) {
+  const d = $('#adm'); y = Math.max(0, y); if (Math.abs(y - d.scrollTop) < 2600) { d.scrollTo({ top: y, behavior: 'smooth' }); return }
+  d.scrollTop = y; $('#admlist').animate?.([{ opacity: .1, transform: 'translateY(26px)' }, { opacity: 1, transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.2,.8,.2,1)' });
+}
+$('#admup').addEventListener('click', () => admGo(0));
+$('#admaz').addEventListener('click', e => {
+  const c = e.target.closest('[data-az]')?.dataset.az; if (!c) return;
+  if (adm.tab === 'vinos') { const i = admL().findIndex(w => az1(w.b) === c), n = adm.n; if (i + 40 > n) { adm.n = Math.ceil((i + 60) / 80) * 80; $('#admlist').insertAdjacentHTML('beforeend', admRows(n, adm.n)) } }
+  const g = document.querySelector(`#admlist .alet[data-l="${c}"]`); if (g) admGo($('#adm').scrollTop + g.getBoundingClientRect().top - 104);
+});
 const admTop = () => { $('#adm').scrollTop = 0; $('#admlist').scrollTop = 0 };
 function openAdm() { $('#adm').showModal(); admRender() }
 $('#admout').addEventListener('click', () => { localStorage.removeItem('vino.adm'); $('#adm').close(); toast('Has salido del área personal') });
@@ -2073,7 +2107,8 @@ function admGone(id, to) {
   toast(to ? `Juntado con ${byId(to).n}` : 'Vino quitado. Puedes recuperarlo en «Quitados»');
 }
 const admL = () => { const q = norm(adm.q).trim().split(/\s+/).filter(Boolean), ok = t => q.every(x => norm(t).includes(x)); return all().filter(w => ok(w.n + ' ' + w.b + ' ' + w.r)).sort((a, b) => a.b.localeCompare(b.b, 'es') || a.n.localeCompare(b.n, 'es')) };
-const admRows = (a, z) => admL().slice(a, z).map(w => `<div class="arow"><div class="athumb">${pic(w, 'xs')}</div><div class="atx"><b>${esc(w.n)}</b><small>${esc(w.b)} · ${esc(w.r)}</small><div class="aact">${actBtns('w', w.id, !!TH[w.id], w.n + (norm(w.n).includes(norm(w.b)) ? '' : ' ' + w.b) + ' botella vino')}<button class="ic sm" data-act="ed" data-v="${esc(w.id)}" aria-expanded="${adm.ed === w.id}">${IC.edit}<span>Editar nombre</span></button><button class="ic sm" data-act="rm" data-v="${esc(w.id)}" aria-expanded="${adm.rm === w.id}">${IC.del}<span>Eliminar vino</span></button></div>${adm.rm === w.id ? admPanel(w) : adm.ed === w.id ? admEdit(w) : ''}</div></div>`).join('');
+const aLet = (b, prev) => prev != null && az1(prev) === az1(b) ? '' : `<h3 class="alet" data-l="${az1(b)}">${az1(b)}</h3>`; // solo se ve en el ordenador
+const admRows = (a, z) => admL().map((w, i, l) => i < a || i >= z ? '' : `${aLet(w.b, l[i - 1]?.b)}<div class="arow" data-l="${az1(w.b)}"><div class="athumb">${pic(w, 'xs')}</div><div class="atx"><b>${esc(w.n)}</b><small>${esc(w.b)} · ${esc(w.r)}</small><div class="aact">${actBtns('w', w.id, !!TH[w.id], w.n + (norm(w.n).includes(norm(w.b)) ? '' : ' ' + w.b) + ' botella vino')}<button class="ic sm" data-act="ed" data-v="${esc(w.id)}" aria-expanded="${adm.ed === w.id}">${IC.edit}<span>Editar nombre</span></button><button class="ic sm" data-act="rm" data-v="${esc(w.id)}" aria-expanded="${adm.rm === w.id}">${IC.del}<span>Eliminar vino</span></button></div>${adm.rm === w.id ? admPanel(w) : adm.ed === w.id ? admEdit(w) : ''}</div></div>`).join('');
 function admRender() {
   if (!$('#adm').open || ['armq', 'ared'].includes(document.activeElement?.id)) return;
   document.querySelectorAll('#admseg [data-at]').forEach(b => b.setAttribute('aria-selected', b.dataset.at === adm.tab));
@@ -2086,7 +2121,7 @@ function admRender() {
     const l = [...m.keys()].filter(ok).sort((a, b) => a.localeCompare(b, 'es'));
     const done = [...m.keys()].filter(b => BG[bslug(b)] || BG0[bslug(b)]).length;
     $('#adminfo').textContent = `${done} de ${m.size} bodegas con foto. Pega la foto una vez y sale de fondo en todos sus vinos.`;
-    h = (q.length ? '' : admSf()) + l.map(b => { const u = BG[bslug(b)] || BG0[bslug(b)]; return `<div class="arow"><div class="athumb bg">${u ? `<img src="${u}" alt="" loading="lazy" data-bgw>` : ''}</div><div class="atx"><b>${esc(b)}</b><small>${m.get(b)} ${m.get(b) === 1 ? 'vino' : 'vinos'}${u ? '' : ' · sin foto'}</small><div class="aact">${actBtns('b', b, !!BG[bslug(b)], 'bodega ' + b)}<button class="ic sm" data-act="bod" data-v="${esc(b)}">${IC.del}<span>${adm.bsure === b ? 'Pulsa otra vez para eliminarla' : 'Eliminar bodega'}</span></button></div></div></div>` }).join('');
+    h = (q.length ? '' : admSf()) + l.map((b, i) => { const u = BG[bslug(b)] || BG0[bslug(b)]; return `${aLet(b, l[i - 1])}<div class="arow abod" data-l="${az1(b)}"><div class="athumb bg" data-i="${esc(b.replace(/^(bodegas?|finca|pago|dominio|marqués|viña|la|el|los|las|de|del) /i, '')[0].toUpperCase())}">${u ? `<img src="${u}" alt="" loading="lazy" decoding="async" data-bgw>` : ''}</div><div class="atx"><b>${esc(b)}</b><small>${m.get(b)} ${m.get(b) === 1 ? 'vino' : 'vinos'}${u ? '' : ' · sin foto'}</small><div class="aact">${actBtns('b', b, !!BG[bslug(b)], 'bodega ' + b)}<button class="ic sm" data-act="bod" data-v="${esc(b)}">${IC.del}<span>${adm.bsure === b ? 'Pulsa otra vez para eliminarla' : 'Eliminar bodega'}</span></button></div></div></div>` }).join('');
   } else if (adm.tab === 'quitados') {
     const l = [...GONE].map(([id, x]) => ({ id, ...x, w: admW(id) })).filter(x => ok(x.n + ' ' + (x.w?.b || ''))).sort((a, b) => b.t - a.t);
     $('#adminfo').textContent = GONE.size + GONEB.size ? 'Lo que habéis quitado. Al recuperarlo vuelve con todo lo que tenía.' : 'Aquí salen los vinos y bodegas que quitéis, por si os arrepentís.';
@@ -2100,6 +2135,7 @@ function admRender() {
     h = admRows(0, adm.n);
   }
   $('#admlist').innerHTML = h || '<p class="empty">No hay resultados.</p>';
+  admAz();
 }
 $('#admlist').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
@@ -2476,7 +2512,7 @@ for (const d of ['#sheet', '#add', '#pv', '#login', '#adm', '#chat', '#bod']) $(
   if (e.target === e.currentTarget) {
     if (e.detail > 1) return; animClose(e.currentTarget);
     // en el ordenador el menú de la izquierda se sigue viendo con la ficha abierta: un clic ahí lleva directamente a esa sección
-    if (DESK.matches && e.currentTarget.id === 'sheet') { const t = [...document.querySelectorAll('.band a,.band button')].find(x => { const r = x.getBoundingClientRect(); return r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom }); t?.click() }
+    if (DESK.matches && ['sheet', 'adm'].includes(e.currentTarget.id)) { const t = [...document.querySelectorAll('.band a,.band button')].find(x => { if (e.currentTarget.id === 'adm' && x.closest('#admbtn')) return false; const r = x.getBoundingClientRect(); return r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom }); t?.click() }
     return } // el segundo clic de un doble clic cae en el fondo: no cuenta
   if (e.target.closest('[data-close]')) animClose(e.target.closest('dialog'));
 });
