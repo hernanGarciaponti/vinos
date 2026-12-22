@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v77';
+const APPV = 'v78';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -25,7 +25,19 @@ const TABS = ['todos', 'bodegas', 'ribera', 'rioja', 'blancos', 'rosados', 'rank
 // vinos que se quitaron por estar repetidos: sus datos pasan al que se queda
 const ALIAS = { 'protos-protos-rosado': 'protos-protos-clarete', 'protos-protos-joven': 'protos-protos-roble', 'dehesa-de-los-canonigos-dehesa-de-los-canonigos-crianza-15-meses': 'dehesa-de-los-canonigos-dehesa-de-los-canonigos-crianza', 'dehesa-de-los-canonigos-solideo-reserva-24-meses': 'dehesa-de-los-canonigos-solideo',
   'dehesa-de-los-canonigos-dehesa-de-los-canonigos-reserva': 'dehesa-de-los-canonigos-solideo', 'emilio-moro-finca-resalso-roble': 'emilio-moro-finca-resalso', 'mauro-terreus-pago-de-cueva-baja': 'mauro-terreus',
-  'pesquera-pesquera-crianza': 'pesquera-tinto-pesquera-crianza', 'marques-de-murrieta-ygay-reserva': 'marques-de-murrieta-marques-de-murrieta-reserva' }, ali = id => ALIAS[id] || id;
+  'pesquera-pesquera-crianza': 'pesquera-tinto-pesquera-crianza', 'marques-de-murrieta-ygay-reserva': 'marques-de-murrieta-marques-de-murrieta-reserva' }, ali = id => { for (let i = 0; i < 6 && ALIAS[id]; i++) id = ALIAS[id]; return id };
+// Vinos quitados desde el Área personal: id -> { n, to } (to = con cuál se ha juntado, o vacío). Se guardan en «wines» con la zona «~quitado»;
+// los datos del vino no se borran, así que siempre se puede recuperar.
+const QUIT = '~quitado', FIJOS = new Set(Object.keys(ALIAS)); let GONE = new Map(), goneKey = '';
+function setGone(m) { // true si ha cambiado algo
+  const k = JSON.stringify([...m].sort((a, b) => a[0] < b[0] ? -1 : 1)); if (k === goneKey) return false;
+  for (const id of GONE.keys()) if (!FIJOS.has(id)) delete ALIAS[id];
+  for (const [id, x] of m) if (x.to && x.to !== id && !FIJOS.has(id)) ALIAS[id] = x.to;
+  GONE = m; goneKey = k; allC = null; try { localStorage.setItem('vino.gone', k) } catch (e) { } return true;
+}
+let allC = null; // la lista completa ya filtrada
+const kin = id => Object.keys(ALIAS).filter(x => ali(x) === id); // los que se han juntado con este
+const kinDel = (col, id, f) => { for (const x of kin(id)) api.deleteDoc(api.doc(fs, col, f(x))).catch(() => { }) }; // si no existía, no pasa nada
 const MORE = ['probados', 'pasaporte', 'casa', 'pendientes', 'planes']; // van en el menú de los tres puntos
 const num = v => v == null ? '–' : Number(v).toLocaleString('es-ES', { maximumFractionDigits: 2 });
 const r2 = v => Math.round(v * 100) / 100;
@@ -293,7 +305,8 @@ let me = store.get('vino.who');
 if (!P[me]) me = null;
 const st = { rk: 'both', rkt: 'vinos', tab: 'todos', q: '', filt: 'all', sort: 'bodega', sub: 'all', open: null, draft: null };
 
-const all = () => base.concat(custom);
+const all = () => { if (!allC || allC.b !== base || allC.c !== custom) allC = { b: base, c: custom, l: base.concat(custom).filter(w => !GONE.has(w.id)) }; return allC.l };
+try { setGone(new Map(JSON.parse(localStorage.getItem('vino.gone') || '[]'))) } catch (e) { }
 const byId = id => all().find(w => w.id === id);
 const rt = (id, w) => R[id]?.[w];
 const avg = id => { const a = [rt(id, 'hernan')?.s, rt(id, 'baron')?.s].filter(x => x != null); return a.length ? a.reduce((x, y) => x + y, 0) / a.length : null };
@@ -1148,11 +1161,11 @@ function penSet(k, ref, on, extra) {
   if (!fs || !me) { toast('Primero inicia sesión'); return }
   const id = pk(k, me, ref), old = myPen(k, ref);
   if (!on) {
-    PEN = PEN.filter(x => x.id !== id); refreshPen();
-    api.deleteDoc(api.doc(fs, 'pendientes', id)).catch(fail); return;
+    PEN = PEN.filter(x => !(x.id === id || (x.k === k && x.ref === ref && x.who === me))); refreshPen();
+    api.deleteDoc(api.doc(fs, 'pendientes', id)).catch(fail); if (k === 'v') kinDel('pendientes', ref, x => pk(k, me, x)); return;
   }
   const d = { k, ref: ref.slice(0, 90), who: me, nota: (extra?.nota ?? old?.nota ?? '').slice(0, 140), t: old?.t || Date.now(), hecho: extra && 'hecho' in extra ? extra.hecho : old?.hecho ?? null };
-  PEN = PEN.filter(x => x.id !== id).concat({ id, ...d }); refreshPen();
+  PEN = PEN.filter(x => !(x.id === id || (x.k === k && x.ref === ref && x.who === me))).concat({ id, ...d }); refreshPen();
   api.setDoc(api.doc(fs, 'pendientes', id), d).catch(e => { if (e?.code === 'permission-denied') toast('Falta actualizar las reglas de Firebase para la lista de pendientes'); else fail(e) });
   if (!old) {
     if (k === 'v') notify('want', ref); else notifyBod(ref);
@@ -1690,7 +1703,7 @@ function watchPhotos(id) {
   if (unPh) { unPh(); unPh = null }
   ph = []; renderPhotos();
   if (!fs) return;
-  unPh = api.onSnapshot(api.query(api.collection(fs, 'photos'), api.where('w', '==', id)), s => {
+  unPh = api.onSnapshot(api.query(api.collection(fs, 'photos'), kin(id).length ? api.where('w', 'in', [id, ...kin(id)].slice(0, 10)) : api.where('w', '==', id)), s => {
     ph = s.docs.map(d => { const x = d.data() || {}; if (!validImg(x.img) || !P[x.who]) return null;
       const ok = typeof x.lat === 'number' && typeof x.lng === 'number' && Math.abs(x.lat) <= 90 && Math.abs(x.lng) <= 180;
       return { id: d.id, w: id, who: x.who, img: x.img, t: typeof x.t === 'number' ? x.t : 0, tk: typeof x.tk === 'number' ? x.tk : null,
@@ -1931,7 +1944,7 @@ async function pasteImg(fn) {
 /* ---------- área personal ---------- */
 // Solo oculta el panel de fotos: no es una protección real (la app es pública).
 const ADM_HASH = '801e3b4f8b2e5111e34033b2787126404105433a8dd86e5b93cb71ebdefb9471';
-const adm = { tab: 'bodegas', q: '', target: null };
+const adm = { tab: 'bodegas', q: '', target: null, rm: null, dup: false, dq: '' };
 const isAdm = () => store.get('vino.adm') === ADM_HASH;
 async function sha(t) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('') }
 $('#admbtn').addEventListener('click', () => { if (isAdm()) openAdm(); else { $('#loginf').reset(); $('#lerr').textContent = ''; $('#login').showModal(); setTimeout(() => $('#lu').focus(), 50) } });
@@ -1943,13 +1956,40 @@ $('#loginf').addEventListener('submit', async e => {
 });
 function openAdm() { $('#adm').showModal(); admRender() }
 $('#admout').addEventListener('click', () => { localStorage.removeItem('vino.adm'); $('#adm').close(); toast('Has salido del área personal') });
-$('#admseg').addEventListener('click', e => { const b = e.target.closest('[data-at]'); if (!b) return; adm.tab = b.dataset.at; adm.q = ''; $('#admq').value = ''; admRender(); $('#admlist').scrollTop = 0 });
+$('#admseg').addEventListener('click', e => { const b = e.target.closest('[data-at]'); if (!b) return; adm.tab = b.dataset.at; adm.q = ''; adm.rm = null; $('#admq').value = ''; admRender(); $('#admlist').scrollTop = 0 });
 let aqt; $('#admq').addEventListener('input', e => { clearTimeout(aqt); aqt = setTimeout(() => { adm.q = e.target.value; admRender() }, 120) });
 const gq = q => 'https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(q);
-const actBtns = (kind, key, has, q) => `<a class="ic sm" href="${esc(gq(q))}" target="_blank" rel="noopener">${IC.search}<span>Buscar</span></a><button class="ic sm" data-act="paste" data-k="${kind}" data-v="${esc(key)}">${IC.paste}<span>Pegar</span></button><button class="ic sm" data-act="up" data-k="${kind}" data-v="${esc(key)}">${IC.cam}<span>Subir</span></button>${has ? `<button class="ic sm" data-act="del" data-k="${kind}" data-v="${esc(key)}">${IC.del}<span>Quitar</span></button>` : ''}`;
+const actBtns = (kind, key, has, q) => `<a class="ic sm" href="${esc(gq(q))}" target="_blank" rel="noopener">${IC.search}<span>Buscar</span></a><button class="ic sm" data-act="paste" data-k="${kind}" data-v="${esc(key)}">${IC.paste}<span>Pegar</span></button><button class="ic sm" data-act="up" data-k="${kind}" data-v="${esc(key)}">${IC.cam}<span>Subir</span></button>${has ? `<button class="ic sm" data-act="del" data-k="${kind}" data-v="${esc(key)}">${IC.del}<span>Quitar foto</span></button>` : ''}`;
+// ---- quitar vinos: uno que ya no existe se quita; uno repetido se junta con el bueno. Todo se puede recuperar ----
+const admW = id => base.concat(custom).find(w => w.id === id);
+function admHas(id) {
+  const o = []; for (const k of ['hernan', 'baron']) { const r = rt(id, k); if (r) o.push(`nota de ${P[k]} (${num(r.s)})`) }
+  const n = casaN(id); if (n) o.push(n === 1 ? '1 botella en casa' : n + ' botellas en casa');
+  if (PAS.some(x => x.w === id)) o.push('sello en el pasaporte'); return o.join(', ');
+}
+function admDups(w) {
+  const q = norm(adm.dq).trim().split(/\s+/).filter(Boolean), l = all().filter(x => x.id !== w.id && (q.length ? q.every(t => norm(x.n + ' ' + x.b + ' ' + x.r).includes(t)) : x.b === w.b)).sort((a, b) => (b.b === w.b) - (a.b === w.b) || a.n.localeCompare(b.n, 'es'));
+  return l.slice(0, 30).map(x => `<button type="button" class="adup" data-act="join" data-v="${esc(x.id)}">${pic(x, 'xs')}<span><b>${esc(x.n)}</b><small>${esc(x.b)} · ${esc(x.r)}</small></span></button>`).join('') || `<p class="ahelp">${q.length ? 'No hay ningún vino con ese nombre.' : 'No hay más vinos de esta bodega: búscalo por su nombre.'}</p>`;
+}
+function admPanel(w) {
+  const has = admHas(w.id);
+  if (adm.dup) return `<div class="armp"><p><b>${esc(w.n)}</b> está repetido. ¿Cuál es el bueno, el que se queda?</p><input type="search" id="armq" placeholder="Buscar otro vino" autocomplete="off" aria-label="Buscar el vino que se queda" value="${esc(adm.dq)}"><div id="armd">${admDups(w)}</div><button type="button" class="ghost" data-act="rmno">Cancelar</button></div>`;
+  return `<div class="armp"><p>¿Por qué quitas <b>${esc(w.n)}</b>?${has ? ` Tiene ${esc(has)}.` : ''}</p>
+    <button type="button" class="aopt" data-act="rmyes" data-v="${esc(w.id)}"><b>Ya no existe o no lo queremos</b><small>Desaparece de la lista para los dos${has ? '. Lo que tiene guardado deja de verse, pero no se borra' : ''}</small></button>
+    <button type="button" class="aopt" data-act="rmdup"><b>Está repetido</b><small>Se junta con el bueno: notas, botellas y fotos pasan a ese</small></button>
+    <button type="button" class="ghost" data-act="rmno">Cancelar</button></div>`;
+}
+function admGone(id, to) {
+  if (!fs || !me) { toast('Falta conectar la base de datos'); return }
+  const w = admW(id); if (!w || (to && (to === id || !byId(to)))) return;
+  adm.rm = null; adm.dup = false; adm.dq = '';
+  api.setDoc(api.doc(fs, 'wines', '~' + id), { n: w.n.slice(0, 120), b: to || '', r: QUIT, c: w.c, by: me, t: Date.now() }).catch(fail);
+  toast(to ? `Juntado con ${byId(to).n}` : 'Vino quitado. Puedes recuperarlo en «Quitados»');
+}
 function admRender() {
-  if (!$('#adm').open) return;
+  if (!$('#adm').open || document.activeElement?.id === 'armq') return;
   document.querySelectorAll('#admseg [data-at]').forEach(b => b.setAttribute('aria-selected', b.dataset.at === adm.tab));
+  $('#admhelp').hidden = adm.tab === 'quitados'; { const b = document.querySelector('#admseg [data-at=quitados]'); if (b) b.textContent = 'Quitados' + (GONE.size ? ` (${GONE.size})` : '') }
   $('#admq').placeholder = adm.tab === 'bodegas' ? 'Buscar bodega' : 'Buscar vino o bodega';
   const q = norm(adm.q).trim().split(/\s+/).filter(Boolean), ok = t => q.every(x => norm(t).includes(x));
   let h = '';
@@ -1959,16 +1999,27 @@ function admRender() {
     const done = [...m.keys()].filter(b => BG[bslug(b)] || BG0[bslug(b)]).length;
     $('#adminfo').textContent = `${done} de ${m.size} bodegas con foto. Pega la foto una vez y sale de fondo en todos sus vinos.`;
     h = l.map(b => { const u = BG[bslug(b)] || BG0[bslug(b)]; return `<div class="arow"><div class="athumb bg">${u ? `<img src="${u}" alt="" loading="lazy">` : ''}</div><div class="atx"><b>${esc(b)}</b><small>${m.get(b)} ${m.get(b) === 1 ? 'vino' : 'vinos'}${u ? '' : ' · sin foto'}</small><div class="aact">${actBtns('b', b, !!BG[bslug(b)], 'bodega ' + b)}</div></div></div>` }).join('');
+  } else if (adm.tab === 'quitados') {
+    const l = [...GONE].map(([id, x]) => ({ id, ...x, w: admW(id) })).filter(x => ok(x.n + ' ' + (x.w?.b || ''))).sort((a, b) => b.t - a.t);
+    $('#adminfo').textContent = GONE.size ? 'Los vinos que habéis quitado. Al recuperar uno vuelve con todo lo que tenía.' : 'Aquí salen los vinos que quitéis, por si os arrepentís.';
+    h = l.map(x => `<div class="arow"><div class="atx"><b>${esc(x.n)}</b><small>${esc(x.w ? x.w.b + ' · ' + x.w.r : 'Ya no está en el catálogo')}</small><small>${x.to ? 'Juntado con ' + esc(admW(x.to)?.n || 'otro vino') : 'Quitado'}${P[x.by] ? ' por ' + P[x.by] : ''}${x.t ? ' el ' + day(x.t) : ''}</small><div class="aact"><button class="ic sm" data-act="back" data-v="${esc(x.id)}"><span>Recuperar</span></button></div></div></div>`).join('') || (GONE.size ? '' : '<p class="empty">No habéis quitado ningún vino.</p>');
   } else {
     const l = all().filter(w => ok(w.n + ' ' + w.b + ' ' + w.r)).sort((a, b) => a.b.localeCompare(b.b, 'es') || a.n.localeCompare(b.n, 'es'));
     const done = all().filter(w => TH[w.id]).length;
     $('#adminfo').textContent = `${done} de ${all().length} vinos con foto de botella.` + (l.length > 80 ? ` Mostrando 80 de ${l.length}: usa el buscador.` : '');
-    h = l.slice(0, 80).map(w => `<div class="arow"><div class="athumb">${pic(w, 'xs')}</div><div class="atx"><b>${esc(w.n)}</b><small>${esc(w.b)} · ${esc(w.r)}</small><div class="aact">${actBtns('w', w.id, !!TH[w.id], w.n + (norm(w.n).includes(norm(w.b)) ? '' : ' ' + w.b) + ' botella vino')}</div></div></div>`).join('');
+    h = l.slice(0, 80).map(w => `<div class="arow"><div class="athumb">${pic(w, 'xs')}</div><div class="atx"><b>${esc(w.n)}</b><small>${esc(w.b)} · ${esc(w.r)}</small><div class="aact">${actBtns('w', w.id, !!TH[w.id], w.n + (norm(w.n).includes(norm(w.b)) ? '' : ' ' + w.b) + ' botella vino')}<button class="ic sm" data-act="rm" data-v="${esc(w.id)}" aria-expanded="${adm.rm === w.id}">${IC.del}<span>Eliminar vino</span></button></div>${adm.rm === w.id ? admPanel(w) : ''}</div></div>`).join('');
   }
   $('#admlist').innerHTML = h || '<p class="empty">No hay resultados.</p>';
 }
 $('#admlist').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
+  const ac = b.dataset.act;
+  if (ac === 'rm') { adm.rm = adm.rm === b.dataset.v ? null : b.dataset.v; adm.dup = false; adm.dq = ''; admRender(); document.querySelector('.armp')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return }
+  if (ac === 'rmno') { adm.rm = null; document.activeElement?.blur(); admRender(); return }
+  if (ac === 'rmdup') { adm.dup = true; adm.dq = ''; admRender(); return }
+  if (ac === 'rmyes') { admGone(b.dataset.v); admRender(); return }
+  if (ac === 'join') { document.activeElement?.blur(); admGone(adm.rm, b.dataset.v); admRender(); return }
+  if (ac === 'back') { if (fs) { api.deleteDoc(api.doc(fs, 'wines', '~' + b.dataset.v)).catch(fail); toast('Vino recuperado') } return }
   const k = b.dataset.k, v = b.dataset.v, set = f => k === 'b' ? bodegaPhoto(f, v) : bottlePhoto(f, v);
   if (b.dataset.act === 'paste') pasteImg(set);
   else if (b.dataset.act === 'up') { adm.target = set; $('#admf').click() }
@@ -1978,6 +2029,7 @@ $('#admlist').addEventListener('click', e => {
     admRender();
   }
 });
+$('#admlist').addEventListener('input', e => { if (e.target.id !== 'armq') return; adm.dq = e.target.value; const w = byId(adm.rm); if (w) $('#armd').innerHTML = admDups(w) });
 $('#admf').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f && adm.target) adm.target(f) });
 
 // ---- Botella en 3D en la ficha: la foto envuelve un cuerpo redondo. Al girar, la etiqueta se mueve por el cristal y los brillos se quedan quietos ----
@@ -2189,7 +2241,7 @@ function save() {
 }
 function unrate() {
   if (!fs) return;
-  api.deleteDoc(rref(st.open, me)).catch(fail);
+  api.deleteDoc(rref(st.open, me)).catch(fail); kinDel('ratings', st.open, x => `${x}__${me}`);
   toast('Nota quitada'); $('#sheet').close();
 }
 function removeWine() {
@@ -2262,6 +2314,10 @@ async function connect() {
 function listen() {
   if (fs) return;
   fs = fdb;
+  // si se quita o se junta un vino, las listas se vuelven a leer (sin pedir nada otra vez) para que sus datos vayan donde toca
+  const redo = [], snap = (q, ...a) => { const i = typeof a[0] === 'function' ? 0 : 1, f = a[i]; let last; redo.push(() => last && f(last)); a[i] = s => { last = s; f(s) }; return api.onSnapshot(q, ...a) };
+  // un dato por persona y vino: el del vino que se queda manda sobre el del juntado
+  const uno = (l, k, sum) => { const m = new Map(); for (const x of l.sort((a, b) => (a.al ? 1 : 0) - (b.al ? 1 : 0))) { const o = m.get(k(x)); if (!o) m.set(k(x), x); else if (sum) o.n = Math.min(999, o.n + x.n) } return [...m.values()] };
   let timer = setTimeout(() => { if (dbState === 'wait') setLive('off') }, 10000);
   const live = meta => {
     pending = meta.hasPendingWrites;
@@ -2271,7 +2327,7 @@ function listen() {
   };
   // Vinos quitados del catálogo por estar repetidos: sus notas y datos pasan al que se queda
   
-  api.onSnapshot(api.collection(fs, 'ratings'), { includeMetadataChanges: true }, s => {
+  snap(api.collection(fs, 'ratings'), { includeMetadataChanges: true }, s => {
     const n = {};
     s.docs.forEach(d => {
       const x = d.data() || {};
@@ -2282,10 +2338,14 @@ function listen() {
     const igual = JSON.stringify(n) === JSON.stringify(R); R = n; live(s.metadata); if (!igual) scheduleRefresh();
   }, e => { console.error(e); clearTimeout(timer); setLive('err') });
   api.onSnapshot(api.collection(fs, 'wines'), s => {
-    custom = s.docs.map(d => { const x = d.data() || {}; return typeof x.n === 'string' && typeof x.b === 'string' ? { id: d.id, n: x.n, b: x.b, r: typeof x.r === 'string' ? x.r : 'Otra', c: COL[x.c] ? x.c : 'T', u: 1 } : null }).filter(Boolean);
+    const g = new Map(); custom = [];
+    for (const d of s.docs) { const x = d.data() || {}; if (typeof x.n !== 'string' || typeof x.b !== 'string') continue;
+      if (x.r === QUIT) { if (d.id[0] === '~') g.set(d.id.slice(1), { n: x.n, to: x.b, by: x.by || '', t: typeof x.t === 'number' ? x.t : 0 }) }
+      else custom.push({ id: d.id, n: x.n, b: x.b, r: typeof x.r === 'string' ? x.r : 'Otra', c: COL[x.c] ? x.c : 'T', u: 1 }) }
+    if (!(s.metadata?.fromCache && !s.docs.length) && setGone(g)) { for (const f of redo) f(); admRender() }
     scheduleRefresh();
   }, e => console.error(e));
-  api.onSnapshot(api.collection(fs, 'thumbs'), s => {
+  snap(api.collection(fs, 'thumbs'), s => {
     const m = {}, mm = {};
     s.docs.forEach(d => { const x = d.data() || {}; if (validImg(x.img) && !(ALIAS[d.id] && m[ali(d.id)])) { m[ali(d.id)] = x.img; mm[ali(d.id)] = { p: typeof x.p === 'string' ? x.p : '', manual: !!x.manual, mask: validImg(x.mask) ? x.mask : null } } });
     TH = m; THm = mm;
@@ -2297,24 +2357,24 @@ function listen() {
     BG = m; admRender(); const w = st.open && byId(st.open), h = $('#hero');
     if (w && h && bgOf(w) !== ($('#bgimg')?.dataset.src || '')) openSheet(w.id, st.draft);
   }, e => console.error(e));
-  api.onSnapshot(api.collection(fs, 'perfiles'), s => {
+  snap(api.collection(fs, 'perfiles'), s => {
     const m = {}, okN = v => typeof v === 'number' && v >= 0 && v <= 100;
     s.docs.forEach(d => { const x = d.data() || {}; if (okN(x.cuerpo) && okN(x.dulce) && okN(x.acidez) && !(ALIAS[d.id] && m[ali(d.id)])) m[ali(d.id)] = { cuerpo: x.cuerpo, tanino: okN(x.tanino) ? x.tanino : null, dulce: x.dulce, acidez: x.acidez, notas: Array.isArray(x.notas) ? x.notas.filter(t => typeof t === 'string').slice(0, 12) : [], src: x.src === 'ia' ? 'ia' : 'mano', who: P[x.who] ? x.who : '', t: typeof x.t === 'number' ? x.t : 0 } });
     PF = m; scheduleRefresh();
   }, e => console.error(e));
-  api.onSnapshot(api.collection(fs, 'pendientes'), s => {
-    PEN = s.docs.map(d => { const x = d.data() || {}; return (x.k === 'v' || x.k === 'b') && typeof x.ref === 'string' && x.ref && P[x.who]
-      ? { id: d.id, k: x.k, ref: x.k === 'v' ? ali(x.ref) : x.ref, who: x.who, nota: typeof x.nota === 'string' ? x.nota : '', t: typeof x.t === 'number' ? x.t : 0, hecho: typeof x.hecho === 'number' ? x.hecho : null } : null }).filter(Boolean);
+  snap(api.collection(fs, 'pendientes'), s => {
+    PEN = uno(s.docs.map(d => { const x = d.data() || {}; return (x.k === 'v' || x.k === 'b') && typeof x.ref === 'string' && x.ref && P[x.who]
+      ? { id: d.id, k: x.k, ref: x.k === 'v' ? ali(x.ref) : x.ref, who: x.who, nota: typeof x.nota === 'string' ? x.nota : '', t: typeof x.t === 'number' ? x.t : 0, hecho: typeof x.hecho === 'number' ? x.hecho : null, al: x.k === 'v' && ali(x.ref) !== x.ref } : null }).filter(x => x && !(x.k === 'v' && GONE.has(x.ref))), x => x.k + x.who + x.ref);
     refreshPen();
   }, e => console.error(e));
-  api.onSnapshot(api.collection(fs, 'casa'), s => {
-    CASA = s.docs.map(d => { const x = d.data() || {}; return typeof x.w === 'string' && P[x.who] && typeof x.n === 'number' && x.n > 0 ? { w: ali(x.w), who: x.who, n: Math.min(999, Math.round(x.n)), y: typeof x.y === 'string' ? x.y : '', nota: typeof x.nota === 'string' ? x.nota : '', t: typeof x.t === 'number' ? x.t : 0 } : null }).filter(Boolean);
+  snap(api.collection(fs, 'casa'), s => {
+    CASA = uno(s.docs.map(d => { const x = d.data() || {}; return typeof x.w === 'string' && P[x.who] && typeof x.n === 'number' && x.n > 0 ? { w: ali(x.w), who: x.who, n: Math.min(999, Math.round(x.n)), y: typeof x.y === 'string' ? x.y : '', nota: typeof x.nota === 'string' ? x.nota : '', t: typeof x.t === 'number' ? x.t : 0, al: ali(x.w) !== x.w } : null }).filter(Boolean), x => x.who + x.w, true);
     refreshCasa();
   }, () => { });
-  api.onSnapshot(api.collection(fs, 'pasaporte'), s => {
-    PAS = s.docs.map(d => { const x = d.data() || {}; if (typeof x.w !== 'string' || !P[x.who] || !Array.isArray(x.s)) return null;
+  snap(api.collection(fs, 'pasaporte'), s => {
+    PAS = uno(s.docs.map(d => { const x = d.data() || {}; if (typeof x.w !== 'string' || !P[x.who] || !Array.isArray(x.s)) return null;
       const st2 = x.s.filter(z => z && typeof z === 'object').map(z => ({ y: typeof z.y === 'string' ? z.y.slice(0, 10) : '', v: [1, 2, 3].includes(z.v) ? z.v : 2, d: typeof z.d === 'string' ? z.d.slice(0, 40) : '', n: typeof z.n === 'string' ? z.n.slice(0, 140) : '', t: typeof z.t === 'number' ? z.t : 0 })).slice(0, 30);
-      return st2.length ? { w: ali(x.w), who: x.who, s: st2, t: typeof x.t === 'number' ? x.t : 0 } : null }).filter(Boolean);
+      return st2.length ? { w: ali(x.w), who: x.who, s: st2, t: typeof x.t === 'number' ? x.t : 0, al: ali(x.w) !== x.w } : null }).filter(Boolean), x => x.who + x.w);
     // lo que ya está en Firebase también queda copiado en el móvil
     if (me && !s.metadata?.fromCache && !s.metadata?.hasPendingWrites) { const b = pasBk(), on = new Set();
       for (const x of PAS) if (x.who === me) { on.add(x.w); b[x.w] = { s: x.s, ok: 1 } }
@@ -2326,12 +2386,12 @@ function listen() {
     const m = {}; s.docs.forEach(d => { const x = d.data() || {}; try { const j = JSON.parse(typeof x.j === 'string' ? x.j : 'null'); if (j?.info && typeof j.info === 'object') m[d.id] = j } catch { } });
     BI = m; if (st.tab === 'planes') renderPlan(); if (bodOpen && $('#bod').open) renderBodInfo();
   }, () => { });
-  api.onSnapshot(api.collection(fs, 'sitios'), s => {
+  snap(api.collection(fs, 'sitios'), s => {
     const pn = v => typeof v === 'number' && v >= 0 && v < 100000 ? v : null;
     SITES = s.docs.map(d => { const x = d.data() || {}; return typeof x.w === 'string' && typeof x.lugar === 'string' && x.lugar ? { id: d.id, w: ali(x.w), lugar: x.lugar, zona: typeof x.zona === 'string' ? x.zona : '', copa: !!x.copa, botella: !!x.botella, pc: pn(x.pc), pb: pn(x.pb), lat: typeof x.lat === 'number' ? x.lat : null, lng: typeof x.lng === 'number' ? x.lng : null, pid: typeof x.pid === 'string' ? x.pid : '', dir: typeof x.dir === 'string' ? x.dir : '', url: typeof x.url === 'string' && MAPS_OK.test(x.url) ? x.url : '', who: x.who, t: typeof x.t === 'number' ? x.t : 0 } : null }).filter(Boolean);
     scheduleRefresh();
   }, e => console.error(e));
-  api.onSnapshot(api.collection(fs, 'prices'), s => {
+  snap(api.collection(fs, 'prices'), s => {
     const m = {}, ok = v => v === null || (typeof v === 'number' && v >= 0 && v < 100000);
     s.docs.forEach(d => { const x = d.data() || {}; if (ok(x.copa ?? null) && ok(x.botella ?? null) && !(ALIAS[d.id] && m[ali(d.id)])) m[ali(d.id)] = { copa: x.copa ?? null, botella: x.botella ?? null, by: P[x.by] ? x.by : '', t: typeof x.t === 'number' ? x.t : 0 } });
     PR = m; scheduleRefresh(); fillPrice();
@@ -2369,7 +2429,7 @@ const casaOf = (id, who) => CASA.find(x => x.w === id && x.who === who) || null;
 const casaN = (id, who) => who ? casaOf(id, who)?.n || 0 : CASA.filter(x => x.w === id).reduce((a, x) => a + x.n, 0);
 function casaSet(id, n, extra) {
   if (!fs || !me) { toast('Primero inicia sesión'); return }
-  n = Math.max(0, Math.min(999, Math.round(n))); const did = me + '__' + id, old = casaOf(id, me);
+  n = Math.max(0, Math.min(999, Math.round(n))); const did = me + '__' + id, old = casaOf(id, me); kinDel('casa', id, x => me + '__' + x);
   if (!n) {
     CASA = CASA.filter(x => !(x.w === id && x.who === me)); refreshCasa();
     api.deleteDoc(api.doc(fs, 'casa', did)).catch(fail); return;
@@ -2487,7 +2547,7 @@ function pasSave(id, l) {
   if (!fs || !me) { toast('Primero inicia sesión'); return }
   const did = me + '__' + id; l = l.slice(-30); pasBkSet(id, l);
   PAS = PAS.filter(x => !(x.w === id && x.who === me));
-  if (!l.length) { refreshPas(); api.deleteDoc(api.doc(fs, 'pasaporte', did)).catch(fail); return }
+  if (!l.length) { refreshPas(); api.deleteDoc(api.doc(fs, 'pasaporte', did)).catch(fail); kinDel('pasaporte', id, x => me + '__' + x); return }
   const d = { w: id, who: me, s: l, t: Date.now() }; PAS.push(d); refreshPas(); pasUp(did, d);
 }
 function refreshPas() {

@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="v77">
+<meta name="app-version" content="v78">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>La Cava</title>
 <meta name="description" content="La cata de Hernán y Baron: puntúa vinos españoles: tintos, blancos y rosados.">
@@ -1720,6 +1720,17 @@ main{max-width:none;margin:0 var(--mx) 0 calc(var(--sw) + var(--mx));padding:0 v
 @keyframes fadein{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){#sheet .stage>#shpic.gl,#sheet #shpic .b3d{animation:none}}
 input,select,textarea{touch-action:manipulation}input[type=range]{touch-action:auto}
+.admin .rkseg{grid-template-columns:repeat(3,1fr)}
+.atx{min-width:0}
+.armp{margin-top:12px;padding:12px;border-radius:14px;background:var(--sunk);display:grid;gap:8px}
+.armp>p{margin:0;font-size:14px;line-height:1.4}
+.armp input{width:100%}
+.armp p b{display:inline;font-family:inherit;font-size:inherit;font-weight:600}
+#admhelp[hidden]~#admlist{margin-top:12px}
+.aopt,.adup{width:100%;text-align:left;border:1px solid var(--line2);background:var(--surf);color:var(--ink);border-radius:12px;padding:10px 12px;font:inherit;touch-action:manipulation}
+.aopt b{font-family:inherit;font-size:14.5px;font-weight:600}
+.adup{display:flex;align-items:center;gap:10px;padding:8px 10px;margin-bottom:6px}.adup b{font-size:16px}
+#armd{max-height:300px;overflow-y:auto}
 </style>
 </head>
 <body>
@@ -1839,9 +1850,9 @@ input,select,textarea{touch-action:manipulation}input[type=range]{touch-action:a
 </form></dialog>
 <dialog id="adm" class="full" aria-label="Área personal"><div class="sh admin">
   <div class="shh"><div><h2>Área personal</h2><p id="adminfo"></p></div><button type="button" class="x" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
-  <div class="rkseg" id="admseg" role="tablist"><button role="tab" data-at="bodegas">Bodegas</button><button role="tab" data-at="vinos">Vinos</button></div>
+  <div class="rkseg" id="admseg" role="tablist"><button role="tab" data-at="bodegas">Bodegas</button><button role="tab" data-at="vinos">Vinos</button><button role="tab" data-at="quitados">Quitados</button></div>
   <input type="search" id="admq" autocomplete="off" aria-label="Buscar">
-  <p class="ahelp">Toca <b>Buscar</b>, abre la foto en grande en Google, mantenla pulsada y toca <b>Copiar</b>. Vuelve aquí y toca <b>Pegar</b>.</p>
+  <p class="ahelp" id="admhelp">Toca <b>Buscar</b>, abre la foto en grande en Google, mantenla pulsada y toca <b>Copiar</b>. Vuelve aquí y toca <b>Pegar</b>.</p>
   <input type="file" id="admf" class="vh" accept="image/*" tabindex="-1" aria-hidden="true">
   <div id="admlist"></div>
   <button class="rmw" id="admout" type="button">Cerrar sesión</button>
