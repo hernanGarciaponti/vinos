@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="v91">
+<meta name="app-version" content="v92">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>La Cava</title>
 <meta name="description" content="La cata de Hernán y Baron: puntúa vinos españoles: tintos, blancos y rosados.">
@@ -1913,6 +1913,12 @@ button img,.grp img{pointer-events:none;-webkit-user-drag:none}
 #sheet .hero.has-bg>.bgph img#bgimg{object-position:50% 24%}
 }
 @media (min-width:1000px){#sheet{overflow-x:hidden}}
+/* v92: cabecera de cine en el ordenador para las fotos de bodega pequeñas */
+@media (min-width:1000px){
+#sheet #sheetIn>.hero.has-bg>.bgph.cine{background:radial-gradient(58% 95% at 17% 62%,#3a0f1b,rgba(35,8,15,.55) 55%,transparent),linear-gradient(180deg,#16080c,var(--cineb,#0b0708))}
+#sheet .hero.has-bg>.bgph.cine img#bgimg{left:auto;right:0;-webkit-mask:linear-gradient(90deg,transparent,rgba(0,0,0,.06) 8%,rgba(0,0,0,.24) 18%,rgba(0,0,0,.55) 30%,rgba(0,0,0,.84) 43%,#000 56%),linear-gradient(#000 66%,rgba(0,0,0,.6) 84%,transparent);-webkit-mask-composite:source-in;mask:linear-gradient(90deg,transparent,rgba(0,0,0,.06) 8%,rgba(0,0,0,.24) 18%,rgba(0,0,0,.55) 30%,rgba(0,0,0,.84) 43%,#000 56%),linear-gradient(#000 66%,rgba(0,0,0,.6) 84%,transparent);mask-composite:intersect}
+#sheet .hero.has-bg>.bgph.cine::after{background:linear-gradient(180deg,transparent 55%,rgba(11,7,8,.45))}
+}
 </style>
 </head>
 <body>

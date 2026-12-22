@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v91';
+const APPV = 'v92';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -2243,7 +2243,7 @@ function b3dLight(o) {
   const f = new Uint8Array(H * 4); for (let j = 0; j < H; j++) { for (let c = 0; c < 3; c++) f[j * 4 + c] = F2[j * 3 + c]; f[j * 4 + 3] = 255 }
   return { F: f, L: out, N };
 }
-// La foto de la bodega, en el ordenador, ocupa todo el ancho. Si es más pequeña que la pantalla, el navegador la estira tal cual y se ven los
+// La foto de la bodega, en el ordenador, si hay que ampliarla, el navegador la estira tal cual y se ven los
 // cuadritos de la compresión: aquí se limpian primero, se amplía por pasos con suavidad y se recupera un poco de definición
 const HDB = new Map();
 function bgHD(im, W, H) {
@@ -2265,14 +2265,16 @@ function bgHD(im, W, H) {
   const D = 2 * rd + 1, cl = (v, m) => v < 0 ? 0 : v > m ? m : v;
   for (let y = 0; y < zh; y++) { let m = 0, o = y * zw; for (let n = -rd; n <= rd; n++) m += L[o + cl(n, zw - 1)]; for (let n = 0; n < zw; n++) { M[o + n] = m / D; m += L[o + cl(n + rd + 1, zw - 1)] - L[o + cl(n - rd, zw - 1)] } }
   for (let X = 0; X < zw; X++) { let m = 0; for (let n = -rd; n <= rd; n++) m += M[cl(n, zh - 1) * zw + X]; for (let n = 0; n < zh; n++) { V[n * zw + X] = m / D; m += M[cl(n + rd + 1, zh - 1) * zw + X] - M[cl(n - rd, zh - 1) * zw + X] } }
-  for (let n = 0; n < L.length; n++) { const g = (Math.random() + Math.random() - 1) * 5, d = Math.max(-20, Math.min(20, (L[n] - V[n]) * .85)) + g; a[n * 4] += d; a[n * 4 + 1] += d; a[n * 4 + 2] += d } // y un grano muy fino, como el de una foto
+  for (let n = 0; n < L.length; n++) { const d = Math.max(-12, Math.min(12, (L[n] - V[n]) * .4)); a[n * 4] += d; a[n * 4 + 1] += d; a[n * 4 + 2] += d }
   zx.putImageData(J, 0, 0); return z;
 }
 function bgFit() {
   const e = $('#bgimg'), p = e?.parentElement; if (!e || !p.clientWidth) return;
   if (!e.complete || !e.naturalWidth) { e.addEventListener('load', bgFit, { once: true }); return }
-  e.classList.add('fit');
-  const src = e.dataset.src, d = Math.min(2, devicePixelRatio || 1), W = Math.min(2560, Math.round(p.clientWidth * 1.05 * d)), H = Math.round(p.clientHeight * 1.05 * d);
+  // foto pequeña: a la derecha y casi a su tamaño, fundida en el fondo oscuro (.cine). Foto grande: a todo el ancho
+  const pw = p.clientWidth, nw = Number(e.dataset.nw ||= e.naturalWidth), nh = Number(e.dataset.nh ||= e.naturalHeight), fw = DESK.matches ? Math.min(pw, Math.max(pw * .5, p.clientHeight * nw / nh, nw * 1.2)) : pw, cine = fw < pw * .86;
+  p.classList.toggle('cine', cine); e.style.width = cine ? Math.round(fw) + 'px' : ''; e.classList.add('fit');
+  const src = e.dataset.src, d = Math.min(2, devicePixelRatio || 1), W = Math.min(2560, Math.round((cine ? fw : pw) * 1.05 * d)), H = Math.round(p.clientHeight * 1.05 * d);
   if (!DESK.matches || e.dataset.hd || Math.max(W / e.naturalWidth, H / e.naturalHeight) < 1.12) return;
   e.dataset.hd = 1; const key = src.length + src.slice(-60), put = async u => { const i = new Image(); i.src = u; await i.decode(); if ($('#bgimg') === e) e.src = u };
   if (HDB.has(key)) { put(HDB.get(key)).catch(() => { }); return }
