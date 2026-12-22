@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v90';
+const APPV = 'v91';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -2243,19 +2243,46 @@ function b3dLight(o) {
   const f = new Uint8Array(H * 4); for (let j = 0; j < H; j++) { for (let c = 0; c < 3; c++) f[j * 4 + c] = F2[j * 3 + c]; f[j * 4 + 3] = 255 }
   return { F: f, L: out, N };
 }
-// La foto de la bodega, en el ordenador: si es pequeña no se estira a todo el ancho (se vería a cuadritos). Sale nítida a la derecha y
-// el resto se llena con ella misma desenfocada, como el fondo de una foto de estudio
-function bgFit() {
-  const e = $('#bgimg'), p = e?.parentElement; if (!e) return;
-  if (!p.clientWidth) return;
-  if (!e.complete || !e.naturalWidth) { e.addEventListener('load', bgFit, { once: true }); return }
-  p.querySelector('.bgbl')?.remove(); e.classList.remove('part'); e.style.width = '';
-  const W = p.clientWidth, H = p.clientHeight, w = e.naturalWidth, h = e.naturalHeight, d = Math.min(2, devicePixelRatio || 1);
-  if (DESK.matches && W && H && Math.max(W / w, H / h) * d > 1.3) {
-    const pw = Math.round(Math.max(w * H / h, w * 1.25 / d));
-    if (pw < W * .92) { const b = new Image(); b.className = 'bgbl'; b.alt = ''; b.src = e.src; p.prepend(b); e.classList.add('part'); e.style.width = pw + 'px' }
+// La foto de la bodega, en el ordenador, ocupa todo el ancho. Si es más pequeña que la pantalla, el navegador la estira tal cual y se ven los
+// cuadritos de la compresión: aquí se limpian primero, se amplía por pasos con suavidad y se recupera un poco de definición
+const HDB = new Map();
+function bgHD(im, W, H) {
+  const w = im.width, h = im.height, c = canvas(w, h), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
+  const I = x.getImageData(0, 0, w, h), p = I.data, q = new Uint8ClampedArray(p), T = new Float32Array(766);
+  for (let i = 0; i < 766; i++) T[i] = Math.exp(-i * i / 420); // solo mezcla puntos parecidos: borra cuadritos y respeta los bordes
+  const O = []; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (dx * dx + dy * dy < 6) O.push([(dy * w + dx) * 4, Math.exp(-(dx * dx + dy * dy) / 3.4)]);
+  for (let y = 2; y < h - 2; y++) for (let X = 2; X < w - 2; X++) {
+    const k = (y * w + X) * 4, r = q[k], g = q[k + 1], b = q[k + 2]; let R = 0, G = 0, B = 0, S = 0;
+    for (const [o, s] of O) { const n = k + o, t = s * T[Math.abs(q[n] - r) + Math.abs(q[n + 1] - g) + Math.abs(q[n + 2] - b)]; R += q[n] * t; G += q[n + 1] * t; B += q[n + 2] * t; S += t }
+    p[k] = r * .25 + R / S * .75; p[k + 1] = g * .25 + G / S * .75; p[k + 2] = b * .25 + B / S * .75;
   }
+  x.putImageData(I, 0, 0);
+  const K = Math.max(W / w, H / h); let z = c, f = 1;
+  while (f < K) { f = Math.min(K, f * 1.5); const n = canvas(Math.round(w * f), Math.round(h * f)), y = n.getContext('2d', { willReadFrequently: true }); y.imageSmoothingQuality = 'high'; y.drawImage(z, 0, 0, n.width, n.height); z = n }
+  // definición: máscara de enfoque suave y con tope, para que no salgan halos
+  const zw = z.width, zh = z.height, zx = z.getContext('2d', { willReadFrequently: true }), J = zx.getImageData(0, 0, zw, zh), a = J.data, rd = Math.max(1, Math.round(K)), L = new Float32Array(zw * zh), M = new Float32Array(zw * zh), V = new Float32Array(zw * zh);
+  for (let n = 0; n < L.length; n++) L[n] = a[n * 4] * .3 + a[n * 4 + 1] * .59 + a[n * 4 + 2] * .11;
+  const D = 2 * rd + 1, cl = (v, m) => v < 0 ? 0 : v > m ? m : v;
+  for (let y = 0; y < zh; y++) { let m = 0, o = y * zw; for (let n = -rd; n <= rd; n++) m += L[o + cl(n, zw - 1)]; for (let n = 0; n < zw; n++) { M[o + n] = m / D; m += L[o + cl(n + rd + 1, zw - 1)] - L[o + cl(n - rd, zw - 1)] } }
+  for (let X = 0; X < zw; X++) { let m = 0; for (let n = -rd; n <= rd; n++) m += M[cl(n, zh - 1) * zw + X]; for (let n = 0; n < zh; n++) { V[n * zw + X] = m / D; m += M[cl(n + rd + 1, zh - 1) * zw + X] - M[cl(n - rd, zh - 1) * zw + X] } }
+  for (let n = 0; n < L.length; n++) { const g = (Math.random() + Math.random() - 1) * 5, d = Math.max(-20, Math.min(20, (L[n] - V[n]) * .85)) + g; a[n * 4] += d; a[n * 4 + 1] += d; a[n * 4 + 2] += d } // y un grano muy fino, como el de una foto
+  zx.putImageData(J, 0, 0); return z;
+}
+function bgFit() {
+  const e = $('#bgimg'), p = e?.parentElement; if (!e || !p.clientWidth) return;
+  if (!e.complete || !e.naturalWidth) { e.addEventListener('load', bgFit, { once: true }); return }
   e.classList.add('fit');
+  const src = e.dataset.src, d = Math.min(2, devicePixelRatio || 1), W = Math.min(2560, Math.round(p.clientWidth * 1.05 * d)), H = Math.round(p.clientHeight * 1.05 * d);
+  if (!DESK.matches || e.dataset.hd || Math.max(W / e.naturalWidth, H / e.naturalHeight) < 1.12) return;
+  e.dataset.hd = 1; const key = src.length + src.slice(-60), put = async u => { const i = new Image(); i.src = u; await i.decode(); if ($('#bgimg') === e) e.src = u };
+  if (HDB.has(key)) { put(HDB.get(key)).catch(() => { }); return }
+  bgWork(e, W, H).then(b => { const u = URL.createObjectURL(b); HDB.set(key, u); if (HDB.size > 8) { const [k, v] = HDB.entries().next().value; HDB.delete(k); URL.revokeObjectURL(v) } return put(u) }).catch(x => console.info('foto de bodega sin mejorar', x));
+}
+// El cálculo va en segundo plano (otro hilo): la ficha y la botella no se paran. Si el navegador no puede, se queda la foto normal
+async function bgWork(im, W, H) {
+  const bmp = await createImageBitmap(im), src = URL.createObjectURL(new Blob([`const canvas=(w,h)=>new OffscreenCanvas(w,h);${bgHD};onmessage=async e=>{try{const [b,W,H]=e.data;postMessage(await bgHD(b,W,H).convertToBlob({type:'image/jpeg',quality:.93}))}catch(x){postMessage(null)}}`], { type: 'text/javascript' }));
+  const wk = new Worker(src);
+  try { return await new Promise((ok, no) => { wk.onmessage = e => e.data ? ok(e.data) : no('fallo'); wk.onerror = no; setTimeout(no, 15000, 'tarda'); wk.postMessage([bmp, W, H], [bmp]) }) } finally { wk.terminate(); URL.revokeObjectURL(src) }
 }
 const bgRO = new ResizeObserver(() => bgFit()); // al abrirse la ficha y si cambia el tamaño de la ventana
 async function b3dShow() {
