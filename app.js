@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v69';
+const APPV = 'v70';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -1353,15 +1353,21 @@ function fromHash() {
 addEventListener('hashchange', fromHash);
 // El toque en una pestaña cuenta al levantar el dedo, aunque se mueva un pelín o la barra aún se esté deslizando
 // (el iPhone a veces se comía ese primer toque)
-{ const t = $('#tabs'); let s0 = null;
-  const goTab = a => { const h = a.getAttribute('href'); tabTouch = 0; if (location.hash === h || (!location.hash && h === '#' + st.tab)) scrollTo({ top: 0, behavior: 'smooth' }); else { location.hash = h; if ('#' + st.tab !== h) fromHash() } };
-  t?.addEventListener('touchstart', e => { const a = e.target.closest('a'); s0 = a && e.touches.length === 1 ? { a, x: e.touches[0].clientX, y: e.touches[0].clientY, l: t.scrollLeft, t: Date.now() } : null }, { passive: true });
-  t?.addEventListener('touchcancel', () => { s0 = null }, { passive: true });
-  t?.addEventListener('touchend', e => { const o = s0, c = e.changedTouches[0]; s0 = null;
-    if (!o || !c || Date.now() - o.t > 600 || Math.hypot(c.clientX - o.x, c.clientY - o.y) > 12 || Math.abs(t.scrollLeft - o.l) > 12) return;
-    if (e.cancelable) e.preventDefault(); goTab(o.a) }, { passive: false });
-  t?.addEventListener('click', e => { if (e.target.closest('a')) tabTouch = 0 });
+const goTab = a => { const h = a.getAttribute('href'); tabTouch = 0; if (location.hash === h || (!location.hash && h === '#' + st.tab)) scrollTo({ top: 0, behavior: 'smooth' }); else { location.hash = h; if ('#' + st.tab !== h) fromHash() } };
+// go(elemento) al levantar el dedo sobre un sel de la caja t, si no se estaba deslizando
+function onTap(t, sel, go) {
+  let s0 = null; if (!t) return;
+  t.addEventListener('touchstart', e => { const a = e.target.closest(sel); s0 = a && e.touches.length === 1 ? { a, x: e.touches[0].clientX, y: e.touches[0].clientY, l: t.scrollLeft, v: t.scrollTop, t: e.timeStamp } : null }, { passive: true });
+  t.addEventListener('touchcancel', () => { s0 = null }, { passive: true });
+  t.addEventListener('touchend', e => { const o = s0, c = e.changedTouches[0]; s0 = null;
+    if (!o || !c || e.timeStamp - o.t > 700 || Math.hypot(c.clientX - o.x, c.clientY - o.y) > 14 || Math.abs(t.scrollLeft - o.l) > 12 || Math.abs(t.scrollTop - o.v) > 6) return;
+    if (e.cancelable) e.preventDefault(); go(o.a) }, { passive: false });
 }
+onTap($('#tabs'), 'a', goTab);
+$('#tabs')?.addEventListener('click', e => { if (e.target.closest('a')) tabTouch = 0 });
+onTap($('#morepop'), 'a', a => { moreOpen(false); requestAnimationFrame(() => setTimeout(() => goTab(a))) }); // primero se ve cerrar el menú y luego se pinta la sección
+// y los botones de la cabecera y de la barra de abajo
+for (const id of ['#cmpbtn', '#scanbtn', '#addbtn', '#chatbtn']) onTap($(id), 'button', b => b.click());
 let qt; $('#q').addEventListener('input', e => { clearTimeout(qt); qt = setTimeout(() => { st.q = e.target.value; renderList() }, 120) });
 $('#filt').addEventListener('change', e => { st.filt = e.target.value; store.set('vino.filt', st.filt); renderList() });
 $('#sort').addEventListener('change', e => { st.sort = e.target.value; store.set('vino.sort', st.sort); renderList() });
@@ -1957,7 +1963,7 @@ function listen() {
       const w = ali(x.w), o = n[w]?.[x.who]; if (o && w !== x.w) return; // la nota del vino que se queda manda
       (n[w] = n[w] || {})[x.who] = { s: x.s, note: typeof x.note === 'string' ? x.note : '', y: typeof x.y === 'string' ? x.y : '', t: typeof x.t === 'number' ? x.t : 0 };
     });
-    R = n; live(s.metadata); scheduleRefresh();
+    const igual = JSON.stringify(n) === JSON.stringify(R); R = n; live(s.metadata); if (!igual) scheduleRefresh();
   }, e => { console.error(e); clearTimeout(timer); setLive('err') });
   api.onSnapshot(api.collection(fs, 'wines'), s => {
     custom = s.docs.map(d => { const x = d.data() || {}; return typeof x.n === 'string' && typeof x.b === 'string' ? { id: d.id, n: x.n, b: x.b, r: typeof x.r === 'string' ? x.r : 'Otra', c: COL[x.c] ? x.c : 'T', u: 1 } : null }).filter(Boolean);
@@ -2016,7 +2022,20 @@ function listen() {
   addEventListener('online', () => { if (dbState === 'off') setLive('wait'); clearTimeout(timer); timer = setTimeout(() => { if (dbState === 'wait') setLive('off') }, 10000) });
 }
 let rq = 0;
-function scheduleRefresh() { if (!rq) rq = requestAnimationFrame(() => { rq = 0; refresh() }) }
+// Al entrar llegan de Firebase muchas listas seguidas (notas, fotos, precios…). Se juntan en un solo repintado, y nunca con el
+// dedo en la pantalla o el menú abierto: si se cambia lo que estás tocando, el móvil pierde el toque.
+let rqT = 0, rfAt = 0, fing = 0, fingUp = 0;
+addEventListener('touchstart', () => { fing = Date.now() }, { passive: true, capture: true });
+for (const n of ['touchend', 'touchcancel']) addEventListener(n, e => { if (!e.touches.length) { fing = 0; fingUp = Date.now() } }, { passive: true, capture: true });
+const touching = () => { const n = Date.now(); return (fing && n - fing < 4000) || n - fingUp < 350 };
+function scheduleRefresh() {
+  const n = Date.now(); if (!rqT) rqT = n; clearTimeout(rq);
+  rq = setTimeout(runRefresh, n - rfAt > 1500 && n - rqT < 5 ? 40 : Math.max(0, Math.min(250, 1000 - (n - rqT))));
+}
+function runRefresh() {
+  if (touching() || moreIsOpen()) { rq = setTimeout(runRefresh, 150); return }
+  rq = 0; rqT = 0; rfAt = Date.now(); refresh();
+}
 function refresh() {
   $('#tot').textContent = `${all().length} vinos`;
   if ($('#cmp')?.open && !document.activeElement?.dataset?.cxq) renderCmp();
