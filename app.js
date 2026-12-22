@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v61';
+const APPV = 'v62';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -2084,7 +2084,8 @@ function pasSave(id, l) {
   api.setDoc(api.doc(fs, 'pasaporte', did), d).catch(e => { if (e?.code === 'permission-denied') toast('Falta actualizar las reglas de Firebase para guardar el pasaporte'); else fail(e) });
 }
 function refreshPas() {
-  if (st.tab === 'pasaporte') renderPas();
+  // mientras se escribe en el buscador no se repinta la libreta (se cerraría el teclado)
+  if (st.tab === 'pasaporte') { if (document.activeElement?.id === 'pq') pas.dirty = true; else renderPas() }
   if (st.open && $('#sheet').open) renderPasW();
   if (st.tab === 'pasaporte') { const h = $('#secth small'); if (h) h.textContent = MI.pasaporte[2]() }
 }
@@ -2121,14 +2122,14 @@ function renderPas() {
   const box = $('#pasap'); if (!box) return;
   if (!document.getElementById('inkdefs')) document.body.insertAdjacentHTML('beforeend', '<svg id="inkdefs" width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="ink" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.6" result="d"/><feTurbulence type="fractalNoise" baseFrequency="2.2" seed="3" result="g"/><feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.6 1.25" result="m"/><feComposite in="d" in2="m" operator="in"/></filter></svg>');
   const who = pas.f || me || 'hernan', mine = who === me, sm = pasStamped(who), mode = pas.m === 'all' ? 'all' : 'sel';
-  const ws = pasOrder(who, mode, sm), bods = new Set([...sm.values()].map(o => o.w.b)), regs = new Set([...sm.values()].map(o => o.w.r));
-  const q = norm(pas.q).trim(), hits = q.length > 1 ? all().filter(w => { const t = norm(w.n + ' ' + w.b); return q.split(/\s+/).every(y => t.includes(y)) }).slice(0, 6) : [];
+  const allW = pasOrder(who, 'all', sm), NUM = new Map(allW.map((w, i) => [w.id, i + 1]));
+  const ws = mode === 'all' ? allW : pasOrder(who, mode, sm), bods = new Set([...sm.values()].map(o => o.w.b)), regs = new Set([...sm.values()].map(o => o.w.r));
   const old = $('#pbook'), keep = old?.dataset.ok ? Math.round(old.scrollLeft / Math.max(1, old.clientWidth)) : null;
   if (pas.jump != null) { pas.pg[mode] = pas.jump; pas.jump = null } else if (keep != null && pas.lastMode === mode && pas.lastWho === who) pas.pg[mode] = keep;
   pas.lastMode = mode; pas.lastWho = who;
   const page = (w, i) => { const o = sm.get(w.id), desc = pasDesc(o?.x);
     return `<div class="ppw"><section class="ppage${o ? ' on' : ''}" style="--sc:${RCOL(w.r)}">
-      <header><span>Reino de La Cava · Visados</span><b>Nº ${String(i).padStart(4, '0')}</b></header>
+      <header><span>Reino de La Cava · Visados</span><b>Nº ${String(NUM.get(w.id) || i).padStart(4, '0')}</b></header>
       <div class="pvz">${esc(w.r)}</div>
       <h4>${esc(w.n)}</h4><p class="pbd">${esc(w.b)}</p><p class="pmt">${COLN[w.c] || ''}${priceInfo(w) ? ' · ' + esc(ptxt(priceInfo(w))) : ''}</p>
       <div class="pst">${o ? sealSvg(w, o, i) : `<div class="pnone"><span>Sin sellar</span>${mine ? `<button type="button" data-pseal="${esc(w.id)}">🛂 Sellar</button>` : ''}</div>`}</div>
@@ -2150,13 +2151,18 @@ function renderPas() {
     <div class="pnav"><button type="button" data-pnav="-1" aria-label="Página anterior">‹</button><span id="pcnt">Portada</span><button type="button" data-pnav="1" aria-label="Página siguiente">›</button></div>
     <input type="range" id="prng" min="0" max="${Math.max(0, N - 1)}" step="1" value="0" aria-label="Ir a la página">
     <div class="padd"><input type="search" id="pq" placeholder="Buscar un vino en el pasaporte" autocomplete="off" value="${esc(pas.q)}">
-      ${hits.length ? `<div class="phits">${hits.map(w => `<button class="phit" data-pgo="${esc(w.id)}"><span><b>${esc(w.n)}</b><small>${esc(w.b)} · ${sm.has(w.id) ? 'sellado' : 'sin sellar'}</small></span><span class="star">${sm.has(w.id) ? '🛂' : '›'}</span></button>`).join('')}</div>` : q.length > 1 ? '<small class="pvw">No está en la lista</small>' : ''}</div>
+      <div id="pqh">${pasHits(sm, NUM)}</div></div>
     <small class="anaf">Los vinos que puntúas se sellan solos. Los añadidos a mano no cambian el ranking ni las medias.</small>`;
   const b = $('#pbook'), cnt = $('#pcnt'), rg = $('#prng');
   const upd = () => { if (!b.isConnected || !b.dataset.ok) return; const i = Math.round(b.scrollLeft / Math.max(1, b.clientWidth)); pas.pg[mode] = i; if (cnt) cnt.textContent = i ? `Página ${i} de ${N - 1}` : 'Portada'; if (rg && document.activeElement !== rg) rg.value = i };
   b.addEventListener('scroll', () => requestAnimationFrame(upd), { passive: true });
   const go = pas.pg[mode] || 0; requestAnimationFrame(() => { if (!b.isConnected) return; b.scrollLeft = go * b.clientWidth; b.dataset.ok = '1'; upd() });
   if (pas.focus) { pas.focus = false; const i = $('#pq'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length) } }
+}
+function pasHits(sm, NUM) {
+  const q = norm(pas.q || '').trim(); if (q.length < 2) return '';
+  const hits = all().filter(w => { const t = norm(w.n + ' ' + w.b); return q.split(/\s+/).every(y => t.includes(y)) }).slice(0, 6);
+  return hits.length ? `<div class="phits">${hits.map(w => `<button type="button" class="phit" data-pgo="${esc(w.id)}"><span><b>${esc(w.n)}</b><small>${esc(w.b)} · Nº ${String(NUM.get(w.id) || 0).padStart(4, '0')} · ${sm.has(w.id) ? 'sellado' : 'sin sellar'}</small></span><span class="star">${sm.has(w.id) ? '🛂' : '›'}</span></button>`).join('')}</div>` : '<small class="pvw">No está en la lista</small>';
 }
 const pasGo = i => { const b = $('#pbook'); if (b) b.scrollTo({ left: i * b.clientWidth, behavior: 'smooth' }) };
 $('#pasap')?.addEventListener('click', e => {
@@ -2166,12 +2172,15 @@ $('#pasap')?.addEventListener('click', e => {
   if (d.pnav) { const b = $('#pbook'); if (b) pasGo(Math.round(b.scrollLeft / b.clientWidth) + Number(d.pnav)); return }
   if (d.pseal) { pasSave(d.pseal, [{ y: '', v: 2, d: '', n: '', t: Date.now() }]); toast('🛂 Sellado en tu pasaporte'); return }
   if (d.pgo) { const who = pas.f || me || 'hernan', sm = pasStamped(who); if (!sm.has(d.pgo) && pas.m !== 'all') { pas.m = 'all'; store.set('vino.pasm', 'all') }
-    const i = pasOrder(who, pas.m, sm).findIndex(w => w.id === d.pgo) + 1; pas.q = ''; pas.jump = i; renderPas(); $('#pbook')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); return }
+    const i = pasOrder(who, pas.m, sm).findIndex(w => w.id === d.pgo) + 1; pas.q = ''; document.activeElement?.blur?.(); pas.jump = i; renderPas(); setTimeout(() => $('#pbook')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); return }
   if (d.id) openSheet(d.id);
 });
+$('#pasap')?.addEventListener('focusout', e => { if (e.target.id === 'pq' && pas.dirty) { pas.dirty = false; setTimeout(() => { if (st.tab === 'pasaporte' && document.activeElement?.id !== 'pq') renderPas() }, 250) } });
 $('#pasap')?.addEventListener('input', e => {
   if (e.target.id === 'prng') { const b = $('#pbook'); if (b) b.scrollLeft = Number(e.target.value) * b.clientWidth; return }
-  if (e.target.id !== 'pq') return; pas.q = e.target.value; pas.focus = true; renderPas();
+  if (e.target.id !== 'pq') return; pas.q = e.target.value;
+  const who = pas.f || me || 'hernan', sm = pasStamped(who), h = $('#pqh');
+  if (h) h.innerHTML = pasHits(sm, new Map(pasOrder(who, 'all', sm).map((w, i) => [w.id, i + 1])));
 });
 // En la ficha del vino, junto a «Quiero probarlo»: un toque para sellarlo y, si quieres, una descripción
 function renderPasW() {
