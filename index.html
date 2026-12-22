@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="v68">
+<meta name="app-version" content="v69">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>La Cava</title>
 <meta name="description" content="La cata de Hernán y Baron: puntúa vinos españoles: tintos, blancos y rosados.">
@@ -1465,7 +1465,8 @@ html.booted .dock{animation:dockup .45s cubic-bezier(.2,.8,.2,1) backwards}
 .dock button:active,.dock .fab:active,.dock .chatbtn:active{transform:scale(.95)}
 /* menú de los tres puntos */
 .morebtn,.bellbtn,.admbtn,.morepop a{touch-action:manipulation}
-.morepop{transform:scale(.95) translateY(-4px);transition:transform .16s cubic-bezier(.2,.8,.2,1),opacity .12s;will-change:transform,opacity}
+.morepop{visibility:hidden;pointer-events:none;transform:scale(.95) translateY(-4px);transition:transform .16s cubic-bezier(.2,.8,.2,1),opacity .12s,visibility 0s .16s}
+.morepop.in{visibility:visible;pointer-events:auto;transform:none;transition-delay:0s}
 .morepop a,.morepop.in a{opacity:1;transform:none;animation:none}
 @media (pointer:coarse){.morepop{background:var(--surf);backdrop-filter:none;-webkit-backdrop-filter:none}}
 /* comparar: la hoja no cambia de alto mientras escribes */
@@ -1509,7 +1510,7 @@ html:has(dialog[open]) .crest .ring{animation-play-state:paused}
   </div>
 </div></header>
 
-<div class="morepop" id="morepop" role="menu" aria-label="Más secciones" hidden></div>
+<div class="morepop" id="morepop" role="menu" aria-label="Más secciones"></div>
 <nav class="bar"><div class="in tabs" id="tabs">
   <a href="#todos">Todos</a><a href="#bodegas">Bodegas</a><a href="#ribera">Ribera</a><a href="#rioja">Rioja</a><a href="#blancos">Blancos</a><a href="#rosados">Rosados</a><a href="#ranking">Ranking</a>
 </div></nav>

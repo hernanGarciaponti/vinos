@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v68';
+const APPV = 'v69';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -1294,16 +1294,28 @@ function moreRender() {
   if (m._h !== h) { m._h = h; m.innerHTML = h }
 }
 function moreMark() { const b = $('#morebtn'); if (b) b.classList.toggle('on', MORE.includes(st.tab)) }
+let moSeen = 0, moY = 0; // cuándo se vio el menú en pantalla y dónde estaba la página
+const moreIsOpen = () => !!$('#morepop')?.classList.contains('in');
 function moreOpen(v) {
-  const m = $('#morepop'), b = $('#morebtn'); if (!m || !b) return;
-  if (v) { moreRender(); const r = b.getBoundingClientRect(); m.style.top = Math.round(r.bottom + 10) + 'px'; m.style.left = Math.round(Math.max(10, r.left)) + 'px'; m.hidden = false; void m.offsetWidth; m.classList.add('in') }
-  else { m.classList.remove('in'); setTimeout(() => { if (!m.classList.contains('in')) m.hidden = true }, 220) }
-  b.setAttribute('aria-expanded', String(!!v));
+  const m = $('#morepop'), b = $('#morebtn'); if (!m || !b || v === moreIsOpen()) return;
+  if (v) {
+    moreRender(); const r = b.getBoundingClientRect(); m.style.top = Math.round(r.bottom + 10) + 'px'; m.style.left = Math.round(Math.max(10, r.left)) + 'px';
+    moY = scrollY; moSeen = Infinity; requestAnimationFrame(() => requestAnimationFrame(() => { moSeen = performance.now() }));
+  }
+  m.classList.toggle('in', v); b.setAttribute('aria-expanded', String(v));
 }
-$('#morebtn')?.addEventListener('click', e => { e.stopPropagation(); moreOpen($('#morepop').hidden || !$('#morepop').classList.contains('in')) });
-document.addEventListener('click', e => { if (!e.target.closest('#morepop,#morebtn')) moreOpen(false) });
+// Un toque dado antes de que el menú se viera no lo cierra: con la app aún cargando, los toques se juntan y uno abría y el siguiente cerraba
+const moreTap = e => { if (!moreIsOpen()) moreOpen(true); else if (e.timeStamp > moSeen + 120) moreOpen(false) };
+{ const b = $('#morebtn'); let t0 = null, done = 0;
+  // con el dedo se responde al levantarlo, sin esperar al «click» que fabrica el móvil (a veces tarda o se lo come)
+  b?.addEventListener('touchstart', e => { const t = e.touches[0]; t0 = e.touches.length === 1 ? [t.clientX, t.clientY] : null }, { passive: true });
+  b?.addEventListener('touchcancel', () => { t0 = null }, { passive: true });
+  b?.addEventListener('touchend', e => { const t = e.changedTouches[0], o = t0; t0 = null; if (!o || Math.hypot(t.clientX - o[0], t.clientY - o[1]) > 24) return; if (e.cancelable) e.preventDefault(); done = e.timeStamp; moreTap(e) });
+  b?.addEventListener('click', e => { if (done && e.timeStamp - done < 700) return; moreTap(e) });
+}
+document.addEventListener('click', e => { if (moreIsOpen() && !e.target.closest('#morepop,#morebtn') && e.timeStamp > moSeen) moreOpen(false) });
 addEventListener('keydown', e => { if (e.key === 'Escape') moreOpen(false) });
-addEventListener('scroll', () => { if (!$('#morepop')?.hidden) moreOpen(false) }, { passive: true });
+addEventListener('scroll', () => { if (moreIsOpen() && Math.abs(scrollY - moY) > 12) moreOpen(false) }, { passive: true }); // solo si la página se mueve de verdad
 $('#morepop')?.addEventListener('click', e => { if (e.target.closest('a')) { moreOpen(false); scrollTo(0, 0) } });
 // píldora que se desliza hasta la pestaña activa
 function glide(now) {
@@ -3264,6 +3276,7 @@ async function start() {
   openFromLink();
   // fuera la portada cuando ya está todo pintado (y las letras cargadas, sin esperar más de medio segundo)
   Promise.race([document.fonts?.ready || Promise.resolve(), new Promise(r => setTimeout(r, 500))]).then(() => requestAnimationFrame(() => window.__bootEnd?.()));
+  setTimeout(moreRender, 900); // el menú, preparado antes del primer toque
 }
 start();
 
