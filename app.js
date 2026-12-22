@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v75';
+const APPV = 'v76';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -1540,6 +1540,22 @@ function onTap(t, sel, go) {
   t.addEventListener('touchend', e => { const o = s0, c = e.changedTouches[0]; s0 = null;
     if (!o || !c || e.timeStamp - o.t > 700 || Math.hypot(c.clientX - o.x, c.clientY - o.y) > 14 || Math.abs(t.scrollLeft - o.l) > 12 || Math.abs(t.scrollTop - o.v) > 6) return;
     if (e.cancelable) e.preventDefault(); go(o.a) }, { passive: false });
+}
+// Los buscadores se abren al primer toque: se enfocan al levantar el dedo, sin esperar al «clic» del móvil
+// (llega tarde, se pierde si el dedo se mueve un pelín y puede caer en otro sitio cuando el teclado mueve la página)
+{
+  const sel = 'input[type=search],input[type=text],input:not([type])'; let f = null;
+  // solo en las zonas que tienen buscador: así no se retrasa ningún otro toque de la app
+  for (const z of document.querySelectorAll('#browse .ctl,#bods,#pasap,#cmp,#adm,#casa,#pend,#sheet')) {
+  z.addEventListener('touchstart', e => { const i = e.touches.length === 1 && e.target.closest?.(sel); f = i && !i.disabled && !i.readOnly ? { i, x: e.touches[0].clientX, y: e.touches[0].clientY, t: e.timeStamp, s: scrollY, on: document.activeElement === i } : null }, { passive: true });
+  z.addEventListener('touchcancel', () => { f = null }, { passive: true });
+  z.addEventListener('touchend', e => { const o = f, c = e.changedTouches[0]; f = null;
+    if (o && o.i.type === 'search' && o.i.value && c && c.clientX > o.i.getBoundingClientRect().right - 46) return; // la «x» de borrar
+    if (!o || o.on || !c || e.timeStamp - o.t > 600 || Math.hypot(c.clientX - o.x, c.clientY - o.y) > 16 || Math.abs(scrollY - o.s) > 6) return;
+    if (e.cancelable) e.preventDefault();
+    o.i.focus({ preventScroll: true }); const n = o.i.value.length; try { o.i.setSelectionRange(n, n) } catch (x) { }
+  }, { passive: false });
+  }
 }
 onTap($('#tabs'), 'a', goTab);
 $('#tabs')?.addEventListener('click', e => { if (e.target.closest('a')) tabTouch = 0 });
