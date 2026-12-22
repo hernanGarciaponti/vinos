@@ -205,80 +205,112 @@ const cupoTxt = q => q?.daily ? 'Se ha gastado el cupo gratis de Google de hoy. 
 const LABEL = `Eres un experto en vinos españoles. Te paso una foto. Puede ser la etiqueta de una botella (delantera o trasera, entera o solo un trozo, torcida, borrosa o con reflejos), una o varias botellas, una caja, o la carta de vinos de un bar o restaurante (impresa, en una pizarra o en una pantalla).
 Lee TODOS los vinos que aparezcan. Si solo se ve parte de la etiqueta, deduce el vino más probable por lo que se lee (marca, bodega, D.O., crianza, logotipo) y pon una seguridad más baja. No inventes vinos que no estén en la foto.
 Responde SOLO con JSON, sin texto alrededor:
-{"tipo":"etiqueta"|"carta"|"nada","vinos":[{"nombre":"","bodega":"","zona":"","color":"tinto"|"blanco"|"rosado"|"espumoso"|"otro","anada":"","uva":"","precio":"","seguridad":0,"ref":0}]}
+{"tipo":"etiqueta"|"carta"|"nada","vinos":[{"nombre":"","bodega":"","zona":"","color":"tinto"|"blanco"|"rosado"|"espumoso"|"otro","anada":"","uva":"","precio":"","seguridad":0}]}
 - nombre: nombre comercial con su crianza si la pone (p. ej. "Viña Ardanza Reserva", "Protos Crianza"), sin repetir "Bodegas".
 - bodega: nombre de la bodega sin "Bodegas"/"Bodega" delante si se puede.
 - zona: la D.O. española tal cual (Rioja, Ribera del Duero, Rueda, Rías Baixas, Toro, Cigales, Bierzo, León, Valdeorras, Priorat...), o "".
 - precio: en una carta, el precio de la botella en euros como número (p. ej. "24.5"); si no hay, "".
 - seguridad: de 0 a 100, cuánto te fías de haberlo leído bien.
 - Como mucho 40 vinos. Si no hay ningún vino, {"tipo":"nada","vinos":[]}.`;
-// La lista de vinos de la app (la misma wines.json de la web): así Google elige el vino exacto de la lista en vez de solo leer el nombre
+// La lista de vinos de la app (la misma wines.json de la web). Ya no se manda entera con la foto (en el plan gratis eso
+// la hacía lenta): primero se lee la foto y luego, solo si hace falta, se le pregunta a Google entre los pocos vinos que se parecen.
 const CAT_URL = 'https://hernangarciaponti.github.io/vinos/wines.json';
+const STOP = new Set(['bodega', 'bodegas', 'vino', 'vinos', 'tinto', 'blanco', 'rosado', 'the', 'del', 'las', 'los', 'con', 'vina', 'castillo', 'senorio', 'pago', 'finca', 'vinedos', 'family', 'familia', 'denominacion', 'origen', 'calificada', 'cosecha']);
+const LV = ['joven', 'roble', 'crianza', 'reserva', 'gran'];
+const ntx = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9ñ ]+/g, ' ');
+const tks = t => ntx(t).split(' ').filter(x => x.length > 2 && !STOP.has(x) && !/^(19|20)\d\d$/.test(x));
 let CAT = null, CAT_T = 0;
 async function catalog() {
   if (CAT && Date.now() - CAT_T < 3 * 3600e3) return CAT;
   try {
-    const r = await fetch(CAT_URL, { cf: { cacheTtl: 1800 }, signal: AbortSignal.timeout(4000) }); if (!r.ok) return CAT;
+    const r = await fetch(CAT_URL, { cf: { cacheTtl: 1800 }, signal: AbortSignal.timeout(3000) }); if (!r.ok) return CAT;
     const l = (await r.json()).filter(w => w && w.id && w.n && w.b);
-    CAT = { ids: l.map(w => w.id), txt: l.map((w, i) => `${i + 1}. ${w.b} — ${w.n} (${w.r}, ${({ T: 'tinto', B: 'blanco', R: 'rosado' })[w.c] || ''})`).join('\n') }; CAT_T = Date.now();
+    CAT = l.map(w => ({ id: w.id, t: `${w.b} — ${w.n} (${w.r})`, k: new Set(tks(w.b + ' ' + w.n)), b: new Set(tks(w.b)), lv: LV.findIndex(x => ntx(w.n).includes(x)) })); CAT_T = Date.now();
   } catch { }
   return CAT;
 }
-const LABEL_CAT = `
-
-LISTA DE VINOS DE LA APP. Para cada vino que leas, mira si es uno de esta lista y pon su número en "ref" (como número). Fíjate bien en la bodega y en la crianza: Crianza, Reserva, Gran Reserva, Roble y Joven son vinos distintos. Si no está en la lista o dudas entre varios, pon "ref":0, pero rellena igualmente nombre y bodega con lo que leas.
-`;
+// los vinos de la lista que más se parecen a lo leído (palabras en común, con más peso la bodega y la crianza)
+function near(cat, v) {
+  const q = tks(v.nombre + ' ' + v.bodega); if (!q.length) return [];
+  const lv = LV.findIndex(x => ntx(v.nombre).includes(x));
+  return cat.map(w => { let s = 0; for (const x of q) if (w.k.has(x)) s += w.b.has(x) ? 1.2 : 1; if (!s) return null; s = s / Math.max(q.length, w.k.size) + (lv >= 0 && lv === w.lv ? .15 : lv >= 0 && w.lv >= 0 ? -.15 : 0); return [w, s] })
+    .filter(Boolean).sort((a, b) => b[1] - a[1]).slice(0, 12);
+}
 // La foto llega como texto base64 (sin JSON, para gastar el mínimo de CPU del Worker gratis)
 async function label(env, o, raw) {
-  const t0 = Date.now();
+  const t0 = Date.now(), trace = [], left = () => 34000 - (Date.now() - t0);
   if (!env.GEMINI_API_KEY) return json(o, { error: 'Falta la clave GEMINI_API_KEY en el Worker.' }, 500);
   let img = raw;
   if (raw.charCodeAt(0) === 123) { try { img = JSON.parse(raw).img } catch { img = '' } } // versiones anteriores de la app mandaban {"img": ...}
   img = typeof img === 'string' ? img.replace(/^data:image\/\w+;base64,/, '').trim() : '';
   if (!img || img.length > 4_000_000 || !/^[A-Za-z0-9+/]+=*$/.test(img)) return json(o, { error: 'Foto no válida' }, 400);
-  const cat = await catalog(), prompt = LABEL + (cat ? LABEL_CAT + cat.txt : '');
-  const tail = (budget, max) => ',{"text":' + JSON.stringify(prompt) + '}]}],"generationConfig":{"responseMimeType":"application/json","maxOutputTokens":' + max + ',"temperature":0.1' + (budget ? ',"thinkingConfig":{"thinkingBudget":0}' : '') + '}}';
+  const catP = catalog();
+  const tail = budget => ',{"text":' + JSON.stringify(LABEL) + '}]}],"generationConfig":{"responseMimeType":"application/json","maxOutputTokens":4096,"temperature":0.1' + (budget ? ',"thinkingConfig":{"thinkingBudget":0}' : '') + '}}';
   const head = '{"contents":[{"role":"user","parts":[{"inline_data":{"mime_type":"image/jpeg","data":"' + img + '"}}';
-  // Primero el modelo bueno (lee mucho mejor etiquetas torcidas, borrosas o con letra rara); si falla o no ve nada, el ligero.
-  const models = [env.LABEL_MODEL || env.GEMINI_MODEL || 'gemini-flash-latest', 'gemini-flash-lite-latest'].filter((m, i, a) => a.indexOf(m) === i);
+  // 1) Leer la foto: primero el modelo ligero (contesta en 2-5 s); si falla o no ve nada, el bueno con el tiempo que quede
+  const models = [env.LABEL_MODEL || 'gemini-flash-lite-latest', env.GEMINI_MODEL || 'gemini-flash-latest'].filter((m, i, a) => a.indexOf(m) === i);
   let last, best = null, lastQ = null;
   for (const [i, model] of models.entries()) {
-    const left = 40000 - (Date.now() - t0); if (left < 6000) break;
+    if (left() < 5000) break; const ta = Date.now(), nm = /lite/.test(model) ? 'ligero' : 'bueno';
     try {
       const send = think => fetch(API + model + ':generateContent', { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-        body: head + tail(think, 8192), signal: AbortSignal.timeout(i === 0 ? Math.min(28000, left) : left) });
+        body: head + tail(think), signal: AbortSignal.timeout(i === 0 ? Math.min(13000, left()) : left()) });
       let r = await send(!NOTHINK.has(model));
       if (r.status === 400 && !NOTHINK.has(model)) { const e = await r.clone().json().catch(() => ({})); if (/think/i.test(e?.error?.message || '')) { NOTHINK.add(model); r = await send(false) } }
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { if (last !== 429) last = r.status; if (r.status === 429) lastQ = quota(d); continue }
+      if (!r.ok) { trace.push(`${nm}: ${r.status === 429 ? 'sin cupo' : 'error ' + r.status}`); if (last !== 429) last = r.status; if (r.status === 429) lastQ = quota(d); continue }
       const txt = (d.candidates?.[0]?.content?.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join('');
-      const res = readLabel(txt, cat);
-      if (!res) { last = 'formato'; continue }
+      const res = readLabel(txt);
+      if (!res) { trace.push(`${nm}: respuesta rara`); last = 'formato'; continue }
+      trace.push(`${nm}: ${res.vinos.length} ${res.vinos.length === 1 ? 'vino' : 'vinos'} en ${((Date.now() - ta) / 1000).toFixed(1)} s`);
       best = res; best.model = model;
       if (res.vinos.length) break;
-    } catch (e) { if (last !== 429) last = e?.name === 'TimeoutError' ? 'lento' : 'error' }
+    } catch (e) { const lento = e?.name === 'TimeoutError'; trace.push(`${nm}: ${lento ? 'no contestó a tiempo' : 'sin conexión'}`); if (last !== 429) last = lento ? 'lento' : 'error' }
   }
   // Si los Gemini no han podido (casi siempre por cupo), lo intenta Gemma, que tiene mucho más cupo gratis
-  if (!best?.vinos.length && 40000 - (Date.now() - t0) > 8000) {
+  if (!best?.vinos.length && left() > 7000) {
+    const ta = Date.now();
     try {
-      const r = await gen(env, GEMMA, { contents: [{ role: 'user', parts: [{ inline_data: { mime_type: 'image/jpeg', data: img } }, { text: prompt }] }], generationConfig: { maxOutputTokens: 8192, temperature: 0.1 } });
+      const r = await gen(env, GEMMA, { contents: [{ role: 'user', parts: [{ inline_data: { mime_type: 'image/jpeg', data: img } }, { text: LABEL }] }], generationConfig: { maxOutputTokens: 4096, temperature: 0.1 } });
       const d = await r.json().catch(() => ({}));
-      if (r.ok) { const res = readLabel((d.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join(''), cat); if (res && (res.vinos.length || !best)) { best = res; best.model = GEMMA } }
-    } catch { }
+      if (r.ok) { const res = readLabel((d.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('')); if (res && (res.vinos.length || !best)) { best = res; best.model = GEMMA } trace.push(`reserva: ${res?.vinos.length || 0} vinos en ${((Date.now() - ta) / 1000).toFixed(1)} s`) }
+      else trace.push(`reserva: error ${r.status}`);
+    } catch { trace.push('reserva: no contestó') }
   }
-  if (best) return json(o, { ...best, ms: Date.now() - t0 });
-  return json(o, { ...(last === 429 ? lastQ : {}), error: last === 429 ? cupoTxt(lastQ) : last === 'lento' ? 'Google está tardando demasiado en leer la foto. Prueba otra vez.' : 'No he podido leer la foto. Prueba otra vez con más luz o más cerca.', ms: Date.now() - t0 }, last === 429 ? 429 : 502);
+  // 2) Decir qué vino de la lista es. Si se parece claramente a uno, ese; si duda, una pregunta corta solo con texto (sin foto, tarda 1-2 s)
+  if (best?.vinos.length) {
+    const cat = await catP.catch(() => null);
+    if (cat) {
+      const ask = [];
+      best.vinos.forEach((v, i) => { const c = near(cat, v); if (!c.length) return; if (c[0][1] >= .75 && (!c[1] || c[0][1] - c[1][1] >= .15)) v.id = c[0][0].id; else ask.push([i, c]) });
+      if (ask.length && left() > 4000) {
+        const ta = Date.now();
+        const q = 'Para cada vino leído de una etiqueta, elige cuál de sus opciones es (cuidado: Crianza, Reserva, Gran Reserva, Roble y Joven son vinos distintos). Si no es ninguna, 0. Responde SOLO JSON: {"r":[número de opción por cada vino, en orden]}\n\n'
+          + ask.map(([i, c], k) => { const v = best.vinos[i]; return `VINO ${k + 1}: «${v.nombre}» de «${v.bodega}»${v.zona ? ' (' + v.zona + ')' : ''}\n` + c.map(([w], j) => `  ${j + 1}. ${w.t}`).join('\n') }).join('\n\n');
+        try {
+          const r = await fetch(API + models[0] + ':generateContent', { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY }, signal: AbortSignal.timeout(Math.min(6000, left())),
+            body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: q }] }], generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 512, temperature: 0, ...(NOTHINK.has(models[0]) ? {} : { thinkingConfig: { thinkingBudget: 0 } }) } }) });
+          const d = await r.json().catch(() => ({}));
+          const t = (d.candidates?.[0]?.content?.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join('');
+          const a = JSON.parse((t.match(/\{[\s\S]*\}/) || ['{}'])[0]).r;
+          if (Array.isArray(a)) ask.forEach(([i, c], k) => { const n = Number(a[k]); if (n >= 1 && c[n - 1]) best.vinos[i].id = c[n - 1][0].id });
+          trace.push(`elegir de la lista: ${((Date.now() - ta) / 1000).toFixed(1)} s`);
+        } catch { trace.push('elegir de la lista: no contestó (se busca en el móvil)') }
+      }
+    } else trace.push('lista de vinos: no se pudo leer');
+  }
+  if (best) return json(o, { ...best, ms: Date.now() - t0, trace });
+  return json(o, { ...(last === 429 ? lastQ : {}), trace, error: last === 429 ? cupoTxt(lastQ) : last === 'lento' ? 'Google está tardando demasiado en leer la foto (va saturado). Prueba otra vez en un momento.' : 'No he podido leer la foto. Prueba otra vez con más luz o más cerca.', ms: Date.now() - t0 }, last === 429 ? 429 : 502);
 }
 // Saca el JSON de la respuesta; si viene cortado, rescata los vinos que estén completos
-function readLabel(t, cat) {
+function readLabel(t) {
   let j = null; const m = t.match(/\{[\s\S]*\}/);
   if (m) try { j = JSON.parse(m[0]) } catch { }
   if (!j) { const vs = []; for (const x of t.matchAll(/\{[^{}]*"nombre"[^{}]*\}/g)) { try { vs.push(JSON.parse(x[0])) } catch { } } if (!vs.length) return null; j = { tipo: vs.length > 1 ? 'carta' : 'etiqueta', vinos: vs } }
   const S = (v, n) => typeof v === 'string' ? v.trim().slice(0, n) : typeof v === 'number' ? String(v).slice(0, n) : '';
   const vinos = (Array.isArray(j.vinos) ? j.vinos : []).slice(0, 40).map(v => ({
     nombre: S(v?.nombre, 90), bodega: S(v?.bodega, 80), zona: S(v?.zona, 50), color: S(v?.color, 12).toLowerCase(),
-    anada: S(v?.anada, 6), uva: S(v?.uva, 60), precio: S(v?.precio, 10), seguridad: Math.max(0, Math.min(100, Number(v?.seguridad) || 0)),
-    id: cat && Number.isInteger(Number(v?.ref)) && Number(v.ref) > 0 ? cat.ids[Number(v.ref) - 1] || '' : ''
+    anada: S(v?.anada, 6), uva: S(v?.uva, 60), precio: S(v?.precio, 10), seguridad: Math.max(0, Math.min(100, Number(v?.seguridad) || 0))
   })).filter(v => v.nombre || v.bodega);
   return { tipo: ['etiqueta', 'carta', 'nada'].includes(j.tipo) ? j.tipo : vinos.length > 1 ? 'carta' : vinos.length ? 'etiqueta' : 'nada', vinos };
 }

@@ -30,3 +30,6 @@ Desde la versión 36 el mismo Worker también lee fotos de etiquetas y de cartas
 
 ## Escáner mejorado (versión 61)
 El Worker ahora le pasa a Google la lista de vinos de la app (la lee sola de la web), así que Google devuelve el vino exacto de la lista. Además usa primero el modelo bueno (lee mejor etiquetas torcidas o borrosas). Para tenerlo: *Edit code* → borrar todo → pegar el contenido entero de **worker/sumiller.js** → *Deploy*. Los Secrets no se tocan.
+
+## Escáner más rápido (versión 64)
+Vuelve a leer primero con el modelo ligero de Google (contesta en pocos segundos) y ya no manda la lista entera de vinos con la foto: después de leer, si duda, le pregunta solo entre los pocos vinos que se parecen (sin foto, tarda 1-2 s). Si algo falla, el escáner enseña un «Detalle» con el paso que ha fallado. Para tenerlo: *Edit code* → borrar todo → pegar **worker/sumiller.js** → *Deploy*.
