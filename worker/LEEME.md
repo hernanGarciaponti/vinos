@@ -27,3 +27,6 @@ En cuanto el Worker tenga la clave, la app usa Google sola; si falla o no hay cl
 
 ## Escáner de etiquetas y cartas, y respuestas más rápidas
 Desde la versión 36 el mismo Worker también lee fotos de etiquetas y de cartas de vinos (ruta `/label`, con la misma clave gratis de Gemini), contesta solo a preguntas de vino y escribe la respuesta a trozos para que se vea antes. No hay que crear nada nuevo: basta con pegar el código nuevo de `sumiller.js` en Cloudflare (Edit code → pegar → Deploy). Si no se actualiza, la app sigue funcionando, pero el escáner avisará de que falta actualizar el sumiller.
+
+## Escáner mejorado (versión 61)
+El Worker ahora le pasa a Google la lista de vinos de la app (la lee sola de la web), así que Google devuelve el vino exacto de la lista. Además usa primero el modelo bueno (lee mejor etiquetas torcidas o borrosas). Para tenerlo: *Edit code* → borrar todo → pegar el contenido entero de **worker/sumiller.js** → *Deploy*. Los Secrets no se tocan.

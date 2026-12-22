@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v60';
+const APPV = 'v61';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -2714,8 +2714,8 @@ function scanRender() {
   if (!sc.res) {
     box.innerHTML = head + `<div class="scintro">${IC.cam}<p>Haz una foto a la <b>etiqueta</b> (vale aunque solo se vea un trozo o la de atrás) o a la <b>carta de vinos</b> del bar o restaurante.</p><p class="mute">Te digo si ya lo tenéis en la lista, vuestra nota y, si no lo habéis probado, cuánto os gustaría según vinos parecidos.</p></div>` + pick; return
   }
-  if (sc.res.error) { box.innerHTML = head + `${sc.img ? `<img class="scimg" src="${sc.img}" alt="">` : ''}<p class="scerr">${esc(sc.res.error)}</p>` + pick; return }
-  if (cm && sc.res.items) { box.innerHTML = head + scanCasaHtml() + pick; return }
+  if (sc.res.error) { box.innerHTML = head + `${sc.img ? `<img class="scimg sm" src="${sc.img}" alt="">` : ''}<p class="scerr">${esc(sc.res.error)}</p>${sc.res.retry && sc.img ? '<div class="acts"><button class="btn" type="button" id="scretry">↻ Reintentar con la misma foto</button></div>' : ''}` + scanManual('O búscalo a mano') + pick; return }
+  if (cm && sc.res.items) { box.innerHTML = head + scanCasaHtml() + scanManual(sc.res.items.length ? '¿Falta alguno? Búscalo a mano' : 'Búscalo a mano') + pick; return }
   const items = sc.res.items, carta = sc.res.tipo === 'carta' || items.length > 2;
   const val = it => it.m ? avg(it.m.id) ?? it.pr?.v ?? null : null;
   const list = carta ? [...items].sort((a, b) => (val(b) ?? -1) - (val(a) ?? -1)) : items;
@@ -2729,7 +2729,7 @@ function scanRender() {
         if (!w) return `<div class="scit${it === best ? ' best' : ''}"><div class="scr"><span class="tx"><span class="nm">${esc(v.nombre || v.bodega)}</span><span class="mt">${esc(info)}</span></span></div><div class="scno"><span>No está en vuestra lista</span><button type="button" class="ghost sm" data-scadd="${items.indexOf(it)}">+ Añadir</button></div></div>`;
         const pr = it.pr ? `<span class="scp">≈ ${pTxt(it.pr.v)} para ti</span>` : '';
         return `<div class="scit${it === best ? ' best' : ''}">${tag}<button type="button" class="scr" data-scopen="${esc(w.id)}"><span class="tx"><span class="nm">${esc(w.n)}</span><span class="mt">${esc(w.b)} · ${esc(w.r)}${it.ok ? '' : ' · <i>puede ser</i>'}</span>${v.precio || pr ? `<span class="mp">${v.precio ? esc(v.precio) + ' € en carta' : ''}${v.precio && pr ? ' · ' : ''}${pr}</span>` : ''}</span><span class="scs">${R[w.id] ? pill(w.id, 'hernan') + pill(w.id, 'baron') : '<span class="sc0">Por catar</span>'}</span></button>${it.alts?.length ? `<div class="scalt">¿O es ${it.alts.map(x => `<button type="button" data-scopen="${esc(x.id)}">${esc(x.n)}</button>`).join(' o ')}?</div>` : ''}${!it.ok && it.alt ? `<button type="button" class="lnk sm" data-scadd="${items.indexOf(it)}">¿No es este? Añadir «${esc(v.nombre)}»</button>` : ''}</div>`;
-      }).join('')) + pick;
+      }).join('')) + scanManual(items.length ? '¿No es ninguno de estos? Búscalo a mano' : 'Búscalo a mano') + pick;
 }
 function scanCasaHtml() {
   const items = sc.res.items;
@@ -2756,11 +2756,19 @@ async function scanFile(f) {
   clearInterval(sc.tick); sc.tick = setInterval(() => scanStep(sc.step), 1000);
   try {
     const bm = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('img')); i.src = URL.createObjectURL(f) });
-    // 1280 px y calidad 0,8: se sigue leyendo bien la letra pequeña de una carta y pesa unas 4 veces menos que la foto original
-    const k = Math.min(1, 1280 / Math.max(bm.naturalWidth, bm.naturalHeight)), c = document.createElement('canvas');
+    // 1600 px y calidad 0,85: la letra pequeña de la etiqueta se lee bien y la foto sigue pesando poco
+    const k = Math.min(1, 1600 / Math.max(bm.naturalWidth, bm.naturalHeight)), c = document.createElement('canvas');
     c.width = Math.round(bm.naturalWidth * k); c.height = Math.round(bm.naturalHeight * k);
-    c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height); URL.revokeObjectURL(bm.src);
-    sc.img = c.toDataURL('image/jpeg', .8); sc.step = 'Enviando la foto…'; scanRender();
+    const g = c.getContext('2d'); g.filter = 'contrast(1.08) saturate(1.05)'; g.drawImage(bm, 0, 0, c.width, c.height); URL.revokeObjectURL(bm.src);
+    sc.img = c.toDataURL('image/jpeg', .85);
+  } catch (e) { sc.busy = false; clearInterval(sc.tick); sc.res = { error: 'No he podido abrir esa foto.' }; scanRender(); return }
+  await scanSend();
+}
+async function scanSend() {
+  const url = (CFG.chatUrl || '').trim(); if (!url || !sc.img) return;
+  sc.busy = true; sc.res = null; sc.mq = ''; if (!sc.t0 || !sc.tick) { sc.t0 = Date.now(); clearInterval(sc.tick); sc.tick = setInterval(() => scanStep(sc.step), 1000) }
+  sc.step = 'Enviando la foto…'; scanRender();
+  try {
     const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 100000);
     const up = setTimeout(() => scanStep('Leyendo la etiqueta…'), 1500), up2 = setTimeout(() => scanStep('Buscando cada vino…'), 9000), up3 = setTimeout(() => scanStep('Va lento, pero sigue leyendo…'), 20000);
     let r, d;
@@ -2777,6 +2785,9 @@ async function scanFile(f) {
     } finally { clearTimeout(to); clearTimeout(up); clearTimeout(up2); clearTimeout(up3) }
     if (!r.ok) throw new Error(r.status === 400 && d.error === 'Petición no válida' ? 'Para leer etiquetas hay que actualizar el sumiller en Cloudflare (pegar el código nuevo del Worker).' : d.error || `El sumiller ha fallado (${r.status}). Prueba otra vez.`);
     const items = (d.vinos || []).map(v => {
+      // el sumiller nuevo ya dice qué vino de la lista es: se usa ese tal cual
+      const fx = v.id && byId(ali(v.id));
+      if (fx) { return { v, m: fx, ok: true, alt: true, alts: [], pr: me && !rt(fx.id, me) ? predict(fx, me) : null } }
       const ms = matchWine(v), m = ms[0];
       const ok = m && m[1] >= .8 && (!ms[1] || m[1] - ms[1][1] >= .08);
       return { v, m: m?.[0] || null, ok: !!ok, alt: !!m, alts: ok ? [] : ms.slice(1).filter(x => m[1] - x[1] < .15).map(x => x[0]), pr: m && me && !rt(m[0].id, me) ? predict(m[0], me) : null };
@@ -2793,13 +2804,27 @@ async function scanFile(f) {
   } catch (e) {
     sc.busy = false; clearInterval(sc.tick);
     sc.res = { error: e.name === 'AbortError' ? 'Ha tardado demasiado. Prueba otra vez; si pasa siempre, avísame.' : navigator.onLine === false ? 'Sin conexión a internet.' : e.message === 'img' ? 'No he podido abrir esa foto.'
-      : e instanceof TypeError ? 'No he podido conectar con el sumiller. Revisa que el código nuevo esté pegado en Cloudflare (y que le diste a Deploy).' : String(e.message || e) };
+      : e instanceof TypeError ? 'No he podido conectar con el sumiller. Revisa que el código nuevo esté pegado en Cloudflare (y que le diste a Deploy).' : String(e.message || e), retry: true };
   }
-  scanRender();
+  sc.t0 = 0; scanRender();
 }
+// Búsqueda a mano dentro del escáner: por si la foto no se lee o no acierta
+function scanHits() {
+  const q = norm(sc.mq || '').trim(); if (q.length < 2) return '';
+  const l = all().filter(w => { const t = norm(w.n + ' ' + w.b); return q.split(/\s+/).every(y => t.includes(y)) }).slice(0, 7);
+  return l.length ? l.map(w => `<button type="button" class="scmh" ${sc.mode === 'casa' ? 'data-scc' : 'data-scopen'}="${esc(w.id)}"><span><b>${esc(w.n)}</b><small>${esc(w.b)} · ${esc(w.r)}</small></span><span aria-hidden="true">${sc.mode === 'casa' ? '+' : '›'}</span></button>`).join('') : '<small class="scmn">No está en la lista</small>';
+}
+const scanManual = t => `<div class="scman"><label for="scmq">${t}</label><input type="search" id="scmq" placeholder="Escribe el nombre o la bodega" autocomplete="off" value="${esc(sc.mq || '')}"><div id="schits">${scanHits()}</div></div>`;
 $('#scanbtn')?.addEventListener('click', scanOpen);
 $('#scanf')?.addEventListener('change', e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) scanFile(f) });
+$('#scan')?.addEventListener('input', e => { if (e.target.id !== 'scmq') return; sc.mq = e.target.value; const h = $('#schits'); if (h) h.innerHTML = scanHits() });
 $('#scan')?.addEventListener('click', e => {
+  if (e.target.closest('#scretry')) { scanSend(); return }
+  const mc = e.target.closest('[data-scc]');
+  if (mc) { const w = byId(mc.dataset.scc); if (!w) return;
+    if (!sc.res || sc.res.error || !sc.res.items) sc.res = { tipo: 'etiqueta', items: [] , ms: 0 };
+    if (!sc.res.items.some(x => x.m?.id === w.id)) { sc.res.items.push({ v: { nombre: w.n, bodega: w.b }, m: w, ok: true, alt: true, alts: [] }); sc.q.push(1); }
+    sc.mq = ''; scanRender(); return }
   if (e.target === e.currentTarget || e.target.closest('[data-close]')) { animClose(e.currentTarget); return }
   const t = e.target.closest('button'); if (!t || sc.busy) return;
   if (t.id === 'scango') { $('#scanf').click(); return }
