@@ -270,7 +270,6 @@
 {"id": "protos-protos-gran-reserva", "r": "Ribera del Duero", "c": "T", "b": "Protos", "n": "Protos Gran Reserva", "e": 45},
 {"id": "protos-protos-27", "r": "Ribera del Duero", "c": "T", "b": "Protos", "n": "Protos 27", "e": 25},
 {"id": "protos-protos-finca-el-grajo-viejo", "r": "Ribera del Duero", "c": "T", "b": "Protos", "n": "Protos Finca El Grajo Viejo", "e": 30},
-{"id": "protos-protos-rosado", "r": "Ribera del Duero", "c": "R", "b": "Protos", "n": "Protos Rosado", "e": 8},
 {"id": "arzuaga-arzuaga-crianza", "r": "Ribera del Duero", "c": "T", "b": "Arzuaga", "n": "Arzuaga Crianza", "e": 22},
 {"id": "arzuaga-arzuaga-reserva", "r": "Ribera del Duero", "c": "T", "b": "Arzuaga", "n": "Arzuaga Reserva", "e": 38},
 {"id": "arzuaga-arzuaga-reserva-especial", "r": "Ribera del Duero", "c": "T", "b": "Arzuaga", "n": "Arzuaga Reserva Especial", "e": 60},
@@ -442,6 +441,10 @@
 {"id": "de-alberto-de-alberto-verdejo", "r": "Rueda", "c": "B", "b": "De Alberto", "n": "De Alberto Verdejo", "e": 7},
 {"id": "torres-verdeo", "r": "Rueda", "c": "B", "b": "Torres", "n": "Verdeo", "e": 9},
 {"id": "castelo-de-medina-castelo-de-medina-verdejo", "r": "Rueda", "c": "B", "b": "Castelo de Medina", "n": "Castelo de Medina Verdejo", "e": 8},
+{"id": "matarromera-melior-verdejo", "r": "Rueda", "c": "B", "b": "Matarromera", "n": "Melior Verdejo", "e": 9},
+{"id": "pecholiebre-pecholiebre-verdejo-sobre-lias", "r": "Rueda", "c": "B", "b": "Pecholiebre", "n": "Pecholiebre Verdejo sobre Lías", "e": 6},
+{"id": "mayor-de-castilla-mayor-de-castilla-verdejo", "r": "Rueda", "c": "B", "b": "Mayor de Castilla", "n": "Mayor de Castilla Verdejo", "e": 4},
+{"id": "pata-negra-pata-negra-verdejo", "r": "Rueda", "c": "B", "b": "Pata Negra", "n": "Pata Negra Verdejo", "e": 5},
 {"id": "ossian-quintaluna", "r": "Castilla y León", "c": "B", "b": "Ossian", "n": "Quintaluna", "e": 15},
 {"id": "ossian-ossian", "r": "Castilla y León", "c": "B", "b": "Ossian", "n": "Ossian", "e": 45},
 {"id": "vinedos-de-nieva-blanco-nieva-pie-franco", "r": "Castilla y León", "c": "B", "b": "Viñedos de Nieva", "n": "Blanco Nieva Pie Franco", "e": 15},
@@ -501,7 +504,6 @@
 {"id": "el-grifo-el-grifo-malvasia-seco", "r": "Lanzarote", "c": "B", "b": "El Grifo", "n": "El Grifo Malvasía Seco", "e": 13},
 {"id": "los-bermejos-los-bermejos-malvasia-seco", "r": "Lanzarote", "c": "B", "b": "Los Bermejos", "n": "Los Bermejos Malvasía Seco", "e": 13},
 {"id": "suertes-del-marques-trenzado", "r": "Tenerife", "c": "B", "b": "Suertes del Marqués", "n": "Trenzado", "e": 25},
-{"id": "protos-protos-joven", "r": "Ribera del Duero", "c": "T", "b": "Protos", "n": "Protos Joven", "e": 8},
 {"id": "protos-protos-clarete", "r": "Ribera del Duero", "c": "R", "b": "Protos", "n": "Protos Clarete", "e": 8},
 {"id": "emilio-moro-emilio-moro-reserva", "r": "Ribera del Duero", "c": "T", "b": "Emilio Moro", "n": "Emilio Moro Reserva", "e": 40},
 {"id": "emilio-moro-finca-resalso-roble", "r": "Ribera del Duero", "c": "T", "b": "Emilio Moro", "n": "Finca Resalso Roble", "e": 11},
@@ -781,5 +783,6 @@
 {"id": "gordonzello-gurdos-rosado", "r": "León", "c": "R", "b": "Gordonzello", "n": "Gurdos Rosado", "e": 7},
 {"id": "pincerna-pincerna-rosado", "r": "León", "c": "R", "b": "Pincerna", "n": "Pincerna Rosado", "e": 8},
 {"id": "valjunco-valjunco-rosado", "r": "León", "c": "R", "b": "Valjunco", "n": "Valjunco Rosado", "e": 7},
-{"id": "frontaura-frontaura-rose", "r": "Castilla y León", "c": "R", "b": "Frontaura", "n": "Frontaura Rosé", "e": 9}
+{"id": "frontaura-frontaura-rose", "r": "Castilla y León", "c": "R", "b": "Frontaura", "n": "Frontaura Rosé", "e": 9},
+{"id": "penascal-penascal-rosado", "r": "Castilla y León", "c": "R", "b": "Peñascal", "n": "Peñascal Rosado", "e": 5}
 ]

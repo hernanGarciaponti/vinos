@@ -272,7 +272,6 @@ Ribera del Duero|T|Protos|Protos Reserva
 Ribera del Duero|T|Protos|Protos Gran Reserva
 Ribera del Duero|T|Protos|Protos 27
 Ribera del Duero|T|Protos|Protos Finca El Grajo Viejo
-Ribera del Duero|R|Protos|Protos Rosado
 Ribera del Duero|T|Arzuaga|Arzuaga Crianza
 Ribera del Duero|T|Arzuaga|Arzuaga Reserva
 Ribera del Duero|T|Arzuaga|Arzuaga Reserva Especial
@@ -446,6 +445,10 @@ Rueda|B|Hermanos Lurton|Cuesta de Oro
 Rueda|B|De Alberto|De Alberto Verdejo
 Rueda|B|Torres|Verdeo
 Rueda|B|Castelo de Medina|Castelo de Medina Verdejo
+Rueda|B|Matarromera|Melior Verdejo
+Rueda|B|Pecholiebre|Pecholiebre Verdejo sobre Lías
+Rueda|B|Mayor de Castilla|Mayor de Castilla Verdejo
+Rueda|B|Pata Negra|Pata Negra Verdejo
 # --- BLANCOS: CASTILLA Y LEÓN (fuera de DO) ---
 Castilla y León|B|Ossian|Quintaluna
 Castilla y León|B|Ossian|Ossian
@@ -513,7 +516,6 @@ Lanzarote|B|El Grifo|El Grifo Malvasía Seco
 Lanzarote|B|Los Bermejos|Los Bermejos Malvasía Seco
 Tenerife|B|Suertes del Marqués|Trenzado
 # --- AMPLIACIÓN (revisión de bodegas) ---
-Ribera del Duero|T|Protos|Protos Joven
 Ribera del Duero|R|Protos|Protos Clarete
 Ribera del Duero|T|Emilio Moro|Emilio Moro Reserva
 Ribera del Duero|T|Emilio Moro|Finca Resalso Roble
@@ -798,3 +800,4 @@ León|R|Gordonzello|Gurdos Rosado
 León|R|Pincerna|Pincerna Rosado
 León|R|Valjunco|Valjunco Rosado
 Castilla y León|R|Frontaura|Frontaura Rosé
+Castilla y León|R|Peñascal|Peñascal Rosado
