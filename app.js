@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v76';
+const APPV = 'v77';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -1561,6 +1561,21 @@ onTap($('#tabs'), 'a', goTab);
 $('#tabs')?.addEventListener('click', e => { if (e.target.closest('a')) tabTouch = 0 });
 onTap($('#morepop'), 'a', a => { moreOpen(false); requestAnimationFrame(() => setTimeout(() => goTab(a))) }); // primero se ve cerrar el menú y luego se pinta la sección
 // y los botones de la cabecera y de la barra de abajo
+// Los vinos y las bodegas también se abren al levantar el dedo. Se escucha en el propio elemento tocado: si la lista se repinta
+// justo en ese momento (al entrar llegan las notas y las fotos), el toque no se pierde y se abre el mismo vino en la lista nueva.
+{
+  let sc = 0; addEventListener('scroll', e => { sc = e.timeStamp }, { passive: true, capture: true });
+  for (const z of document.querySelectorAll('#list,#rank,#blist,#pend,#casa,#plan,#pasap')) z.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1 || e.timeStamp - sc < 90) return; // un toque para frenar la lista no abre nada
+    const a = e.target.closest('button,a,input,select,textarea,label,[data-bod],[data-id]'), n = e.target; if (!a?.matches('[data-id],[data-bod]')) return;
+    const x = e.touches[0].clientX, y = e.touches[0].clientY, t0 = e.timeStamp, s = scrollY, k = a.dataset.id ? 'id' : 'bod', v = a.dataset[k], cl = a.classList[0], ac = new AbortController();
+    n.addEventListener('touchcancel', () => ac.abort(), { signal: ac.signal, passive: true });
+    n.addEventListener('touchend', q => { ac.abort(); const c = q.changedTouches[0];
+      if (!c || !q.cancelable || q.timeStamp - t0 > 600 || Math.hypot(c.clientX - x, c.clientY - y) > 14 || Math.abs(scrollY - s) > 6) return;
+      const b = a.isConnected ? a : [...z.querySelectorAll(`[data-${k}]`)].find(o => o.dataset[k] === v && o.classList.contains(cl || 'row')); if (!b) return;
+      q.preventDefault(); b.click() }, { signal: ac.signal, passive: false });
+  }, { passive: true });
+}
 for (const id of ['#cmpbtn', '#scanbtn', '#addbtn', '#chatbtn']) onTap($(id), 'button', b => b.click());
 let qt; $('#q').addEventListener('input', e => { clearTimeout(qt); qt = setTimeout(() => { st.q = e.target.value; renderList() }, 120) });
 $('#filt').addEventListener('change', e => { st.filt = e.target.value; store.set('vino.filt', st.filt); renderList() });
@@ -1569,13 +1584,13 @@ $('#sort').addEventListener('change', e => { st.sort = e.target.value; store.set
 /* ---------- hoja de puntuación ---------- */
 function openSheet(id, draft) {
   const w = byId(id); if (!w) return;
+  if (!me || !fs) { pendingOpen = id; if (!$('#auth').hidden) toast('Primero inicia sesión'); return } // aún entrando: se abre solo en cuanto esté lista
   st.open = id;
-  if (!me || !fs) { toast('Primero inicia sesión'); return }
   const mine = rt(id, me), o = other(me);
   const d = draft || { s: mine?.s ?? 7, note: mine?.note || '', y: mine?.y || '' };
   st.draft = d; prDirty = false;
   $('#sheetIn').innerHTML =
-    `<div class="hero c${w.c}${bgOf(w) ? ' has-bg' : ''}" id="hero"${bgOf(w) ? ` style="--bgimg:url('${bgOf(w)}')"` : ''}>${bgOf(w) ? `<div class="bgph" aria-hidden="true"><img id="bgimg" data-src="${bgOf(w)}" src="${HD.get(bgOf(w)) || bgOf(w)}" alt=""></div>` : ''}<button class="x" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+    `<div class="hero c${w.c}${bgOf(w) ? ' has-bg' : ''}" id="hero"${bgOf(w) ? ` style="--bgimg:url('${bgOf(w)}')"` : ''}>${bgOf(w) ? `<div class="bgph" aria-hidden="true"><img id="bgimg" data-src="${bgOf(w)}" src="${bgOf(w)}" alt=""></div>` : ''}<button class="x" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       <div class="stage"><span id="shpic">${pic(w, 'lg')}</span></div>
       <div class="ht"><span class="eyebrow">${esc(COL[w.c] || '')} · ${esc(w.r)}</span><h2>${esc(w.n)}</h2><p>${esc(w.b)}</p><span class="hpr" id="hpr">${hprHtml(w)}</span></div>
       <div class="hsc">${pill(w.id, 'hernan')}${pill(w.id, 'baron')}</div>
@@ -1615,7 +1630,7 @@ function openSheet(id, draft) {
     </div>
     ${w.u ? `<button class="rmw" id="rmw">Borrar este vino de la lista</button>` : ''}</div>`;
   if (DESK.matches) { const c = document.querySelector('#sheetIn .scol'); for (const x of [$('#pc'), $('#sit'), $('#phs')]) c.append(x.closest('.box')) } // en el ordenador, las dos columnas igual de largas
-  hdBg(); b3dShow();
+  b3dShow();
   $('#txt').value = d.note; $('#yr').value = d.y;
   pe.edit = false; sf.open = false;
   renderOther(); markDirty(); fillPrice(); fillRange(); renderPerf(); renderAna(); renderSit(); renderWant(); renderPasW(); renderCasaW(); perfEvents(); sitEvents(); wantEvents();
@@ -1845,25 +1860,6 @@ function sharpen(c, amt = 0.32) {
     for (let ch = 0; ch < 3; ch++) o[k + ch] = s[k + ch] * (1 + 4 * amt) - amt * (s[k + ch - 4] + s[k + ch + 4] + s[k + ch - W * 4] + s[k + ch + W * 4]) }
   d.data.set(o); x.putImageData(d, 0, 0);
 }
-// En el ordenador la foto de la bodega sale mucho más ancha que en el móvil: se prepara a ese tamaño, ampliada con suavidad y con el detalle realzado
-const HD = new Map();
-async function hdBg() {
-  const e = $('#bgimg'), src = e?.dataset.src; if (!src || !DESK.matches || HD.has(src)) return;
-  HD.set(src, '');
-  try {
-    const im = await loadImg(src), [W, H] = dims(im), T = Math.round(Math.min(2080, 1040 * Math.min(2, devicePixelRatio || 1))), up = T / W;
-    const k = up > 1 ? up : 1, c = canvas(Math.round(W * k), Math.round(H * k)), x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height);
-    if (up > 1.05) { // máscara de enfoque ancha, del tamaño de lo que se ha ampliado
-      const b = canvas(c.width, c.height), y = b.getContext('2d', { willReadFrequently: true }); y.filter = `blur(${(up * .9).toFixed(1)}px)`; if (y.filter === 'none') throw 0; y.drawImage(c, 0, 0);
-      const d = x.getImageData(0, 0, c.width, c.height), p = d.data, q = y.getImageData(0, 0, c.width, c.height).data;
-      for (let i = 0; i < p.length; i += 4) { const g = (Math.random() - .5) * 5, l = (p[i] - q[i]) * .3 + (p[i + 1] - q[i + 1]) * .59 + (p[i + 2] - q[i + 2]) * .11, z = Math.max(-26, Math.min(26, l * 1.1)) + g; p[i] += z; p[i + 1] += z; p[i + 2] += z }
-      x.putImageData(d, 0, 0);
-    } else sharpen(c, .16);
-    const b = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .93)); if (!b) return;
-    const u = URL.createObjectURL(b), n = new Image(); n.src = u; await n.decode(); HD.set(src, u);
-    const v = $('#bgimg'); if (v?.dataset.src === src) v.src = u;
-  } catch (e) { }
-}
 const nearMask = (A, W, H, d) => { const o = new Uint8Array(A.length); for (let n = 0; n < A.length; n++) if (A[n]) o[n] = 1;
   for (let t = 0; t < d; t++) { const add = []; for (let n = W; n < o.length - W; n++) if (!o[n] && (o[n - 1] || o[n + 1] || o[n - W] || o[n + W])) add.push(n); for (const n of add) o[n] = 1 } return o };
 // Prepara la foto de la botella a partir de la foto original, a tamaño completo
@@ -1911,7 +1907,11 @@ async function bodegaPhoto(file, bod = byId(st.open)?.b) {
   try {
     const im = await loadImg(file), [W, H] = dims(im), k = Math.min(1, 1600 / W), c = canvas(Math.round(W * k), Math.round(H * k));
     const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
-    const img = enc(c, 380000), key = bslug(bod);
+    // si pesa demasiado se achica un poco antes que comprimirla mucho (comprimida se ve a cuadritos)
+    let img, z = c, f = 1; for (;;) { img = z.toDataURL('image/jpeg', .86); if (img.length > 380000) img = z.toDataURL('image/jpeg', .74); if (img.length <= 380000 || f < .4) break;
+      f *= .88; z = canvas(Math.round(c.width * f), Math.round(c.height * f)); const q = z.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(c, 0, 0, z.width, z.height) }
+    if (img.length > 380000) img = enc(z, 380000);
+    const key = bslug(bod);
     BG[key] = img; admRender();
     api.setDoc(api.doc(fs, 'bodegas', key), { b: bod, img, t: Date.now() }).catch(e => { if (e?.code === 'permission-denied') { delete BG[key]; admRender(); toast('Falta actualizar las reglas de Firebase para guardar fotos de bodega') } else fail(e) });
     toast(W < 1000 ? 'Fondo puesto (la foto es pequeña: en el ordenador se verá mejor con una más grande)' : 'Fondo de la bodega puesto');
@@ -2216,7 +2216,7 @@ function animClose(d) {
   setTimeout(() => { d.classList.remove('closing'); d.close() }, 190);
 }
 for (const d of ['#sheet', '#add', '#pv', '#login', '#adm', '#chat', '#bod']) $(d).addEventListener('click', e => {
-  if (e.target === e.currentTarget) { animClose(e.currentTarget); return }
+  if (e.target === e.currentTarget) { if (e.detail < 2) animClose(e.currentTarget); return } // el segundo clic de un doble clic cae en el fondo: no cuenta
   if (e.target.closest('[data-close]')) animClose(e.target.closest('dialog'));
 });
 
@@ -3621,10 +3621,14 @@ start();
 const VERSION = APPV;
 $('#ver').textContent = `Versión ${VERSION}`;
 // Buscar actualizaciones al abrir la app y cada vez que vuelve a primer plano; si hay una nueva, recargar solo.
+let used = false; for (const n of ['pointerdown', 'keydown', 'wheel']) addEventListener(n, () => { used = true }, { passive: true, capture: true });
 if ('serviceWorker' in navigator) addEventListener('load', async () => {
   const had = !!navigator.serviceWorker.controller;
-  let reloaded = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloaded) { reloaded = true; location.reload() } });
+  // La versión nueva se pone sola, pero nunca mientras se está usando la app: si ya has tocado algo, espera a que la dejes en segundo plano
+  let reloaded = false, wait = false;
+  const go = () => { if (wait && !reloaded && !document.querySelector('dialog[open]') && (!used || document.hidden)) { reloaded = true; location.reload() } };
+  document.addEventListener('visibilitychange', go);
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { wait = true; go() } });
   try {
     const reg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
     const check = () => reg.update().catch(() => {});
