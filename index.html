@@ -2,8 +2,8 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="v52">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="app-version" content="v53">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>La Cava</title>
 <meta name="description" content="La cata de Hernán y Baron: puntúa vinos españoles: tintos, blancos y rosados.">
 <meta name="theme-color" content="#3f0a1b">
@@ -1110,7 +1110,18 @@ dialog[open]::backdrop{animation:bdin .35s ease both}
 /* ---- cabecera: campana, tres puntos y área personal, los tres redondos ---- */
 .admbtn{width:38px;height:38px;min-height:0;padding:0!important;justify-content:center;border-radius:50%}
 .admbtn svg{width:20px;height:20px}
-.bellbtn{width:38px;height:38px}
+.bellbtn{width:38px;height:38px;left:calc(60px + env(safe-area-inset-left))}
+.morebtn{left:calc(14px + env(safe-area-inset-left))!important}
+/* comparar: sin zoom del iPhone al escribir y sin ver la página de detrás */
+.cxq{font-size:16px!important}
+#cmp::backdrop{background:rgba(8,2,5,.82)}
+#cmp{overflow:hidden}
+html,body{overflow-x:clip}
+#cmp .sh{overscroll-behavior:contain}
+.cxh.empty{min-width:0}
+.cxg:has(.cxh.empty){margin-top:24px}
+.cxg:has(.cxh.empty) .cxvs{top:0;width:36px;height:36px}
+.cxhits{max-height:46vh;overflow-y:auto;overscroll-behavior:contain}
 .morebtn{position:absolute;top:calc(14px + env(safe-area-inset-top));left:calc(60px + env(safe-area-inset-left));z-index:2;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;padding:0;
   border:1px solid rgba(233,207,134,.25);background:rgba(10,4,7,.32);color:#e9cf86;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:background .25s,transform .2s cubic-bezier(.3,1.5,.5,1)}
 .morebtn svg{width:20px;height:20px}
@@ -1365,7 +1376,7 @@ dialog[open]::backdrop{animation:bdin .35s ease both}
 
 <dialog id="sheet" aria-label="Vino"><div class="sh" id="sheetIn"></div></dialog>
 <dialog id="bod" aria-label="Bodega"><div class="sh" id="bodIn"></div></dialog>
-<dialog id="cmp" aria-label="Comparar vinos"><div class="sh" id="cmpIn"></div></dialog>
+<dialog id="cmp" class="full" aria-label="Comparar vinos"><div class="sh" id="cmpIn"></div></dialog>
 <dialog id="scan" aria-label="Escanear"><div class="sh" id="scanIn"></div></dialog>
 <input type="file" id="scanf" class="vh" accept="image/*" tabindex="-1" aria-hidden="true">
 

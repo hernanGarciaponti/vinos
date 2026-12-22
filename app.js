@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v52';
+const APPV = 'v53';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -2116,6 +2116,8 @@ function cmpClick(e) {
 const cmpInput = e => { const i = e.target.dataset?.cxq; if (i == null) return; cx.q[+i] = e.target.value; renderCmp() };
 $('#cmp')?.addEventListener('click', e => { if (e.target === e.currentTarget || e.target.closest('[data-close]')) { animClose(e.currentTarget); return } cmpClick(e) });
 $('#cmp')?.addEventListener('input', cmpInput);
+// al escribir en Comparar, sube la casilla arriba del todo para que los resultados queden por encima del teclado
+$('#cmp')?.addEventListener('focusin', e => { if (e.target.dataset?.cxq == null) return; setTimeout(() => { const sh = $('#cmpIn'), g = e.target.closest('.cxg'); if (sh && g) sh.scrollTo({ top: Math.max(0, g.offsetTop - 8), behavior: 'smooth' }); scrollTo(0, 0) }, 320) });
 $('#cmpbtn')?.addEventListener('click', () => openCmp());
 
 /* ---------- planes: «Qué abro hoy» y «Ruta de bodegas» ---------- */
