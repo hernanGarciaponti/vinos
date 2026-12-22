@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v89';
+const APPV = 'v90';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -3760,7 +3760,7 @@ function openFromLink() {
   const id = new URLSearchParams(location.search).get('w') || pendingOpen;
   if (!id) return;
   if (!me || !fs || !byId(id)) { pendingOpen = id; return }
-  pendingOpen = null; history.replaceState(null, '', location.pathname + location.hash);
+  pendingOpen = null; history.replaceState(history.state, '', location.pathname + location.hash);
   openSheet(id);
 }
 navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.open) { pendingOpen = e.data.open; openFromLink() } else if (/^#[a-z]+$/.test(e.data?.hash || '')) location.hash = e.data.hash });
@@ -3884,7 +3884,7 @@ if ('serviceWorker' in navigator) addEventListener('load', async () => {
 });
 
 // Quita el ?r= que deja el botón «Reparar»
-if (/[?&]r=/.test(location.search) && !/[?&]w=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
+if (/[?&]r=/.test(location.search) && !/[?&]w=/.test(location.search)) history.replaceState(history.state, '', location.pathname + location.hash);
 if (document.querySelector('meta[name=app-version]')?.content === APPV) try { sessionStorage.removeItem('vino.mix') } catch (e) { }
 // Todo ha cargado bien: fuera el aviso de «Reparar»
 window.__cavaOK = true;
@@ -3896,3 +3896,30 @@ document.addEventListener('load', e => {
   const i = e.target; if (!i.matches?.('img[data-bgw]') || i.naturalWidth >= 1200) return;
   const t = i.closest('.arow')?.querySelector('.atx small'); if (t && !t.dataset.sm) { t.dataset.sm = 1; t.append(` · foto pequeña (${i.naturalWidth} de ancho)`) }
 }, true);
+
+/* ---------- la flecha «atrás» del navegador (y el gesto del móvil) cierra lo que esté abierto ----------
+   Cada ventana abierta (ficha, bodega, chat…) es un paso más en el historial; d = cuántas hay abiertas en ese paso.
+   Si se cierra con la X, ese paso se retira; si queda alguno enterrado (se cambió de sección), «atrás» se lo salta. */
+{
+  const pila = []; let wait = 0, job = 0;
+  const depth = () => history.state?.d || 0;
+  const sync = () => {
+    clearTimeout(job); job = 0; if (wait) return;
+    const n = pila.length, d = depth(); if (n === d) return;
+    if (n > d) { for (let i = d + 1; i <= n; i++) history.pushState({ lc: 1, d: i }, ''); return }
+    wait = setTimeout(() => { wait = 0 }, 800); history.go(n - d);
+  };
+  const later = () => { if (!job) job = setTimeout(sync, 0) };
+  const mo = new MutationObserver(l => {
+    for (const m of l) { const e = m.target, i = pila.indexOf(e); if (e.open && i < 0) { if (!e.classList.contains('closing')) pila.push(e) } else if (!e.open && i >= 0) pila.splice(i, 1) }
+    later();
+  });
+  for (const e of document.querySelectorAll('dialog')) mo.observe(e, { attributes: true, attributeFilter: ['open'] });
+  addEventListener('popstate', () => {
+    if (wait) { clearTimeout(wait); wait = 0; later(); return }
+    if (!history.state) return; // sección nueva, no es «atrás»
+    while (pila.length > depth()) animClose(pila.pop());
+    later();
+  });
+  later(); // al recargar con una ficha abierta sobra un paso
+}
