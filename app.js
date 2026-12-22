@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v72';
+const APPV = 'v74';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -48,21 +48,47 @@ let TH = {}, THm = {}, PR = {}, ph = [], unPh = null, prDirty = false, pv = null
 const validImg = s => typeof s === 'string' && s.length < 700000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s);
 const eur = v => v == null ? '' : Number(v).toLocaleString('es-ES', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' €';
 const pic = (w, cls = '') => {
-  const t = TH[w.id]; if (!t) return bottle(w, cls);
-  const u = CUT.get(t); if (u === undefined) cutBg(t, THm[w.id]?.mask);
-  return `<img class="ph ${cls}${u ? ' cut' : ''}" data-th="${esc(w.id)}" src="${u || t}" alt="" decoding="async">`;
+  const t = TH[w.id], s0 = CUT0.get(w.id), img = (src, cut) => `<img class="ph ${cls}${cut ? ' cut' : ''}" data-th="${esc(w.id)}" src="${src}" alt="" decoding="${cut ? 'sync' : 'async'}">`;
+  if (!t) return s0?.u ? img(s0.u, true) : bottle(w, cls);
+  let u = CUT.get(t);
+  if (u === undefined && s0 && s0.s === cutSig(t, THm[w.id]?.mask)) CUT.set(t, u = s0.u);
+  if (u == null) { cutBg(t, THm[w.id]?.mask, w.id, cls.includes('lg')); return s0?.u ? img(s0.u, true) : bottle(w, cls).replace('<svg ', `<svg data-th="${esc(w.id)}" data-cls="${esc(cls)}" `) }
+  return img(u || t, !!u);
 };
+// Los recortes ya hechos se guardan en el dispositivo: al abrir la app salen al momento, sin rehacerlos ni enseñar la foto en bruto
+const CUT0 = new Map(), CUTV = 'c1';
+const cutSig = (a, m = '') => { let h = 7; for (const t of [a, m || '']) { h = Math.imul(h ^ t.length, 16777619); for (let i = t.length % 89; i < t.length; i += 89) h = Math.imul(h ^ t.charCodeAt(i), 16777619) } return CUTV + (h >>> 0).toString(36) };
+const cutDb = new Promise(ok => { try { const r = indexedDB.open('cava-recortes', 1); r.onupgradeneeded = () => r.result.createObjectStore('c'); r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => ok(null) } catch (e) { ok(null) } });
+const cutsReady = cutDb.then(db => db && new Promise(ok => {
+  const r = db.transaction('c').objectStore('c').openCursor();
+  r.onsuccess = () => { const c = r.result; if (!c) return ok(); const v = c.value; if (v?.s?.startsWith(CUTV) && !CUT0.has(c.key)) CUT0.set(c.key, { s: v.s, u: v.b ? URL.createObjectURL(v.b) : '' }); c.continue() };
+  r.onerror = () => ok();
+})).catch(() => {});
+const cutSave = (id, v) => cutDb.then(db => { if (db) { const o = db.transaction('c', 'readwrite').objectStore('c'); v ? o.put(v, id) : o.delete(id) } }).catch(() => {});
 // ---- Recorte de la botella (quitar el fondo) ----
-// segment() mira la foto, detecta el fondo liso (blanco o claro) y deja solo la botella.
-// Devuelve el canal de transparencia y el rectángulo de la botella, o null si la foto no tiene fondo liso.
+// segment() mira la foto, averigua el fondo y deja solo la botella. Vale para fondo transparente (PNG), blanco o claro,
+// liso de cualquier color (también negro) y de cuadritos. Devuelve la transparencia y el rectángulo de la botella, o null.
 function segment(p, W, H) {
-  const N = W * H, at = (i, j) => (j * W + i) * 4;
-  const corner = (i, j) => { let r = 0, g = 0, b = 0; for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 3; dx++) { const k = at(i + dx, j + dy); r += p[k]; g += p[k + 1]; b += p[k + 2] } return [r / 9, g / 9, b / 9] };
-  const bg = [corner(1, 1), corner(W - 4, 1), corner(1, H - 4), corner(W - 4, H - 4)].sort((a, b) => (b[0] + b[1] + b[2]) - (a[0] + a[1] + a[2]))[0];
-  if (bg[0] + bg[1] + bg[2] < 540) return null;
-  const D = new Float32Array(N);
-  for (let n = 0, k = 0; n < N; n++, k += 4) D[n] = Math.hypot(p[k] - bg[0], p[k + 1] - bg[1], p[k + 2] - bg[2]);
-  const T1 = 16, T2 = 52;
+  const N = W * H, at = (i, j) => (j * W + i) * 4, D = new Float32Array(N);
+  const edge = []; for (let i = 0; i < W; i += 2) edge.push(at(i, 1), at(i, H - 2)); for (let j = 0; j < H; j += 2) edge.push(at(1, j), at(W - 2, j));
+  const clear = edge.filter(k => p[k + 3] < 40).length > edge.length * .3;
+  let T2 = 52, bg = [255, 255, 255], dark = false;
+  if (clear) for (let n = 0; n < N; n++) D[n] = p[n * 4 + 3] >= 200 ? 999 : 0;
+  else {
+    const corner = (i, j) => { let r = 0, g = 0, b = 0; for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 3; dx++) { const k = at(i + dx, j + dy); r += p[k]; g += p[k + 1]; b += p[k + 2] } return [r / 9, g / 9, b / 9] };
+    const dist = (k, c) => Math.hypot(p[k] - c[0], p[k + 1] - c[1], p[k + 2] - c[2]);
+    const med = l => [0, 1, 2].map(c => l.map(k => p[k + c]).sort((a, b) => a - b)[l.length >> 1]);
+    bg = [corner(1, 1), corner(W - 4, 1), corner(1, H - 4), corner(W - 4, H - 4)].sort((a, b) => (b[0] + b[1] + b[2]) - (a[0] + a[1] + a[2]))[0];
+    let bg2 = null;
+    const c1 = med(edge), far = edge.filter(k => dist(k, c1) > 14);
+    if (far.length > edge.length * .2) { const c2 = med(far); if (far.filter(k => dist(k, c2) <= 14).length > far.length * .8 && Math.max(...c1) - Math.min(...c1) < 14 && Math.max(...c2) - Math.min(...c2) < 14) { bg = c1; bg2 = c2 } }
+    if (!bg2 && bg[0] + bg[1] + bg[2] < 540) {
+      if (far.length > edge.length * .08) return null; // fondo con cosas: no se puede recortar bien
+      bg = c1; dark = bg[0] + bg[1] + bg[2] < 120; T2 = dark ? 13 : 34;
+    }
+    for (let n = 0, k = 0; n < N; n++, k += 4) { D[n] = dist(k, bg); if (bg2) D[n] = Math.min(D[n], dist(k, bg2)) }
+    if (bg2) bg = bg.map((v, i) => (v + bg2[i]) / 2);
+  }
   // 1) fondo: todo lo parecido al fondo que toca el borde de la foto
   const seen = new Uint8Array(N), q = new Int32Array(N); let qh = 0, qt = 0;
   const push = n => { if (!seen[n] && D[n] < T2) { seen[n] = 1; q[qt++] = n } };
@@ -86,7 +112,7 @@ function segment(p, W, H) {
   const M = info[best], keep = new Uint8Array(cur + 1); keep[best] = 1;
   for (let c = 1; c <= cur; c++) { const f = info[c]; if (c !== best && f.cnt > N * 0.002 && Math.min(f.ma, M.ma) - Math.max(f.mi, M.mi) >= 0.6 * (f.ma - f.mi)) keep[c] = 1 }
   let fgN = 0; for (let c = 1; c <= cur; c++) if (keep[c]) fgN += info[c].cnt;
-  if (fgN / N < 0.06 || fgN / N > 0.92) return null;
+  if (fgN / N < 0.02 || fgN / N > 0.92) return null;
   // 3) contorno por filas: rellenar entrantes y huecos (p. ej. una etiqueta blanca que toca el fondo)
   const L = new Int32Array(H).fill(-1), R = new Int32Array(H).fill(-1);
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (keep[lab[j * W + i]]) { if (L[j] < 0) L[j] = i; R[j] = i }
@@ -104,31 +130,97 @@ function segment(p, W, H) {
       if (b < H && L[b] >= 0) { ld = Math.min(ld, L[b]); rd = Math.max(rd, R[b]) } }
     if (ru >= 0 && rd >= 0) { L2[j] = Math.min(L[j], Math.max(lu, ld)); R2[j] = Math.max(R[j], Math.min(ru, rd)) }
   }
-  // 4) transparencia con borde suave y sin halo del color del fondo
-  const A = new Uint8ClampedArray(N); let x0 = W, y0 = H, x1 = -1, y1 = -1;
-  for (let j = 0; j < H; j++) {
-    if (L2[j] < 0) continue;
-    for (let i = Math.max(0, L2[j] - 2); i <= Math.min(W - 1, R2[j] + 2); i++) {
-      const n = j * W + i, k = n * 4, inside = i >= L2[j] && i <= R2[j];
-      let a;
-      if (inside && (keep[lab[n]] || (i > L2[j] + 1 && i < R2[j] - 1))) a = 1;
-      else if (seen[n] || inside) a = D[n] <= T1 ? 0 : Math.min(1, (D[n] - T1) / (T2 - T1));
-      else a = 0;
-      if (a > 0 && a < 1) for (let c = 0; c < 3; c++) p[k + c] = Math.max(0, Math.min(255, (p[k + c] - bg[c] * (1 - a)) / a));
-      A[n] = Math.round(a * 255);
-      if (A[n] > 40) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j }
-    }
+  // la base nunca es más ancha que el cuerpo: lo que sobresalga abajo es la sombra
+  const hb = bot - top, mid = (V, a, b) => { const l = []; for (let j = Math.round(top + hb * a); j < top + hb * b; j++) l.push(V[j]); l.sort((x, y) => x - y); return l[l.length >> 1] };
+  const bl = mid(L2, .5, .8), br = mid(R2, .5, .8), tol = Math.max(2, (br - bl) * .03);
+  for (let j = Math.round(top + hb * .6); j <= bot; j++) { if (L2[j] < bl - tol) L2[j] = bl; if (R2[j] > br + tol) R2[j] = br }
+  // esquinas redondas de la base: lo gris y más claro que el cristal también es sombra
+  const lum = k => (p[k] + p[k + 1] + p[k + 2]) / 3, grey = k => Math.max(p[k], p[k + 1], p[k + 2]) - Math.min(p[k], p[k + 1], p[k + 2]) < 22;
+  const jr = Math.round(top + hb * .9), ref = [.15, .3, .5, .7, .85].map(f => lum(at(Math.round(bl + (br - bl) * f), jr))).sort((x, y) => x - y)[2];
+  if (!clear && !dark && ref < 110) for (let j = Math.round(top + hb * .84); j <= bot; j++) {
+    const sh = i => { const k = at(i, j); return grey(k) && lum(k) > ref + 38 }, mx = (br - bl) * (j > top + hb * .93 ? .5 : .03);
+    let l = L2[j], r = R2[j]; while (l < bl + mx && sh(l)) l++; while (r > br - mx && sh(r)) r--;
+    if (r - l < (br - bl) * .3) { L2[j] = W; R2[j] = -1 } else { L2[j] = l; R2[j] = r }
   }
+  if (dark) { // botella oscura sobre negro: se completa un lado con el otro (es simétrica)
+    const ax = (bl + br) / 2; for (let j = top; j <= bot; j++) { const h = Math.max(ax - L2[j], R2[j] - ax); L2[j] = Math.max(0, Math.round(ax - h)); R2[j] = Math.min(W - 1, Math.round(ax + h)) }
+    // el cristal negro se pierde un poco en el negro: cuerpo recto y hombros que llegan a él sin escalón
+    const hw = (br - bl) / 2; let hg = (mid(R2, .86, .93) - mid(L2, .86, .93)) / 2; if (hg < hw * .8 || hg > hw) hg = hw * .94;
+    for (let j = top; j <= bot; j++) { const h0 = (R2[j] - L2[j]) / 2, u = Math.max(0, Math.min(1, (h0 / hg - .4) / .6)), h = Math.min(hw, h0 * (1 + (hw / hg - 1) * u)); L2[j] = Math.max(0, Math.round(ax - h)); R2[j] = Math.min(W - 1, Math.round(ax + h)) }
+    const sm = V => { const c = Float32Array.from(V), d = Math.max(1, Math.round(hb * .006)); for (let j = top + d; j <= bot - d; j++) { let t = 0; for (let q = -d; q <= d; q++) t += c[j + q]; V[j] = Math.round(t / (2 * d + 1)) } };
+    sm(L2); sm(R2);
+  }
+  const A = new Uint8ClampedArray(N);
+  for (let j = top; j <= bot; j++) for (let i = Math.max(0, L2[j]); i <= Math.min(W - 1, R2[j]); i++) { const n = j * W + i; if (dark || keep[lab[n]] || (i > L2[j] + 1 && i < R2[j] - 1)) A[n] = clear && (i < L2[j] + 3 || i > R2[j] - 3) ? Math.max(p[n * 4 + 3], 1) : 255 }
+  const bx = matte(p, A, W, H, clear || dark ? null : bg);
+  return bx && { A, ...bx };
+}
+// Borde limpio. En el filo de la botella cada punto mezcla botella y fondo (de ahí el reborde blanco): se calcula cuánto
+// hay de cada cosa, se quita el fondo y el color del filo se toma de dentro de la botella. Fuera se prolonga ese color
+// para que al encoger o comprimir la foto no vuelva a colarse el fondo.
+function matte(p, A, W, H, B) {
+  const N = W * H; let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let n = 0; n < N; n++) if (A[n] > 40) { const i = n % W, j = (n / W) | 0; if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j }
   if (x1 < 0) return null;
-  for (let n = W; n < N - W; n++) if (A[n] === 255 && (A[n - 1] === 0 || A[n + 1] === 0 || A[n - W] === 0 || A[n + W] === 0)) A[n] = 170;
-  return { A, x0, y0, x1, y1 };
+  const r = Math.max(2, Math.min(6, Math.round((x1 - x0) / 65))), dep = new Uint8Array(N), out = r + 10;
+  // profundidad de cada punto respecto al borde
+  let cur = [];
+  for (let n = 0; n < N; n++) if (A[n]) { const i = n % W; if (i === 0 || i === W - 1 || n < W || n >= N - W || !A[n - 1] || !A[n + 1] || !A[n - W] || !A[n + W]) { dep[n] = 1; cur.push(n) } }
+  for (let d = 2; d <= r; d++) { const nx = []; for (const n of cur) for (const m of [n - 1, n + 1, n - W, n + W]) if (m >= 0 && m < N && A[m] && !dep[m]) { dep[m] = d; nx.push(m) } cur = nx }
+  // color de dentro, llevado hacia fuera capa a capa
+  const F = new Float32Array(N * 3), has = new Uint8Array(N), nb = [-1, 1, -W, W, -W - 1, -W + 1, W - 1, W + 1];
+  for (let n = 0; n < N; n++) if (A[n] && !dep[n]) { has[n] = 1; const k = n * 4; F[n * 3] = p[k]; F[n * 3 + 1] = p[k + 1]; F[n * 3 + 2] = p[k + 2] }
+  let front = []; const mark = new Uint8Array(N), add = (l, n) => { for (const o of nb) { const m = n + o; if (m >= 0 && m < N && !has[m] && !mark[m] && Math.abs(m % W - n % W) < 2) { mark[m] = 1; l.push(m) } } };
+  for (let n = 0; n < N; n++) if (has[n] && ((dep[n - 1] || dep[n + 1] || dep[n - W] || dep[n + W]))) add(front, n);
+  for (let d = 0; d < out && front.length; d++) {
+    for (const n of front) { let c = 0, x = 0, y = 0, z = 0; for (const o of nb) { const m = n + o; if (m >= 0 && m < N && has[m] === 1) { c++; x += F[m * 3]; y += F[m * 3 + 1]; z += F[m * 3 + 2] } } c = c || 1; F[n * 3] = x / c; F[n * 3 + 1] = y / c; F[n * 3 + 2] = z / c }
+    const nx = []; for (const n of front) has[n] = 1; for (const n of front) add(nx, n); front = nx;
+  }
+  for (let n = 0; n < N; n++) {
+    if (!has[n] || (A[n] && !dep[n])) continue;
+    const k = n * 4, f = n * 3;
+    if (A[n]) {
+      const vx = B ? F[f] - B[0] : 0, vy = B ? F[f + 1] - B[1] : 0, vz = B ? F[f + 2] - B[2] : 0, q = vx * vx + vy * vy + vz * vz;
+      if (q > 3600) {
+        let a = ((p[k] - B[0]) * vx + (p[k + 1] - B[1]) * vy + (p[k + 2] - B[2]) * vz) / q;
+        a = a < .1 ? 0 : a > .9 ? 1 : a; if (dep[n] > 2) a = Math.max(a, (dep[n] - 2) / (r - 1)); // solo se come el filo, no la botella
+        A[n] = Math.round(A[n] * a);
+        const w = dep[n] <= 2 ? .85 : .5; if (p[k] + p[k + 1] + p[k + 2] > F[f] + F[f + 1] + F[f + 2] + 24 || a < 1) for (let c = 0; c < 3; c++) p[k + c] = p[k + c] * (1 - w) + F[f + c] * w;
+      }
+      if (A[n] < 250) for (let c = 0; c < 3; c++) p[k + c] = F[f + c];
+    } else for (let c = 0; c < 3; c++) p[k + c] = F[f + c];
+  }
+  return { x0, y0, x1, y1 };
+}
+// Volumen: los costados caen un poco hacia la sombra, como en un cilindro iluminado de frente
+function round3d(p, W, H) {
+  for (let j = 0; j < H; j++) {
+    let l = -1, r = -1; for (let i = 0; i < W; i++) if (p[(j * W + i) * 4 + 3] > 40) { if (l < 0) l = i; r = i }
+    const h = (r - l) / 2; if (l < 0 || h < 4) continue;
+    for (let i = l; i <= r; i++) { const t = Math.abs((i - l) / h - 1), k = (j * W + i) * 4; if (t > .68) { const f = 1 - .3 * ((t - .68) / .32) ** 2; p[k] *= f; p[k + 1] *= f; p[k + 2] *= f } }
+  }
 }
 const CUT = new Map();
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c };
-function cutBg(src, mask) {
-  if (CUT.has(src)) return;
-  CUT.set(src, null);
-  (async () => {
+// De uno en uno y empezando por lo que se ve, para no atascar la app; la ficha abierta se cuela la primera
+const cutQ = []; let cutBusy = false;
+function cutBg(src, mask, id, first) {
+  if (CUT.has(src)) { const i = first ? cutQ.findIndex(x => x.src === src) : -1; if (i > 0) cutQ.unshift(...cutQ.splice(i, 1)); return }
+  CUT.set(src, null); cutQ[first ? 'unshift' : 'push']({ src, mask, id }); cutNext();
+}
+async function cutNext() {
+  if (cutBusy) return; cutBusy = true;
+  for (let x; (x = cutQ.shift());) {
+    let b = null; try { b = await cutOne(x.src, x.mask) } catch (e) { console.warn(e) }
+    const u = b ? URL.createObjectURL(b) : ''; CUT.set(x.src, u);
+    if (x.id && TH[x.id] === x.src) { const v = { s: cutSig(x.src, x.mask), u }; CUT0.set(x.id, v); cutSave(x.id, { s: v.s, b }) }
+    document.querySelectorAll('[data-th]').forEach(e => { const id = e.dataset.th; if (TH[id] !== x.src) return; const w = byId(id);
+      if (e.tagName === 'IMG') { e.src = u || x.src; e.classList.toggle('cut', !!u) } else if (w) e.outerHTML = pic(w, e.dataset.cls || '') });
+    await new Promise(r => setTimeout(r, 0));
+  }
+  cutBusy = false;
+}
+async function cutOne(src, mask) {
     const im = await loadImg(src), W = im.width || im.naturalWidth, H = im.height || im.naturalHeight;
     const c = canvas(W, H), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
     const img = x.getImageData(0, 0, W, H), p = img.data;
@@ -137,25 +229,20 @@ function cutBg(src, mask) {
       // foto guardada con su silueta: recorte exacto
       const mk = await loadImg(mask), mc = canvas(W, H), mx = mc.getContext('2d', { willReadFrequently: true });
       mx.drawImage(mk, 0, 0, W, H); const m = mx.getImageData(0, 0, W, H).data;
-      let x0 = W, y0 = H, x1 = -1, y1 = -1;
-      for (let n = 0, k = 0; n < W * H; n++, k += 4) { const a = m[k] < 12 ? 0 : m[k] > 243 ? 255 : m[k]; p[k + 3] = a; if (a > 40) { const i = n % W, j = (n / W) | 0; if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j } }
-      if (x1 < 0) { CUT.set(src, ''); return }
-      box = { x0, y0, x1, y1 };
+      const A = new Uint8ClampedArray(W * H); for (let n = 0; n < W * H; n++) { const a = m[n * 4]; A[n] = a < 12 ? 0 : a > 243 ? 255 : a }
+      box = matte(p, A, W, H, [255, 255, 255]); // también limpia el reborde blanco de las que ya estaban guardadas
+      if (!box) return null
+      for (let n = 0; n < W * H; n++) p[n * 4 + 3] = A[n];
     } else {
       // fotos antiguas: se recortan aquí
-      const sg = segment(p, W, H); if (!sg) { CUT.set(src, ''); return }
+      const sg = segment(p, W, H); if (!sg) return null
       for (let n = 0; n < W * H; n++) p[n * 4 + 3] = sg.A[n];
       box = sg;
     }
-    x.putImageData(img, 0, 0);
+    round3d(p, W, H); x.putImageData(img, 0, 0);
     const o = canvas(box.x1 - box.x0 + 1, box.y1 - box.y0 + 1);
     o.getContext('2d').drawImage(c, box.x0, box.y0, o.width, o.height, 0, 0, o.width, o.height);
-    o.toBlob(b => {
-      if (!b) { CUT.set(src, ''); return }
-      const u = URL.createObjectURL(b); CUT.set(src, u);
-      document.querySelectorAll('img[data-th]').forEach(e => { if (TH[e.dataset.th] === src) { e.src = u; e.classList.add('cut') } });
-    }, 'image/png');
-  })().catch(e => { console.warn(e); CUT.set(src, '') });
+    return new Promise(ok => o.toBlob(ok, 'image/webp', .93));
 }
 function wrap(t, n) {
   const out = []; let l = '';
@@ -1460,7 +1547,7 @@ function openSheet(id, draft) {
   const d = draft || { s: mine?.s ?? 7, note: mine?.note || '', y: mine?.y || '' };
   st.draft = d; prDirty = false;
   $('#sheetIn').innerHTML =
-    `<div class="hero c${w.c}${bgOf(w) ? ' has-bg' : ''}" id="hero"${bgOf(w) ? ` style="--bgimg:url('${bgOf(w)}')"` : ''}>${bgOf(w) ? `<div class="bgph" aria-hidden="true"><img id="bgimg" src="${bgOf(w)}" alt=""></div>` : ''}<button class="x" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+    `<div class="hero c${w.c}${bgOf(w) ? ' has-bg' : ''}" id="hero"${bgOf(w) ? ` style="--bgimg:url('${bgOf(w)}')"` : ''}>${bgOf(w) ? `<div class="bgph" aria-hidden="true"><img id="bgimg" data-src="${bgOf(w)}" src="${HD.get(bgOf(w)) || bgOf(w)}" alt=""></div>` : ''}<button class="x" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
       <div class="stage"><span id="shpic">${pic(w, 'lg')}</span></div>
       <div class="ht"><span class="eyebrow">${esc(COL[w.c] || '')} · ${esc(w.r)}</span><h2>${esc(w.n)}</h2><p>${esc(w.b)}</p><span class="hpr" id="hpr">${hprHtml(w)}</span></div>
       <div class="hsc">${pill(w.id, 'hernan')}${pill(w.id, 'baron')}</div>
@@ -1500,6 +1587,7 @@ function openSheet(id, draft) {
     </div>
     ${w.u ? `<button class="rmw" id="rmw">Borrar este vino de la lista</button>` : ''}</div>`;
   if (DESK.matches) { const c = document.querySelector('#sheetIn .scol'); for (const x of [$('#pc'), $('#sit'), $('#phs')]) c.append(x.closest('.box')) } // en el ordenador, las dos columnas igual de largas
+  hdBg();
   $('#txt').value = d.note; $('#yr').value = d.y;
   pe.edit = false; sf.open = false;
   renderOther(); markDirty(); fillPrice(); fillRange(); renderPerf(); renderAna(); renderSit(); renderWant(); renderPasW(); renderCasaW(); perfEvents(); sitEvents(); wantEvents();
@@ -1602,7 +1690,7 @@ function fitOne(im, T) {
   const c = document.createElement('canvas'); c.width = T.w; c.height = T.h;
   const x = c.getContext('2d', { willReadFrequently: true });
   x.imageSmoothingQuality = 'high';
-  x.drawImage(im, 0, 0, W, H, 0, 0, w, h);
+  x.fillStyle = '#fff'; x.fillRect(0, 0, T.w, T.h); x.drawImage(im, 0, 0, W, H, 0, 0, w, h);
   const [r, g, b] = x.getImageData(1, 1, 1, 1).data;
   x.fillStyle = `rgb(${r},${g},${b})`; x.fillRect(0, 0, T.w, T.h);
   x.drawImage(im, 0, 0, W, H, (T.w - w) / 2, (T.h - h) / 2, w, h);
@@ -1612,7 +1700,7 @@ function fitOne(im, T) {
 function coverOne(im, T) {
   const [W, H] = dims(im), k = Math.max(T.w / W, T.h / H), sw = T.w / k, sh = T.h / k;
   const c = document.createElement('canvas'); c.width = T.w; c.height = T.h;
-  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.fillStyle = '#fff'; x.fillRect(0, 0, T.w, T.h);
   x.drawImage(im, (W - sw) / 2, (H - sh) / 2, sw, sh, 0, 0, T.w, T.h);
   return enc(c, T.max);
 }
@@ -1729,24 +1817,47 @@ function sharpen(c, amt = 0.32) {
     for (let ch = 0; ch < 3; ch++) o[k + ch] = s[k + ch] * (1 + 4 * amt) - amt * (s[k + ch - 4] + s[k + ch + 4] + s[k + ch - W * 4] + s[k + ch + W * 4]) }
   d.data.set(o); x.putImageData(d, 0, 0);
 }
+// En el ordenador la foto de la bodega sale mucho más ancha que en el móvil: se prepara a ese tamaño, ampliada con suavidad y con el detalle realzado
+const HD = new Map();
+async function hdBg() {
+  const e = $('#bgimg'), src = e?.dataset.src; if (!src || !DESK.matches || HD.has(src)) return;
+  HD.set(src, '');
+  try {
+    const im = await loadImg(src), [W, H] = dims(im), T = Math.round(Math.min(2080, 1040 * Math.min(2, devicePixelRatio || 1))), up = T / W;
+    const k = up > 1 ? up : 1, c = canvas(Math.round(W * k), Math.round(H * k)), x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height);
+    if (up > 1.05) { // máscara de enfoque ancha, del tamaño de lo que se ha ampliado
+      const b = canvas(c.width, c.height), y = b.getContext('2d', { willReadFrequently: true }); y.filter = `blur(${(up * .9).toFixed(1)}px)`; if (y.filter === 'none') throw 0; y.drawImage(c, 0, 0);
+      const d = x.getImageData(0, 0, c.width, c.height), p = d.data, q = y.getImageData(0, 0, c.width, c.height).data;
+      for (let i = 0; i < p.length; i += 4) { const g = (Math.random() - .5) * 5, l = (p[i] - q[i]) * .3 + (p[i + 1] - q[i + 1]) * .59 + (p[i + 2] - q[i + 2]) * .11, z = Math.max(-26, Math.min(26, l * 1.1)) + g; p[i] += z; p[i + 1] += z; p[i + 2] += z }
+      x.putImageData(d, 0, 0);
+    } else sharpen(c, .16);
+    const b = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .93)); if (!b) return;
+    const u = URL.createObjectURL(b), n = new Image(); n.src = u; await n.decode(); HD.set(src, u);
+    const v = $('#bgimg'); if (v?.dataset.src === src) v.src = u;
+  } catch (e) { }
+}
+const nearMask = (A, W, H, d) => { const o = new Uint8Array(A.length); for (let n = 0; n < A.length; n++) if (A[n]) o[n] = 1;
+  for (let t = 0; t < d; t++) { const add = []; for (let n = W; n < o.length - W; n++) if (!o[n] && (o[n - 1] || o[n + 1] || o[n - W] || o[n + W])) add.push(n); for (const n of add) o[n] = 1 } return o };
 // Prepara la foto de la botella a partir de la foto original, a tamaño completo
 function bottleThumb(im) {
   const [W0, H0] = dims(im), k0 = Math.min(1, 1600 / Math.max(W0, H0)), W = Math.round(W0 * k0), H = Math.round(H0 * k0);
   const c = canvas(W, H), x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, W, H);
   const img = x.getImageData(0, 0, W, H), sg = segment(img.data, W, H);
   if (!sg) return { ...fitThumb(im), small0: true, srcH: H0 };
-  // color medio del borde de la botella, para el relleno de detrás
+  // color y silueta van por separado: el color, opaco y prolongado por fuera del borde
   let r = 0, g = 0, b = 0, n = 0;
-  for (let i = 0; i < W * H; i++) if (sg.A[i] > 120 && sg.A[i] < 255) { r += img.data[i * 4]; g += img.data[i * 4 + 1]; b += img.data[i * 4 + 2]; n++ }
-  const fill = n ? `rgb(${r / n | 0},${g / n | 0},${b / n | 0})` : '#222';
+  for (let i = 0; i < W * H; i += 7) if (sg.A[i] === 255) { r += img.data[i * 4]; g += img.data[i * 4 + 1]; b += img.data[i * 4 + 2]; n++ }
+  const fill = n ? [r / n | 0, g / n | 0, b / n | 0] : [34, 34, 34], near = nearMask(sg.A, W, H, 8);
   const mk = canvas(W, H), mkx = mk.getContext('2d'), md = mkx.createImageData(W, H);
-  for (let i = 0; i < W * H; i++) { md.data[i * 4] = md.data[i * 4 + 1] = md.data[i * 4 + 2] = sg.A[i]; md.data[i * 4 + 3] = 255; img.data[i * 4 + 3] = sg.A[i] }
-  mkx.putImageData(md, 0, 0); x.putImageData(img, 0, 0);
+  const wc = canvas(W, H), wx = wc.getContext('2d'), wd = wx.createImageData(W, H);
+  for (let i = 0; i < W * H; i++) { const k = i * 4, a = sg.A[i]; md.data[k] = md.data[k + 1] = md.data[k + 2] = a; md.data[k + 3] = 255;
+    for (let c = 0; c < 3; c++) { wd.data[k + c] = img.data[k + c]; if (!near[i]) img.data[k + c] = fill[c] } wd.data[k + 3] = a; img.data[k + 3] = 255 }
+  mkx.putImageData(md, 0, 0); wx.putImageData(wd, 0, 0); x.putImageData(img, 0, 0);
   const bw = sg.x1 - sg.x0 + 1, bh = sg.y1 - sg.y0 + 1;
   const make = (T, withMask) => {
     const pad = Math.round(T.w / 24), k = Math.min((T.w - 2 * pad) / bw, (T.h - 2 * pad) / bh), w = Math.round(bw * k), h = Math.round(bh * k), ox = (T.w - w) / 2 | 0, oy = (T.h - h) / 2 | 0;
     const col = canvas(T.w, T.h), cx = col.getContext('2d'); cx.imageSmoothingQuality = 'high';
-    cx.fillStyle = withMask ? fill : '#fff'; cx.fillRect(0, 0, T.w, T.h); cx.drawImage(c, sg.x0, sg.y0, bw, bh, ox, oy, w, h);
+    cx.fillStyle = withMask ? `rgb(${fill})` : '#fff'; cx.fillRect(0, 0, T.w, T.h); cx.drawImage(withMask ? c : wc, sg.x0, sg.y0, bw, bh, ox, oy, w, h);
     if (k < 0.9) sharpen(col);
     const out = { img: enc(col, T.max) };
     if (withMask) { const mc = canvas(T.w, T.h), mx = mc.getContext('2d'); mx.imageSmoothingQuality = 'high'; mx.fillStyle = '#000'; mx.fillRect(0, 0, T.w, T.h); mx.drawImage(mk, sg.x0, sg.y0, bw, bh, ox, oy, w, h); out.mask = mc.toDataURL('image/jpeg', 0.92) }
@@ -1770,12 +1881,12 @@ async function bodegaPhoto(file, bod = byId(st.open)?.b) {
   if (!fs) { toast('Falta conectar la base de datos'); return }
   if (!bod) return;
   try {
-    const im = await loadImg(file), [W, H] = dims(im), k = Math.min(1, 1100 / W), c = canvas(Math.round(W * k), Math.round(H * k));
-    const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height);
+    const im = await loadImg(file), [W, H] = dims(im), k = Math.min(1, 1600 / W), c = canvas(Math.round(W * k), Math.round(H * k));
+    const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
     const img = enc(c, 380000), key = bslug(bod);
     BG[key] = img; admRender();
     api.setDoc(api.doc(fs, 'bodegas', key), { b: bod, img, t: Date.now() }).catch(e => { if (e?.code === 'permission-denied') { delete BG[key]; admRender(); toast('Falta actualizar las reglas de Firebase para guardar fotos de bodega') } else fail(e) });
-    toast(W < 700 ? 'Fondo puesto (la foto es pequeña; con una más grande se verá mejor)' : 'Fondo de la bodega puesto');
+    toast(W < 1000 ? 'Fondo puesto (la foto es pequeña: en el ordenador se verá mejor con una más grande)' : 'Fondo de la bodega puesto');
   } catch (e) { console.error(e); toast('No se pudo leer la foto') }
 }
 // Pegar una foto copiada (mantener pulsado → Copiar) sin guardarla en el carrete
@@ -1835,12 +1946,18 @@ $('#admlist').addEventListener('click', e => {
   else if (b.dataset.act === 'up') { adm.target = set; $('#admf').click() }
   else if (b.dataset.act === 'del' && fs) {
     if (k === 'b') { api.deleteDoc(api.doc(fs, 'bodegas', bslug(v))).catch(fail); delete BG[bslug(v)]; toast('Fondo quitado') }
-    else { api.deleteDoc(api.doc(fs, 'thumbs', v)).catch(fail); delete TH[v]; delete THm[v]; scheduleRefresh(); toast('Vuelve a salir la botella dibujada') }
+    else { api.deleteDoc(api.doc(fs, 'thumbs', v)).catch(fail); delete TH[v]; delete THm[v]; CUT0.delete(v); cutSave(v); scheduleRefresh(); toast('Vuelve a salir la botella dibujada') }
     admRender();
   }
 });
 $('#admf').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f && adm.target) adm.target(f) });
 
+// La botella de la ficha gira un poco siguiendo el ratón, como si estuviera delante de la pantalla
+if (matchMedia('(hover:hover) and (pointer:fine)').matches && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
+  let job = 0, ev; const s = $('#sheetIn'), put = (x, y) => { const e = $('#shpic'); if (e) { e.style.setProperty('--ry', x.toFixed(1) + 'deg'); e.style.setProperty('--rx', y.toFixed(1) + 'deg') } };
+  s.addEventListener('pointermove', e => { ev = e; if (!job) job = requestAnimationFrame(() => { job = 0; const h = $('#hero'); if (!h) return; const r = h.getBoundingClientRect(); if (ev.clientY > r.bottom) return put(0, 0); const b = $('#shpic').getBoundingClientRect(), c = v => Math.max(-1, Math.min(1, v)); put(c((ev.clientX - b.left - b.width / 2) / 420) * 15, c((ev.clientY - b.top - b.height / 2) / 320) * -6) }) });
+  s.addEventListener('pointerleave', () => put(0, 0));
+}
 function refreshPic() { const w = byId(st.open), e = $('#shpic'); if (w && e) e.innerHTML = pic(w, 'lg') }
 let pvEdit = false, pvDraft = null;
 const phMap = p => p.lugar ? `https://www.google.com/maps/search/${encodeURIComponent(p.lugar + (p.dir ? ', ' + p.dir : ''))}/@${p.lat},${p.lng},18z` : `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`;
@@ -1915,7 +2032,7 @@ $('#pvdel').addEventListener('click', async () => {
   if (THm[p.w]?.p === p.id) {
     const rest = ph.filter(x => x.id !== p.id);
     if (rest.length) { try { const t = makeThumb(await loadImg(rest[0].img)); setThumb(p.w, t, rest[0].id, false); TH[p.w] = t.big; THm[p.w] = { p: rest[0].id, manual: false } } catch (e) { fail(e) } }
-    else { api.deleteDoc(api.doc(fs, 'thumbs', p.w)).catch(fail); delete TH[p.w]; delete THm[p.w] }
+    else { api.deleteDoc(api.doc(fs, 'thumbs', p.w)).catch(fail); delete TH[p.w]; delete THm[p.w]; CUT0.delete(p.w); cutSave(p.w) }
   }
   refreshPic(); toast('Foto borrada');
 });
@@ -2052,12 +2169,14 @@ function listen() {
   api.onSnapshot(api.collection(fs, 'thumbs'), s => {
     const m = {}, mm = {};
     s.docs.forEach(d => { const x = d.data() || {}; if (validImg(x.img) && !(ALIAS[d.id] && m[ali(d.id)])) { m[ali(d.id)] = x.img; mm[ali(d.id)] = { p: typeof x.p === 'string' ? x.p : '', manual: !!x.manual, mask: validImg(x.mask) ? x.mask : null } } });
-    TH = m; THm = mm; scheduleRefresh(); refreshPic(); admRender();
+    TH = m; THm = mm;
+    if (!(s.metadata?.fromCache && !s.docs.length)) for (const id of [...CUT0.keys()]) if (!m[id]) { CUT0.delete(id); cutSave(id) } // fotos quitadas
+    scheduleRefresh(); refreshPic(); admRender();
   }, e => console.error(e));
   api.onSnapshot(api.collection(fs, 'bodegas'), s => {
     const m = {}; s.docs.forEach(d => { const x = d.data() || {}; if (validImg(x.img)) m[d.id] = x.img });
     BG = m; admRender(); const w = st.open && byId(st.open), h = $('#hero');
-    if (w && h && bgOf(w) !== ($('#bgimg')?.getAttribute('src') || '')) openSheet(w.id, st.draft);
+    if (w && h && bgOf(w) !== ($('#bgimg')?.dataset.src || '')) openSheet(w.id, st.draft);
   }, e => console.error(e));
   api.onSnapshot(api.collection(fs, 'perfiles'), s => {
     const m = {}, okN = v => typeof v === 'number' && v >= 0 && v <= 100;
@@ -3371,6 +3490,7 @@ async function start() {
   try { const r = await fetch('wines.json'); base = await r.json() }
   catch (e) { $('#list').innerHTML = '<p class="empty">No se pudo cargar el catálogo. Vuelve a abrir la app.</p>'; window.__bootEnd?.(); return }
   $('#tot').textContent = `${all().length} vinos`;
+  await Promise.race([cutsReady, new Promise(r => setTimeout(r, 500))]);
   render();
   openFromLink();
   // fuera la portada cuando ya está todo pintado (y las letras cargadas, sin esperar más de medio segundo)
