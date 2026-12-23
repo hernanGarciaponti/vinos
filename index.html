@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="v104">
+<meta name="app-version" content="v106">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>La Cava</title>
 <meta name="description" content="La cata de Hernán y Baron: puntúa vinos españoles: tintos, blancos y rosados.">
@@ -2196,6 +2196,8 @@ button img,.grp img{pointer-events:none;-webkit-user-drag:none}
 @keyframes wrin{from{opacity:0;transform:translateY(26px)}}@keyframes wrw{from{transform:scaleX(0)}}@keyframes wrh{from{transform:scaleY(0)}}
 @media (min-width:1000px){#wrIn .wrc{border-radius:0}.wrc h2{font-size:58px}.wrcard{min-height:210px;padding:26px 30px}.wrcard b{font-size:44px}.cpadd{max-width:360px;display:flex;align-items:center;justify-content:center;margin-inline:auto}#copa{max-width:560px}.podio{max-width:640px;margin-inline:auto}.cstats{margin-inline:0}}
 .slot{position:relative}.slc{position:absolute;z-index:2;left:8px;top:156px;width:40px;height:40px;padding:0;border-radius:50%;display:grid;place-items:center;border:1px solid rgba(240,195,138,.45);background:rgba(18,10,6,.88);color:#f0c38a}.slc svg{width:20px;height:20px}
+/* v106: en el móvil todas las filas quedan pintadas de antemano; con content-visibility:auto salían vacías al deslizar deprisa */
+@media (pointer:coarse){.gcard .row,#list .gcard .row{content-visibility:visible;contain:layout paint style}}
 </style>
 </head>
 <body>

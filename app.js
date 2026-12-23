@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v104';
+const APPV = 'v106';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -68,13 +68,13 @@ let auth = null, fdb = null, creating = false, pendingOpen = null;
 let TH = {}, THm = {}, PR = {}, ph = [], unPh = null, prDirty = false, pv = null;
 const validImg = s => typeof s === 'string' && s.length < 700000 && /^data:image\/(?:jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(s);
 const eur = v => v == null ? '' : Number(v).toLocaleString('es-ES', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' €';
-const pic = (w, cls = '') => {
+const pic = (w, cls = '', mini) => {
   const t = TH[w.id], s0 = CUT0.get(w.id), img = (src, cut) => `<img class="ph ${cls}${cut ? ' cut' : ''}" data-th="${esc(w.id)}" src="${src}" alt="" decoding="${cut ? 'sync' : 'async'}">`;
-  if (!t) return s0?.u ? img(s0.u, true) : bottle(w, cls);
+  if (!t) return s0?.u ? img(mini && s0.m || s0.u, true) : bottle(w, cls);
   let u = CUT.get(t);
   if (u === undefined && s0 && s0.s === cutSig(t, THm[w.id]?.mask)) CUT.set(t, u = s0.u);
   if (u == null) { cutBg(t, THm[w.id]?.mask, w.id, cls.includes('lg')); return s0?.u ? img(s0.u, true) : bottle(w, cls).replace('<svg ', `<svg data-th="${esc(w.id)}" data-cls="${esc(cls)}" `) }
-  return img(u || t, !!u);
+  return img(mini && u && u === s0?.u && s0.m || u || t, !!u);
 };
 // Los recortes ya hechos se guardan en el dispositivo: al abrir la app salen al momento, sin rehacerlos ni enseñar la foto en bruto
 const CUT0 = new Map(), CUTV = 'c2';
@@ -82,10 +82,32 @@ const cutSig = (a, m = '') => { let h = 7; for (const t of [a, m || '']) { h = M
 const cutDb = new Promise(ok => { try { const r = indexedDB.open('cava-recortes', 1); r.onupgradeneeded = () => r.result.createObjectStore('c'); r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => ok(null) } catch (e) { ok(null) } });
 const cutsReady = cutDb.then(db => db && new Promise(ok => {
   const r = db.transaction('c').objectStore('c').openCursor();
-  r.onsuccess = () => { const c = r.result; if (!c) return ok(); const v = c.value; if (v?.s?.startsWith(CUTV) && !CUT0.has(c.key)) CUT0.set(c.key, { s: v.s, u: v.b ? URL.createObjectURL(v.b) : '' }); c.continue() };
+  r.onsuccess = () => { const c = r.result; if (!c) return ok(); const v = c.value; if (v?.s?.startsWith(CUTV) && !CUT0.has(c.key)) CUT0.set(c.key, { s: v.s, u: v.b ? URL.createObjectURL(v.b) : '', m: v.m ? URL.createObjectURL(v.m) : '' }); c.continue() };
   r.onerror = () => ok();
 })).catch(() => {});
 const cutSave = (id, v) => cutDb.then(db => { if (db) { const o = db.transaction('c', 'readwrite').objectStore('c'); v ? o.put(v, id) : o.delete(id) } }).catch(() => {});
+// Copia pequeña de cada recorte para la lista: al deslizar no hay que descomprimir la foto grande para enseñarla en miniatura.
+// Se hacen en ratos libres, una a una y sin tocar lo que se ve: se usan a partir de la siguiente vez que se abre la app.
+const MINIH = 340;
+async function makeMinis() {
+  const db = await cutDb; if (!db) return;
+  const ask = (m, f) => new Promise((ok, no) => { const r = f(db.transaction('c', m).objectStore('c')); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error) });
+  const rest = ms => new Promise(ok => setTimeout(ok, ms));
+  for (const id of await ask('readonly', o => o.getAllKeys())) {
+    while (cutBusy || document.hidden || touching() || Date.now() - lastScr < 700) await rest(500);
+    const v = await ask('readonly', o => o.get(id)); if (!v?.b || v.m !== undefined) continue;
+    let m = null, u = URL.createObjectURL(v.b);
+    try {
+      const im = await loadImg(u), W = im.naturalWidth || im.width, H = im.naturalHeight || im.height;
+      if (H > MINIH * 1.2) { const c = canvas(Math.max(1, Math.round(W * MINIH / H)), MINIH), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); m = await new Promise(ok => c.toBlob(ok, 'image/webp', .92)) }
+    } catch (e) {}
+    URL.revokeObjectURL(u);
+    const now = await ask('readonly', o => o.get(id)); if (now?.s === v.s) await ask('readwrite', o => o.put({ ...now, m }, id));
+    await rest(40);
+  }
+}
+let lastScr = 0; addEventListener('scroll', () => { lastScr = Date.now() }, { passive: true });
+setTimeout(() => cutsReady.then(makeMinis).catch(() => {}), 9000);
 // ---- Recorte de la botella (quitar el fondo) ----
 // segment() mira la foto, averigua el fondo y deja solo la botella. Vale para fondo transparente (PNG), blanco o claro,
 // liso de cualquier color (también negro) y de cuadritos. Devuelve la transparencia y el rectángulo de la botella, o null.
@@ -419,7 +441,7 @@ function row(w, showB) {
   const meta = showB ? `${w.b} · ${w.r}` : COL[w.c];
   const pr = PR[w.id], e = pr?.botella != null ? null : estPrice(w);
   const price = [pr?.copa != null ? 'copa ' + eur(pr.copa) : '', pr?.botella != null ? eur(pr.botella) : e ? '≈ ' + eur(e) : ''].filter(Boolean).join(' · ');
-  return `<button class="row" data-id="${esc(w.id)}">${pic(w)}<span class="tx"><span class="nm">${esc(w.n)}</span><span class="mt">${esc(meta)}${w.u ? ' · añadido' : ''}</span>${price ? `<span class="mp">${esc(price)}</span>` : ''}</span><span class="scs">${pill(w.id, 'hernan') + pill(w.id, 'baron')}</span></button>`;
+  return `<button class="row" data-id="${esc(w.id)}">${pic(w, '', true)}<span class="tx"><span class="nm">${esc(w.n)}</span><span class="mt">${esc(meta)}${w.u ? ' · añadido' : ''}</span>${price ? `<span class="mp">${esc(price)}</span>` : ''}</span><span class="scs">${pill(w.id, 'hernan') + pill(w.id, 'baron')}</span></button>`;
 }
 // La lista se pinta por tandas: primero lo que cabe en pantalla (al momento) y el resto en trocitos, dejando sitio a los toques.
 // Si lo que hay que pintar es igual que lo que ya se ve, no se toca nada.
@@ -435,7 +457,7 @@ function putList(parts, wrap) {
   const take = n => { let h = '', c = 0; while (i < parts.length && c < n) { const x = parts[i++](); h += x; c += x.split('class="row"').length - 1 || 1 } listH += h; return h };
   L.innerHTML = wrap ? `<div class="gcard">${take(14)}</div>` : take(14);
   const box = wrap ? L.firstElementChild : L;
-  const more = () => { listJob = 0; if (i >= parts.length) return; box.insertAdjacentHTML('beforeend', take(24)); if (i < parts.length) listJob = setTimeout(more, 16) };
+  const more = () => { listJob = 0; if (i >= parts.length) return; box.insertAdjacentHTML('beforeend', take(40)); if (i < parts.length) listJob = setTimeout(more, 8) };
   if (i < parts.length) listJob = setTimeout(more, 60);
 }
 const listMsg = h => { clearTimeout(listJob); listJob = 0; listH = null; $('#list').innerHTML = h };
