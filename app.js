@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v97';
+const APPV = 'v98';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -66,7 +66,7 @@ const store = {
 let base = [], custom = [], R = {}, api = null, fs = null, dbState = 'wait', pending = false;
 let auth = null, fdb = null, creating = false, pendingOpen = null;
 let TH = {}, THm = {}, PR = {}, ph = [], unPh = null, prDirty = false, pv = null;
-const validImg = s => typeof s === 'string' && s.length < 700000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s);
+const validImg = s => typeof s === 'string' && s.length < 700000 && /^data:image\/(?:jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(s);
 const eur = v => v == null ? '' : Number(v).toLocaleString('es-ES', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' €';
 const pic = (w, cls = '') => {
   const t = TH[w.id], s0 = CUT0.get(w.id), img = (src, cut) => `<img class="ph ${cls}${cut ? ' cut' : ''}" data-th="${esc(w.id)}" src="${src}" alt="" decoding="${cut ? 'sync' : 'async'}">`;
