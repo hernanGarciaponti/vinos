@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v99';
+const APPV = 'v100';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -3222,23 +3222,42 @@ function biHtml(o, ctxDay) {
 }
 // ---- Dónde comer: los restaurantes mejor valorados en Google Maps cerca de las bodegas del plan (o de la D.O. elegida)
 // Las notas no se guardan: se piden al sumiller cada vez que se abre la app (así lo pide Google y así están al día).
-const RS = {}, rst = { town: '', more: false, ord: 'nota' }; let rsT = 0;
+const RS = {}, rst = { town: '', more: false, ord: 'nota', txt: '', busy: false }; let rsT = 0;
 const restQ = x => x.n + ', ' + (x.dir || x.town || '');
 const telA = t => t ? `<a class="ghost sm" href="tel:${esc(String(t).replace(/[^\d+]/g, ''))}">📞 Llamar</a>` : '';
 const gmUrl = x => /^https:\/\/(maps|www)\.google\.[a-z.]+\//.test(x.url || '') ? x.url : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(restQ(x));
 const gmTown = t => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('mejores restaurantes en ' + t);
 async function rsLoad(town, pos) {
   const url = (CFG.chatUrl || '').trim(); if (RS[town] || !pos) return;
-  if (!url || !auth?.currentUser) { RS[town] = { err: 'nokey' }; renderPlan(); return }
-  RS[town] = { busy: true }; renderPlan();
+  if (!url || !auth?.currentUser || Date.now() - (+store.get('vino.nog') || 0) < 864e5) { RS[town] = { err: 'nokey' }; return }
+  RS[town] = { busy: true };
   const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 12000);
   try {
     const r = await fetch(url.replace(/\/+$/, '') + '/places', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: ctl.signal, body: JSON.stringify({ comer: 1, lat: pos[0], lng: pos[1], token: await auth.currentUser.getIdToken() }) });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok || !Array.isArray(d.items)) { console.warn('comer', r.status, d.error); RS[town] = { err: r.status === 501 ? 'nokey' : r.status === 429 ? 'cupo' : r.status === 400 ? 'viejo' : 'fallo' } }
+    if (!r.ok || !Array.isArray(d.items)) { console.warn('comer', r.status, d.error); if (r.status === 501) store.set('vino.nog', String(Date.now())); RS[town] = { err: r.status === 501 ? 'nokey' : r.status === 429 ? 'cupo' : r.status === 400 ? 'viejo' : 'fallo' } }
     else RS[town] = { items: d.items.filter(x => typeof x?.name === 'string' && typeof x.r === 'number' && typeof x.lat === 'number' && typeof x.lng === 'number').map(x => ({ id: String(x.id), n: x.name.slice(0, 80), r: x.r, k: +x.n || 0, p: +x.p || 0, tipo: String(x.tipo || '').slice(0, 40), dir: String(x.dir || '').slice(0, 120), lat: x.lat, lng: x.lng, url: String(x.url || ''), tel: String(x.tel || '').slice(0, 24), town, t: drive(pos, [x.lat, x.lng]) - 8 })) };
   } catch (e) { RS[town] = { err: 'fallo' } }
   clearTimeout(to); renderPlan();
+}
+async function rsMano(town) {
+  const txt = rst.txt.trim(); if (!txt || rst.busy) return;
+  const m = parseMaps(txt), n = (m ? m.name : /^https?:/i.test(txt) ? '' : txt).replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (!n) { toast('Ese enlace no trae el nombre. Escribe el nombre del restaurante.'); return }
+  const o = [...ruGroups().values()].find(o => o.town === town && o.pos); if (!o) return;
+  let pos = m?.lat != null ? [m.lat, m.lng] : null, dir = m?.dir || '';
+  if (!pos) { // sin enlace: se busca dónde está en OpenStreetMap (gratis); si no sale, vale la posición del pueblo
+    rst.busy = true; renderPlan(); const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 5000);
+    try {
+      const [a, b] = o.pos, r = await fetch(`https://photon.komoot.io/api/?limit=10&lat=${a}&lon=${b}&bbox=${(b - .25).toFixed(3)},${(a - .18).toFixed(3)},${(b + .25).toFixed(3)},${(a + .18).toFixed(3)}&q=${encodeURIComponent(n)}`, { signal: ctl.signal });
+      const ts = norm(n).split(/[^a-z0-9]+/).filter(t => t.length > 2 && !['restaurante', 'asador', 'meson', 'bar', 'del', 'los', 'las'].includes(t));
+      const f = ((await r.json()).features || []).find(f => POI.has(f.properties?.osm_key) && ts.length && ts.every(t => norm(f.properties.name).includes(t)));
+      if (f) { pos = [f.geometry.coordinates[1], f.geometry.coordinates[0]]; dir = [f.properties.street, f.properties.city].filter(Boolean).join(', ') }
+    } catch (e) { }
+    clearTimeout(to); rst.busy = false;
+  }
+  if (!pos || hav(pos, o.pos) > 80) pos = o.pos;
+  ru.rest = { id: 'mano', n, dir, town, lat: pos[0], lng: pos[1], tel: '' }; ru.comer = true; rst.txt = ''; saveRu(); renderPlan(); toast(n + ', puesto en el plan');
 }
 function comerHtml(sel, l, D) {
   const T = new Map(); for (const o of sel.length ? sel : ru.zona !== 'all' ? l : []) { const x = T.get(o.town) || { t: o.town, pos: o.pos, n: 0 }; x.n++; T.set(o.town, x) }
@@ -3249,8 +3268,10 @@ function comerHtml(sel, l, D) {
   const it = (x, i) => { const on = ru.rest?.id === x.id;
     return `<div class="rsi${on ? ' on' : ''}"><span class="rsn"><b>${x.r.toFixed(1).replace('.', ',')}</b><i aria-hidden="true">★</i></span><div class="rsx"><b>${esc(x.n)}</b><small>${[x.k.toLocaleString('es-ES') + (x.k === 1 ? ' opinión' : ' opiniones'), x.p ? '€'.repeat(x.p) : '', x.tipo].filter(Boolean).map(esc).join(' · ')}</small><small>${esc(x.dir)}${x.t > 2 ? ` · a ≈ ${x.t} min de ${esc(cur)}` : ''}</small>
       <div class="tla">${sel.length ? `<button class="${on ? 'btn' : 'ghost'} sm" data-rrest="${esc(x.id)}" aria-pressed="${on}">${on ? '✓ En el plan' : 'Comer aquí'}</button>` : ''}<a class="ghost sm" href="${esc(gmUrl(x))}" target="_blank" rel="noopener">Ver en Maps</a>${telA(x.tel)}</div></div></div>` };
-  const body = !d || d.busy ? `<p class="bifw"><span class="spin" aria-hidden="true"></span>Buscando los mejor valorados cerca de ${esc(cur)}…</p>`
-    : d.err ? `<p class="bifw">${{ nokey: 'Para ver aquí las notas falta conectar Google Maps con el sumiller. Mientras tanto, míralos en Google Maps:', cupo: 'Por hoy se ha llegado al límite gratis de búsquedas. Mañana vuelven a salir. Mientras tanto:', viejo: 'Hay que actualizar el código del sumiller en Cloudflare para ver aquí las notas. Mientras tanto:' }[d.err] || 'No se han podido cargar los restaurantes.'}</p><div class="tla"><a class="btn sm" href="${esc(gmTown(cur))}" target="_blank" rel="noopener">Restaurantes en ${esc(cur)}</a>${d.err === 'fallo' ? '<button class="ghost sm" data-rsre="1">Reintentar</button>' : ''}</div>`
+  // sin las notas dentro de la app: se miran en Google Maps y el que elijáis se apunta aquí
+  const mano = `<a class="btn rsg" href="${esc(gmTown(cur))}" target="_blank" rel="noopener">Ver restaurantes en ${esc(cur)}</a><p class="rsp">Se abre Google Maps, con las notas y las opiniones.</p>
+    ${sel.length ? `<form id="rsf" data-t="${esc(cur)}"><label class="lb" for="rsin">¿Ya habéis elegido? Ponlo en el plan</label><div class="rfi"><input id="rsin" maxlength="400" autocomplete="off" enterkeyhint="done" placeholder="Nombre o enlace de Google Maps" value="${esc(rst.txt)}"><button class="ghost sm" type="submit">${rst.busy ? 'Poniendo…' : 'Añadir'}</button></div></form>` : '<p class="rsp">Añade alguna bodega con el <b>+</b> y podrás poner el restaurante en el plan del día.</p>'}`;
+  const body = !d?.items ? (d?.err === 'cupo' ? '<p class="bifw">Por hoy se ha llegado al límite gratis de búsquedas. Mañana vuelven a salir aquí.</p>' : '') + mano
       : !all.length ? `<p class="bifw">Google Maps no tiene restaurantes con nota cerca de ${esc(cur)}.</p>`
         : `<div class="chips rso">${[['nota', '★ Mejor nota'], ['cerca', 'Más cerca']].map(([k, t]) => `<button data-rso="${k}" aria-pressed="${rst.ord === k}">${t}</button>`).join('')}</div>${show.map(it).join('')}${all.length > 4 ? `<button class="ghost rsm" data-rsm="1">${rst.more ? 'Ver menos' : `Ver ${all.length - 4} más`}</button>` : ''}<small class="anaf">Notas y opiniones de Google Maps. «Mejor nota» tiene en cuenta también cuántas opiniones hay.</small>`;
   return `<div class="rsb"><h3>🍽️ Dónde comer</h3><p class="rsp">${sel.length ? 'Cerca de las bodegas de vuestro plan' : 'En los pueblos con más bodegas de ' + esc(ru.zona)}</p>${ts.length > 1 ? `<div class="chips">${ts.map(x => `<button data-rst="${esc(x.t)}" aria-pressed="${x.t === cur}">${esc(x.t)}</button>`).join('')}</div>` : `<p class="rsp"><b>${esc(cur)}</b></p>`}${body}</div>`;
@@ -3316,9 +3337,9 @@ function renderBodInfo() {
 const planSeg = () => `<div class="rkseg rkt pseg" role="tablist">${[['hoy', '🍽️ Qué abro hoy'], ['ruta', '🚗 Ruta de bodegas']].map(([k, t]) => `<button role="tab" data-pk2="${k}" aria-selected="${plan.k === k}">${t}</button>`).join('')}</div>`;
 function renderPlan() {
   const box = $('#plan'); if (!box) return;
-  const keep = document.activeElement?.id === 'ruf';
+  const ae = document.activeElement, keep = ['ruf', 'rsin'].includes(ae?.id) && box.contains(ae) ? ae.id : '', at = keep ? ae.selectionStart : 0;
   box.innerHTML = planSeg() + (plan.k === 'ruta' ? renderRuta() : renderHoy());
-  if (keep) $('#ruf')?.focus();
+  if (keep) { const i = $('#' + keep); if (i) { i.focus({ preventScroll: true }); try { i.setSelectionRange(at, at) } catch (e) { } } }
 }
 async function ruGeo(q) {
   q = q.trim(); if (!q) return;
@@ -3349,7 +3370,6 @@ $('#plan')?.addEventListener('click', e => {
   if (d.rst) { rst.town = d.rst; rst.more = false; clearTimeout(rsT); const o = [...ruGroups().values()].find(o => o.town === d.rst && o.pos); if (!RS[d.rst] && o) rsLoad(d.rst, o.pos); else renderPlan(); return }
   if (d.rso) { rst.ord = d.rso; renderPlan(); return }
   if (d.rsm) { rst.more = !rst.more; renderPlan(); return }
-  if (d.rsre) { for (const k in RS) if (RS[k].err) delete RS[k]; renderPlan(); return }
   if (d.rrq) { ru.rest = null; saveRu(); renderPlan(); return }
   if (d.rrest) { const x = Object.values(RS).flatMap(v => v.items || []).find(x => x.id === d.rrest); if (!x) return; if (ru.rest?.id === x.id) ru.rest = null; else { ru.rest = { id: x.id, n: x.n, dir: x.dir, town: x.town, lat: x.lat, lng: x.lng, tel: x.tel }; ru.comer = true; toast(x.n + ', puesto en el plan') } saveRu(); renderPlan(); return }
   if (d.rclr) { ru.sel = []; ru.done = {}; ru.rest = null; saveRu(); renderPlan(); return }
@@ -3388,7 +3408,8 @@ $('#plan')?.addEventListener('change', e => {
   else if (t.dataset.rdur) { ru.dur[t.dataset.rdur] = +t.value; saveRu(); renderPlan() }
   else if (t.id === 'ruf' && UB) { const n = norm(t.value); if ([...Object.keys(UB.c), ...Object.keys(UB.t)].some(k => norm(k) === n)) ruGeo(t.value) }
 });
-$('#plan')?.addEventListener('submit', e => { if (e.target.id === 'ruff') { e.preventDefault(); ruGeo($('#ruf').value) } });
+$('#plan')?.addEventListener('input', e => { if (e.target.id === 'rsin') rst.txt = e.target.value });
+$('#plan')?.addEventListener('submit', e => { if (e.target.id === 'rsf') { e.preventDefault(); $('#rsin').blur(); rsMano(e.target.dataset.t); return } if (e.target.id === 'ruff') { e.preventDefault(); ruGeo($('#ruf').value) } });
 
 /* ---------- sumiller (chat) ---------- */
 const CH = { busy: false, log: [] };
