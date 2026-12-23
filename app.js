@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v101';
+const APPV = 'v102';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -2015,32 +2015,46 @@ function admMore() {
   }
 }
 $('#adm').addEventListener('scroll', admMore, { passive: true, capture: true });
-// Ordenador: índice de letras, letra grande mientras bajas y botón para volver arriba
+// Índice de letras (en el móvil se puede pasar el dedo por encima), letra grande mientras bajas y botón para volver arriba
 function admAz() {
-  const n = $('#admaz'), l = !DESK.matches || adm.tab === 'quitados' ? [] : [...new Set(adm.tab === 'vinos' ? admL().map(w => az1(w.b)) : [...document.querySelectorAll('#admlist .alet')].map(e => e.dataset.l))];
-  n.hidden = l.length < 4; const h = l.map(c => `<button type="button" data-az="${c}" aria-label="Ir a la ${c}">${c}</button>`).join(''); if (n._h !== h) { n._h = h; n.innerHTML = h } admMark(true);
+  const n = $('#admaz'), l = adm.tab === 'quitados' ? [] : [...new Set(adm.tab === 'vinos' ? admL().map(w => az1(w.b)) : [...document.querySelectorAll('#admlist .alet')].map(e => e.dataset.l))];
+  n.hidden = l.length < 4; const h = l.map(c => `<button type="button" data-az="${c}" aria-label="Ir a la ${c}">${c}</button>`).join(''); if (n._h !== h) { n._h = h; n.innerHTML = h } $('.admin').classList.toggle('conaz', !n.hidden); admMark(true);
 }
 let admJ = 0, admT = 0, admC = '';
 function admMark(quiet) {
-  if (!DESK.matches) return; const d = $('#adm'), r = $('#admlist').getBoundingClientRect(); $('#admup').classList.toggle('in', d.scrollTop > 700);
+  const d = $('#adm'), r = $('#admlist').getBoundingClientRect(), y0 = admY(); $('#admup').classList.toggle('in', d.scrollTop > 700);
   $('.admin .shh').style.setProperty('--pg', Math.min(1, d.scrollTop / Math.max(1, d.scrollHeight - d.clientHeight) * (adm.tab === 'vinos' ? Math.min(1, adm.n / Math.max(1, adm.tot)) : 1)).toFixed(4));
-  let e = null; for (const y of [150, 190, 230]) { e = document.elementsFromPoint(r.left + 60, y).find(x => x.closest?.('.arow,.alet'))?.closest('.arow,.alet'); if (e) break }
+  let e = null; for (const y of [y0 + 46, y0 + 86, y0 + 126]) { e = document.elementsFromPoint(r.left + 60, y).find(x => x.closest?.('.arow,.alet'))?.closest('.arow,.alet'); if (e) break }
   const c = e?.dataset.l || (d.scrollTop < 200 ? document.querySelector('#admlist .alet')?.dataset.l : ''); if (!c) return;
   if (c !== admC) { admC = c; const b = $('#admbig'); b.textContent = c; if (!quiet) b.animate?.([{ transform: 'translateY(-50%) scale(.8)' }, { transform: 'translateY(-50%) scale(1)' }], { duration: 200, easing: 'cubic-bezier(.2,.9,.3,1.3)' }) }
   document.querySelectorAll('#admaz button').forEach(b => b.classList.toggle('on', b.dataset.az === c));
   if (quiet || $('#admaz').hidden) return; $('#admbig').classList.add('in'); clearTimeout(admT); admT = setTimeout(() => $('#admbig').classList.remove('in'), 650);
 }
-$('#adm').addEventListener('scroll', () => { if (!admJ && DESK.matches) admJ = requestAnimationFrame(() => { admJ = 0; admMark() }) }, { passive: true });
-function admGo(y) {
-  const d = $('#adm'); y = Math.max(0, y); if (Math.abs(y - d.scrollTop) < 2600) { d.scrollTo({ top: y, behavior: 'smooth' }); return }
+$('#adm').addEventListener('scroll', () => { if (!admJ) admJ = requestAnimationFrame(() => { admJ = 0; admMark() }) }, { passive: true });
+// hasta dónde tapan la cabecera y el buscador
+const admY = () => DESK.matches ? 104 : $('#adm').getBoundingClientRect().top + $('.admqw').offsetHeight + (parseFloat(getComputedStyle($('.admqw')).top) || 0);
+function admGo(y, ya) {
+  const d = $('#adm'); y = Math.max(0, y); if (ya) { d.scrollTop = y; return } if (Math.abs(y - d.scrollTop) < 2600) { d.scrollTo({ top: y, behavior: 'smooth' }); return }
   d.scrollTop = y; $('#admlist').animate?.([{ opacity: .1, transform: 'translateY(26px)' }, { opacity: 1, transform: 'none' }], { duration: 340, easing: 'cubic-bezier(.2,.8,.2,1)' });
 }
 $('#admup').addEventListener('click', () => admGo(0));
-$('#admaz').addEventListener('click', e => {
-  const c = e.target.closest('[data-az]')?.dataset.az; if (!c) return;
+function admJump(c, ya) {
   if (adm.tab === 'vinos') { const i = admL().findIndex(w => az1(w.b) === c), n = adm.n; if (i + 40 > n) { adm.n = Math.ceil((i + 60) / 80) * 80; $('#admlist').insertAdjacentHTML('beforeend', admRows(n, adm.n)) } }
-  const g = document.querySelector(`#admlist .alet[data-l="${c}"]`); if (g) admGo($('#adm').scrollTop + g.getBoundingClientRect().top - 104);
-});
+  const g = document.querySelector(`#admlist .alet[data-l="${c}"]`); if (g) admGo($('#adm').scrollTop + g.getBoundingClientRect().top - admY(), ya);
+}
+{ const n = $('#admaz'); let last = '', job = 0, tocado = 0;
+  n.addEventListener('click', e => { const c = e.target.closest('[data-az]')?.dataset.az; if (c && Date.now() - tocado > 700) admJump(c) });
+  // con el dedo: al tocar o deslizar por las letras, la lista salta a la que hay debajo
+  const ir = e => {
+    const y = e.touches[0].clientY, bs = [...n.children]; if (!bs.length) return;
+    const b = bs.find(x => y < x.getBoundingClientRect().bottom) || bs.at(-1), c = b.dataset.az; if (c === last) return; last = c;
+    bs.forEach(x => x.classList.toggle('on', x === b)); const g = $('#admbig'); g.textContent = admC = c; g.classList.add('in'); clearTimeout(admT); navigator.vibrate?.(6);
+    cancelAnimationFrame(job); job = requestAnimationFrame(() => admJump(c, true));
+  };
+  n.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); if (document.activeElement === $('#admq')) $('#admq').blur(); last = ''; ir(e) }, { passive: false });
+  n.addEventListener('touchmove', e => { e.preventDefault(); e.stopPropagation(); ir(e) }, { passive: false });
+  for (const k of ['touchend', 'touchcancel']) n.addEventListener(k, e => { e.stopPropagation(); tocado = Date.now(); clearTimeout(admT); admT = setTimeout(() => $('#admbig').classList.remove('in'), 450) });
+}
 const admTop = () => { $('#adm').scrollTop = 0; $('#admlist').scrollTop = 0 };
 function openAdm() { $('#adm').showModal(); admRender() }
 $('#admout').addEventListener('click', () => { localStorage.removeItem('vino.adm'); $('#adm').close(); toast('Has salido del área personal') });

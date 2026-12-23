@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="v101">
+<meta name="app-version" content="v102">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>La Cava</title>
 <meta name="description" content="La cata de Hernán y Baron: puntúa vinos españoles: tintos, blancos y rosados.">
@@ -2082,6 +2082,17 @@ button img,.grp img{pointer-events:none;-webkit-user-drag:none}
 @keyframes cvin{from{scale:1.16;opacity:0}40%{opacity:1}to{scale:1;opacity:1}}
 @keyframes cvpaso{to{transform:translateY(46px) scale(1.32)}}
 @keyframes cvluz{0%,100%{opacity:1}22%{opacity:.93}31%{opacity:.99}58%{opacity:.9}70%{opacity:.98}}
+/* v102: el índice de letras del Área personal, también en el móvil */
+@media (max-width:999px){
+.admaz:not([hidden]){display:flex;flex-direction:column;justify-content:center;position:sticky;order:10;align-self:flex-end;z-index:3;--ah:calc(96dvh - 168px - env(safe-area-inset-bottom));bottom:calc(14px + env(safe-area-inset-bottom));height:var(--ah);margin:calc(-1*var(--ah)) -18px 0 0;width:30px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.admaz button{flex:0 1 25px;min-height:0;width:22px;margin:0 3px 0 auto;padding:0;border:0;border-radius:7px;background:none;color:var(--gold);font-size:11px;font-weight:700;line-height:1;touch-action:none}
+.admaz button.on{background:var(--wine);color:#fff}
+.admin.conaz #admlist{padding-right:32px}.admin.conaz .admqw{padding-right:32px}
+.alet{display:flex;align-items:center;gap:12px;margin:18px 2px 10px;font:400 27px/1 var(--serif);color:var(--gold)}
+.alet::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,color-mix(in srgb,var(--gold) 50%,transparent),transparent)}
+.admbig{display:grid;place-items:center;position:sticky;order:11;align-self:flex-end;z-index:6;bottom:44dvh;width:84px;height:84px;margin:-84px 28px 0 0;border-radius:24px;background:var(--wine);color:#fff;font:400 48px/1 var(--serif);box-shadow:0 20px 44px -14px rgba(0,0,0,.75);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s,visibility 0s .2s}
+.admbig.in{opacity:1;visibility:visible;transition-delay:0s}
+}
 </style>
 </head>
 <body>
