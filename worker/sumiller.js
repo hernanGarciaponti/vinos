@@ -438,6 +438,7 @@ async function push(env, o, body) {
   if (!env.VAPID_JWK) return json(o, { error: 'Falta VAPID_JWK' }, 500);
   const token = typeof body?.token === 'string' ? body.token : '';
   const who = NAMES[body?.who] ? body.who : null;
+  if (body?.kind === 'sync' || body?.kind === 'prueba') return copasAviso(env, o, token, who, body.kind);
   const wine = typeof body?.wine === 'string' ? body.wine.slice(0, 90) : '';
   const id = typeof body?.id === 'string' ? body.id.replace(/[^a-z0-9-]/g, '').slice(0, 90) : '';
   if (!token || !who || !wine || !['rate', 'photo', 'want', 'visit'].includes(body.kind)) return json(o, { error: 'Petición no válida' }, 400);
@@ -462,6 +463,37 @@ async function push(env, o, body) {
     } catch { }
   }
   return json(o, { sent });
+}
+
+// ---- Resumen de copas: el último día de cada mes a las 12:00 (hora de España) ----
+// A esa hora no hay nadie con la sesión abierta, así que los móviles que quieren avisos se guardan en un almacén KV
+// (enlace «AVISOS»). La app lo pone al día cada vez que se abre. Lo lanza el Cron Trigger: 0 10,11 28-31 * *
+async function copasAviso(env, o, token, who, kind) {
+  if (!token || !who) return json(o, { error: 'Petición no válida' }, 400);
+  const r = await fetch(FS + 'subs?pageSize=100', { headers: { Authorization: 'Bearer ' + token } });
+  if (!r.ok) return json(o, { error: 'Sin permiso' }, 403);
+  const l = ((await r.json()).documents || []).map(d => { const f = d.fields || {}; return { who: f.who?.stringValue, endpoint: f.endpoint?.stringValue, p256dh: f.p256dh?.stringValue, auth: f.auth?.stringValue } })
+    .filter(x => NAMES[x.who] && /^https:\/\//.test(x.endpoint || '') && x.p256dh && x.auth);
+  if (!env.AVISOS) return json(o, { kv: false });
+  const s = JSON.stringify(l); if (await env.AVISOS.get('subs') !== s) await env.AVISOS.put('subs', s); // solo se escribe si cambia
+  if (kind === 'sync') return json(o, { kv: true, n: l.length });
+  return json(o, { kv: true, sent: await mandarResumen(env, enMadrid(Date.now()).mes, who) });
+}
+function enMadrid(t) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).map(x => [x.type, x.value]));
+  return { mes: p.year + '-' + p.month, dia: +p.day, hora: +p.hour, ultimo: new Date(Date.UTC(+p.year, +p.month, 0)).getUTCDate() };
+}
+async function mandarResumen(env, mes, solo) {
+  const l = JSON.parse(await env.AVISOS.get('subs') || '[]'), m = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][+mes.slice(5) - 1];
+  const text = JSON.stringify(solo ? { title: 'Avisos de copas funcionando', body: `El resumen de ${m} os llegará así el último día del mes, a las 12:00`, url: './#copas', tag: 'copas-prueba' }
+    : { title: `Vuestro ${m} en copas`, body: 'Ya está el top 3 de vinos, bodegas y bares. Tócalo para verlo.', url: './#resumen-' + mes, tag: 'resumen-' + mes });
+  let n = 0; for (const s of l) { if (solo && s.who !== solo) continue; try { if (await sendPush(env, s, text) < 300) n++ } catch { } }
+  return n;
+}
+async function finDeMes(env, t) {
+  const h = enMadrid(t); if (h.hora !== 12 || h.dia !== h.ultimo || !env.AVISOS || !env.VAPID_JWK) return 0;
+  if (await env.AVISOS.get('ultimo') === h.mes) return 0; // ya mandado
+  await env.AVISOS.put('ultimo', h.mes); return mandarResumen(env, h.mes);
 }
 
 // Ficha de visita de una bodega (enoturismo): busca en internet y contesta por apartados (más fiable que pedir JSON con búsqueda).
@@ -547,6 +579,7 @@ async function bodinfo(env, o, body) {
 }
 
 export default {
+  async scheduled(ev, env) { await finDeMes(env, ev.scheduledTime) },
   async fetch(req, env) {
     const o = req.headers.get('Origin') || '';
     if (!(ORIGINS.includes(o) || (env.EXTRA_ORIGIN && o === env.EXTRA_ORIGIN))) return new Response('Forbidden', { status: 403 });

@@ -167,5 +167,23 @@ service cloud.firestore {
         && request.resource.data.t is number
         && request.resource.data.keys().hasOnly(['w', 'who', 's', 't']);
     }
+
+    // Copas que se toma cada uno (id = <persona>__<fecha y azar>). En casa no se guarda ningún sitio
+    match /copas/{id} {
+      allow read: if signed();
+      allow delete: if signed() && resource.data.who == me();
+      allow create: if signed() && request.resource.data.who == me()
+        && id.matches(me() + '__[a-z0-9]{8,24}')
+        && request.resource.data.w is string && request.resource.data.w.size() <= 90
+        && request.resource.data.n is int && request.resource.data.n >= 1 && request.resource.data.n <= 50
+        && request.resource.data.b is bool && request.resource.data.casa is bool
+        && request.resource.data.lugar is string && request.resource.data.lugar.size() <= 80
+        && request.resource.data.dir is string && request.resource.data.dir.size() <= 120
+        && (!('lat' in request.resource.data) || request.resource.data.lat is number)
+        && (!('lng' in request.resource.data) || request.resource.data.lng is number)
+        && (request.resource.data.casa == false || (request.resource.data.lugar == '' && request.resource.data.dir == '' && !('lat' in request.resource.data) && !('lng' in request.resource.data)))
+        && request.resource.data.t is number
+        && request.resource.data.keys().hasOnly(['w', 'who', 'n', 'b', 'casa', 'lugar', 'dir', 'lat', 'lng', 't']);
+    }
   }
 }

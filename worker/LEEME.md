@@ -36,3 +36,11 @@ Vuelve a leer primero con el modelo ligero de Google (contesta en pocos segundos
 
 ## Escáner con lector en el móvil (versión 66)
 La app lee la etiqueta en el propio móvil (carpeta `vendor/ocr`, Tesseract, licencia Apache 2.0) a la vez que pregunta a Google. En el Worker, si un modelo no contesta en unos segundos se pregunta también a los siguientes y vale el primero que lea algo. Para tenerlo: *Edit code* → borrar todo → pegar **worker/sumiller.js** → *Deploy*.
+
+## Aviso del resumen de copas (versión 103)
+El último día de cada mes a las 12:00 (hora de España) el Worker manda solo un aviso con el resumen. Para tenerlo:
+1. *Edit code* → borrar todo → pegar **worker/sumiller.js** → *Deploy*. Los Secrets no se tocan.
+2. *Storage & databases → KV → Create*: nombre `avisos`.
+3. En el Worker, *Bindings → Add → KV namespace*: nombre de la variable `AVISOS` y el almacén `avisos`.
+4. En el Worker, *Settings → Trigger events → Add → Cron Triggers*: `0 10,11 28-31 * *`.
+5. Abre la app con la campana encendida → *Lo más bebido* → abajo, *Probar*.
