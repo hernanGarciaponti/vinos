@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v95';
+const APPV = 'v97';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -1247,12 +1247,10 @@ function renderPend() {
       ${o.done ? `<button class="ghost sm" data-unvis="${esc(o.b)}">Deshacer</button>` : `<button class="btn sm" data-vis="${esc(o.b)}">✓ Ya fuimos</button>`}
       ${o.l.some(x => x.who === me) ? `<button class="ghost sm" data-prm="${esc(o.b)}" aria-label="Quitar ${esc(o.b)} de mi lista">Quitar</button>` : `<button class="ghost sm" data-pme="${esc(o.b)}">Yo también</button>`}</div></div>
       <div class="pmeta">${whoLine(o.l, () => !!o.done)}</div></div>` };
-  let body;
+  let body, lists = '';
   if (pst.k === 'v') {
-    const q = norm(pst.q).trim(), hits = q.length > 1 ? all().filter(w => { const t = norm(w.n + ' ' + w.b); return q.split(/\s+/).every(x => t.includes(x)) }).slice(0, 6) : [];
-    body = `<div class="padd"><input type="search" id="pq" placeholder="Apuntar un vino: busca por nombre o bodega" autocomplete="off" value="${esc(pst.q)}">
-      ${hits.length ? `<div class="phits">${hits.map(w => `<button class="phit" data-pv="${esc(w.id)}"><span><b>${esc(w.n)}</b><small>${esc(w.b)} · ${esc(w.r)}</small></span><span class="star">${myPen('v', w.id) ? '★' : '☆'}</span></button>`).join('')}</div>` : q.length > 1 ? `<small class="pvw">No está en la lista. Puedes añadirlo con «+ Añadir vino» y luego apuntarlo.</small>` : ''}</div>
-      ${vOpen.length ? `<div class="plist">${vOpen.map(vItem).join('')}</div>` : `<p class="empty">No hay vinos pendientes${pst.f !== 'all' ? ' de ' + P[pst.f] : ''}. Abre cualquier vino y pulsa «☆ Quiero probarlo».</p>`}
+    body = `<div class="padd"><input type="search" id="pq" placeholder="Apuntar un vino: busca por nombre o bodega" autocomplete="off" autocorrect="off" spellcheck="false" value="${esc(pst.q)}"><div id="pvh">${penHits()}</div></div>`;
+    lists = `${vOpen.length ? `<div class="plist">${vOpen.map(vItem).join('')}</div>` : `<p class="empty">No hay vinos pendientes${pst.f !== 'all' ? ' de ' + P[pst.f] : ''}. Abre cualquier vino y pulsa «☆ Quiero probarlo».</p>`}
       ${vDone.length ? `<details class="pdone"><summary>Ya probados (${vDone.length})</summary><div class="plist">${vDone.map(vItem).join('')}</div></details>` : ''}`;
   } else {
     const known = bodegas().map(o => o.b);
@@ -1263,9 +1261,13 @@ function renderPend() {
       ${bOpen.length ? `<div class="plist">${bOpen.map(bItem).join('')}</div>` : `<p class="empty">No hay bodegas pendientes${pst.f !== 'all' ? ' de ' + P[pst.f] : ''}. Abre una bodega y pulsa «☆ Quiero visitarla», o apúntala aquí.</p>`}
       ${bDone.length ? `<details class="pdone"><summary>Ya visitadas (${bDone.length})</summary><div class="plist">${bDone.map(bItem).join('')}</div></details>` : ''}`;
   }
-  const keepQ = document.activeElement?.id === 'pq', pos = keepQ ? $('#pq').selectionStart : 0;
-  box.innerHTML = seg + body;
-  if (keepQ) { const i = $('#pq'); i.focus(); i.setSelectionRange(pos, pos) }
+  // si se está escribiendo, el buscador no se rehace: solo lo de alrededor
+  if (pst.k === 'v' && $('#pvh') && document.activeElement === box.querySelector('#pq')) { $('#pseg').innerHTML = seg; $('#pvh').innerHTML = penHits(); $('#pvl').innerHTML = lists; return }
+  box.innerHTML = `<div id="pseg">${seg}</div>${body}<div id="pvl">${lists}</div>`;
+}
+function penHits() {
+  const q = norm(pst.q).trim(), hits = q.length > 1 ? all().filter(w => { const t = norm(w.n + ' ' + w.b); return q.split(/\s+/).every(x => t.includes(x)) }).slice(0, 6) : [];
+  return hits.length ? `<div class="phits">${hits.map(w => `<button type="button" class="phit" data-pv="${esc(w.id)}"><span><b>${esc(w.n)}</b><small>${esc(w.b)} · ${esc(w.r)}</small></span><span class="star">${myPen('v', w.id) ? '★' : '☆'}</span></button>`).join('')}</div>` : q.length > 1 ? '<small class="pvw">No está en la lista. Puedes añadirlo con «+ Añadir vino» y luego apuntarlo.</small>' : '';
 }
 $('#pend')?.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
@@ -1286,7 +1288,7 @@ $('#pend')?.addEventListener('click', e => {
   for (const x of penOf('b', b).filter(x => x.who !== me && x.hecho && !hecho)) toast(`La marcó ${P[x.who]}; que la desmarque desde su móvil`);
   if (hecho) toast('¡Visitada! Queda en «Ya visitadas»');
 });
-$('#pend')?.addEventListener('input', e => { if (e.target.id === 'pq') { pst.q = e.target.value; renderPend() } });
+let pqt; $('#pend')?.addEventListener('input', e => { if (e.target.id === 'pq') { pst.q = e.target.value; clearTimeout(pqt); pqt = setTimeout(() => { const h = $('#pvh'); if (h) h.innerHTML = penHits() }, 70) } });
 $('#pend')?.addEventListener('submit', e => {
   e.preventDefault(); if (e.target.id !== 'pbf') return;
   const n = $('#pbn').value.trim().replace(/\s+/g, ' '); if (!n) return;
@@ -2674,7 +2676,7 @@ function refresh() {
 /* ---------- en casa: las botellas que tenéis guardadas ----------
    Cada uno lleva la suya (id = <persona>__<vino>): cuántas botellas, la añada y una nota. Se ven ordenadas por bodega. */
 let CASA = [];
-const cst = { f: store.get('vino.casaf') || '', q: '', add: false };
+const cst = { f: store.get('vino.casaf') || '', q: '', last: '' };
 const casaOf = (id, who) => CASA.find(x => x.w === id && x.who === who) || null;
 const casaN = (id, who) => who ? casaOf(id, who)?.n || 0 : CASA.filter(x => x.w === id).reduce((a, x) => a + x.n, 0);
 function casaSet(id, n, extra) {
@@ -2709,38 +2711,52 @@ function renderCasa() {
   const who = cst.f || me || 'hernan', mine = who === me;
   const l = CASA.filter(x => x.who === who && x.n > 0).map(x => ({ ...x, wi: byId(x.w) })).filter(x => x.wi);
   const tot = l.reduce((a, x) => a + x.n, 0), val = l.reduce((a, x) => a + (priceOf(x.wi) || 0) * x.n, 0), sinp = l.filter(x => !rt(x.w, who)).length;
-  const q = norm(cst.q).trim(), lf = q ? l.filter(x => q.split(/\s+/).every(t => norm(x.wi.n + ' ' + x.wi.b + ' ' + x.wi.r).includes(t))) : l;
-  const g = new Map(); lf.forEach(x => { const k = x.wi.b; if (!g.has(k)) g.set(k, []); g.get(k).push(x) });
+  const g = new Map(); l.forEach(x => { const k = x.wi.b; if (!g.has(k)) g.set(k, []); g.get(k).push(x) });
   const bods = [...g.keys()].sort((a, b) => a.localeCompare(b, 'es'));
   // cada vino, de pie en su balda (si hay varias botellas se ven detrás)
   const item = x => { const w = x.wi, pi = priceInfo(w), r = rt(w.id, who), cp = CPH[w.id + '__' + who] || CPH[w.id + '__' + other(who)], b = pic(w);
-    return `<div class="slot"><button class="slb" data-id="${esc(w.id)}" aria-label="${esc(w.n)}, ${x.n} ${x.n === 1 ? 'botella' : 'botellas'}"><span class="btl">${x.n > 2 ? `<span class="k3">${b}</span>` : ''}${x.n > 1 ? `<span class="k2">${b}</span>` : ''}<span class="k1">${b}</span></span>${r ? `<i class="tag">${num(r.s)}</i>` : ''}${cp ? `<img class="cpm" src="${cp}" alt="" decoding="async">` : ''}<span class="lab"><b>${esc(w.n)}</b><small>${[x.y ? esc(x.y) : '', pi ? esc(ptxt(pi)) : ''].filter(Boolean).join(' · ') || esc(w.r)}</small>${x.nota ? `<em>${esc(x.nota)}</em>` : ''}</span></button>${mine ? stepper(w.id, x.n, w.n) : `<span class="stp ro"><b>${x.n}</b> ${x.n === 1 ? 'botella' : 'botellas'}</span>`}</div>` };
-  const hits = cst.add && q.length > 1 ? all().filter(w => { const t = norm(w.n + ' ' + w.b); return q.split(/\s+/).every(x => t.includes(x)) }).slice(0, 8) : [];
-  box.innerHTML = `<div class="chips">${['hernan', 'baron'].map(k => `<button data-cf="${k}" aria-pressed="${who === k}">${k === me ? 'Mi bodega' : 'La de ' + P[k]}</button>`).join('')}</div>
+    return `<div class="slot" data-k="${esc(norm(w.n + ' ' + w.b + ' ' + w.r))}"><button class="slb" data-id="${esc(w.id)}" aria-label="${esc(w.n)}, ${x.n} ${x.n === 1 ? 'botella' : 'botellas'}"><span class="btl">${x.n > 2 ? `<span class="k3">${b}</span>` : ''}${x.n > 1 ? `<span class="k2">${b}</span>` : ''}<span class="k1">${b}</span></span>${r ? `<i class="tag">${num(r.s)}</i>` : ''}${cp ? `<img class="cpm" src="${cp}" alt="" decoding="async">` : ''}<span class="lab"><b>${esc(w.n)}</b><small>${[x.y ? esc(x.y) : '', pi ? esc(ptxt(pi)) : ''].filter(Boolean).join(' · ') || esc(w.r)}</small>${x.nota ? `<em>${esc(x.nota)}</em>` : ''}</span></button>${mine ? stepper(w.id, x.n, w.n) : `<span class="stp ro"><b>${x.n}</b> ${x.n === 1 ? 'botella' : 'botellas'}</span>`}</div>` };
+  // El buscador se crea una sola vez y no se vuelve a tocar: si se rehace mientras se escribe, el teclado va lento y no deja borrar seguido
+  if (!$('#cq')) box.innerHTML = '<div id="ctop"></div><div class="padd"><input type="search" id="cq" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"><div id="chits"></div></div><div id="cshelf"></div>';
+  const put = (id, h) => { const e = $(id); if (e._h !== h) { e._h = h; e.innerHTML = h } };
+  const i = $('#cq'); i.placeholder = mine ? 'Busca un vino para añadirlo' : 'Buscar en su bodega'; if (i.value !== cst.q) i.value = cst.q;
+  put('#ctop', `<div class="chips">${['hernan', 'baron'].map(k => `<button data-cf="${k}" aria-pressed="${who === k}">${k === me ? 'Mi bodega' : 'La de ' + P[k]}</button>`).join('')}</div>
     <div class="cstats"><div><strong>${tot}</strong><small>${tot === 1 ? 'botella' : 'botellas'}</small></div><div><strong>${l.length}</strong><small>${l.length === 1 ? 'vino' : 'vinos'}</small></div><div><strong>${val ? '≈ ' + eur(Math.round(val)) : '–'}</strong><small>valor aprox.</small></div><div><strong>${sinp}</strong><small>sin probar</small></div></div>
-    ${mine ? `<div class="cacts"><button class="btn" id="cscan">${IC.cam} Añadir con foto</button><button class="ghost" id="cadd" aria-pressed="${cst.add}">+ Buscar en la lista</button></div>` : ''}
-    <div class="padd"><input type="search" id="cq" placeholder="${cst.add ? 'Escribe el vino o la bodega para añadirlo' : 'Buscar en ' + (mine ? 'tu bodega' : 'su bodega')}" autocomplete="off" value="${esc(cst.q)}">
-      ${hits.length ? `<div class="phits">${hits.map(w => `<button class="phit" data-cadd1="${esc(w.id)}"><span><b>${esc(w.n)}</b><small>${esc(w.b)} · ${esc(w.r)}${casaN(w.id, me) ? ` · ya tienes ${casaN(w.id, me)}` : ''}</small></span><span class="star">+1</span></button>`).join('')}</div>` : cst.add && q.length > 1 ? '<small class="pvw">No está en la lista: añádelo con «+ Añadir vino» o con la foto.</small>' : ''}</div>
-    ${bods.length ? `<div class="shelf">${bods.map(b => g.get(b).sort((a, c) => a.wi.n.localeCompare(c.wi.n, 'es')).map(item).join('')).join('')}</div>`
-      : `<p class="empty">${q && l.length ? 'Nada con esa búsqueda.' : mine ? 'Aún no has apuntado botellas. Pulsa «Añadir con foto», haz una foto a la etiqueta y pon cuántas tienes.' : P[who] + ' aún no ha apuntado botellas.'}</p>`}
-    ${l.length ? '<small class="anaf">Valor con vuestros precios o, si no hay, el orientativo de tienda.</small>' : ''}`;
-  if (document.activeElement?.id !== 'cq' && cst.focus) { cst.focus = false; const i = $('#cq'); i?.focus() }
+    ${mine ? `<div class="cacts"><button class="btn" id="cscan">${IC.cam} Añadir con foto</button><button class="ghost" id="cadd">+ Buscar en la lista</button></div>` : ''}`);
+  put('#cshelf', `${bods.length ? `<div class="shelf">${bods.map(b => g.get(b).sort((a, c) => a.wi.n.localeCompare(c.wi.n, 'es')).map(item).join('')).join('')}</div>`
+      : `<p class="empty">${mine ? 'Aún no has apuntado botellas. Pulsa «Añadir con foto», haz una foto a la etiqueta y pon cuántas tienes.' : P[who] + ' aún no ha apuntado botellas.'}</p>`}<p class="empty" id="cno" hidden>Nada con esa búsqueda.</p>
+    ${l.length ? '<small class="anaf">Valor con vuestros precios o, si no hay, el orientativo de tienda.</small>' : ''}`);
+  casaFind();
 }
+// Lo único que cambia al escribir: las sugerencias y qué botellas se ven en las baldas
+function casaFind() {
+  const box = $('#chits'); if (!box) return; const mine = (cst.f || me || 'hernan') === me, q = norm(cst.q).trim(), ts = q.split(/\s+/);
+  const hits = mine && q.length > 1 ? all().filter(w => { const t = norm(w.n + ' ' + w.b); return ts.every(x => t.includes(x)) }) : [];
+  const last = mine && !q && cst.last && casaN(cst.last, me) ? byId(cst.last) : null;
+  const h = last ? `<div class="phits clast"><div class="phit"><span><b>${esc(last.n)}</b><small>✓ En tu bodega. Escribe otro vino para seguir.</small></span>${stepper(last.id, casaN(last.id, me), last.n)}</div></div>`
+    : hits.length ? `<div class="phits">${hits.slice(0, 8).map(w => `<button type="button" class="phit" data-cadd1="${esc(w.id)}"><span><b>${esc(w.n)}</b><small>${esc(w.b)} · ${esc(w.r)}${casaN(w.id, me) ? ` · ya tienes ${casaN(w.id, me)}` : ''}</small></span><span class="star">+1</span></button>`).join('')}</div>${hits.length > 8 ? `<small class="pvw">Hay ${hits.length - 8} más: sigue escribiendo.</small>` : ''}`
+      : mine && q.length > 1 ? '<small class="pvw">No está en la lista: añádelo con «+ Añadir vino» o con la foto.</small>' : '';
+  if (box._h !== h) { box._h = h; box.innerHTML = h }
+  let n = 0; const sl = document.querySelectorAll('#cshelf .slot'); sl.forEach(e => { const ok = !q || ts.every(t => e.dataset.k.includes(t)); if (e.hidden === ok) e.hidden = !ok; if (ok) n++ });
+  const sh = $('#cshelf .shelf'); if (sh) sh.hidden = !n; $('#cno').hidden = !sl.length || n > 0 || hits.length > 0 || (mine && q.length > 1);
+}
+// Tocar una sugerencia no quita el cursor del buscador: el teclado sigue abierto para el siguiente vino
+for (const z of ['#casa', '#pend']) $(z)?.addEventListener('mousedown', e => { if (e.target.closest('.phits') && document.activeElement?.type === 'search') e.preventDefault() });
 $('#casa')?.addEventListener('click', e => {
   const t = e.target.closest('button,[data-bod]'); if (!t) return; const d = t.dataset;
-  if (d.cf) { cst.f = d.cf; store.set('vino.casaf', d.cf); renderCasa(); return }
+  if (d.cf) { cst.f = d.cf; cst.q = ''; cst.last = ''; store.set('vino.casaf', d.cf); renderCasa(); return }
   if (d.cm) { const n = casaN(d.cm, me) - 1; if (n <= 0 && !confirm('¿Quitar este vino de tu bodega? (te quedan 0 botellas)')) return; casaSet(d.cm, n); return }
   if (d.cp) { casaSet(d.cp, casaN(d.cp, me) + 1); return }
-  if (d.cadd1) { casaSet(d.cadd1, casaN(d.cadd1, me) + 1); toast('Apuntada: ' + (byId(d.cadd1)?.n || '')); cst.q = ''; cst.add = false; renderCasa(); return }
+  if (d.cadd1) {
+    clearTimeout(cqt); const i = $('#cq'); i.value = ''; cst.q = ''; cst.last = d.cadd1; casaSet(d.cadd1, casaN(d.cadd1, me) + 1); renderCasa();
+    if (i.getBoundingClientRect().top < 80) i.scrollIntoView({ block: 'center' }); return;
+  }
   if (t.id === 'cscan') { scanOpen('casa'); return }
-  if (t.id === 'cadd') { cst.add = !cst.add; cst.q = ''; cst.focus = cst.add; renderCasa(); return }
+  if (t.id === 'cadd') { cst.q = ''; cst.last = ''; renderCasa(); $('#cq').focus(); return }
   if (d.bod) { openBod(d.bod); return }
   if (d.id) openSheet(d.id);
 });
-$('#casa')?.addEventListener('input', e => {
-  if (e.target.id !== 'cq') return; cst.q = e.target.value; const pos = e.target.selectionStart; renderCasa();
-  const i = $('#cq'); if (i) { i.focus(); i.setSelectionRange(pos, pos) }
-});
+let cqt; $('#casa')?.addEventListener('input', e => { if (e.target.id !== 'cq') return; cst.q = e.target.value; if (cst.q) cst.last = ''; clearTimeout(cqt); cqt = setTimeout(casaFind, 70) });
 // En la ficha del vino
 function renderCasaW() {
   const b = $('#casaw'), w = byId(st.open); if (!b || !w || !me) return;

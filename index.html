@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="v95">
+<meta name="app-version" content="v97">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>La Cava</title>
 <meta name="description" content="La cata de Hernán y Baron: puntúa vinos españoles: tintos, blancos y rosados.">
@@ -1992,6 +1992,11 @@ button img,.grp img{pointer-events:none;-webkit-user-drag:none}
 @keyframes admpar{from{transform:translateY(-19%)}to{transform:none}}
 /* v95: el texto de la cabecera, más cerca de la botella */
 @media (min-width:1000px){#sheet #sheetIn>.hero.has-bg>.ht,#sheet #sheetIn>.hero.has-bg>.hsc,#sheet #sheetIn>.hero.has-bg>.qa{margin-left:calc(-1*clamp(16px,(100vw - 1100px)*.2,88px))}}
+/* v96: en el móvil, la botella a la izquierda y el texto a la derecha */
+@media (max-width:999px){#sheet .hero.has-bg:not(.nop)>.stage{justify-self:start;margin:0 0 0 12px}#sheet .hero.has-bg:not(.nop)>.ht{justify-self:end;width:calc(100% - 172px);padding:250px 18px 22px 0}#sheet .hero.has-bg:not(.nop)>.bgph img{object-position:70% 50%}}
+/* v97: buscador de «Mi bodega» */
+.slot[hidden],.shelf[hidden]{display:none}
+.clast .stp{flex:none}.clast small{color:var(--gold)}
 </style>
 </head>
 <body>
