@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="v100">
+<meta name="app-version" content="v101">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>La Cava</title>
 <meta name="description" content="La cata de Hernán y Baron: puntúa vinos españoles: tintos, blancos y rosados.">
@@ -2013,6 +2013,75 @@ button img,.grp img{pointer-events:none;-webkit-user-drag:none}
 .rsg{display:flex;align-items:center;justify-content:center;text-align:center;width:100%;text-decoration:none;margin:4px 0 6px}
 #rsf{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}#rsf .lb{margin:0 0 8px}
 #rsf .rfi{display:flex;gap:8px}#rsf input{flex:1;min-width:0}#rsf button{flex:none}
+/* ================= v101: «Mi bodega» por dentro: nave con barricas, muro de ladrillo, baldas de roble ================= */
+:root[data-tab=casa]{--cv:#160d08}
+:root[data-tab=casa] :is(html,body){background:var(--cv)}
+:root[data-tab=casa] :is(main,.bar,.dock),:root[data-tab=casa] body::after{color-scheme:dark}
+:root[data-tab=casa]{scrollbar-color:#6b4527 var(--cv)}
+:root[data-tab=casa] main{padding-top:0;max-width:none}
+:root[data-tab=casa] main>:is(.backup,.ver){position:relative}
+.secth.casa{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:0;height:clamp(290px,74vw,440px);margin:0 calc(-14px - env(safe-area-inset-right)) 0 calc(-14px - env(safe-area-inset-left));padding:0 20px 20px;background:var(--cv);text-align:center;color:#fff3e4}
+.secth.casa::before{content:"";position:absolute;inset:0;z-index:-2;background:url(cava/nave.webp) 50% 58%/cover;transform-origin:50% 57%}
+.secth.casa::after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(46% 44% at 50% 50%,rgba(255,176,92,.20),transparent),linear-gradient(180deg,rgba(22,13,8,.55),transparent 26%,transparent 52%,rgba(22,13,8,.72) 82%,var(--cv))}
+.secth.casa .mic{display:none}
+.secth.casa h2{font-size:40px;letter-spacing:-.01em;text-shadow:0 2px 18px rgba(0,0,0,.85),0 1px 2px rgba(0,0,0,.6)}
+.secth.casa small{margin-top:7px;font-size:14.5px;color:#f3cf9c;text-shadow:0 1px 8px #000}
+#casa{position:relative;max-width:none;scroll-margin-top:900px;margin:0 calc(-14px - env(safe-area-inset-right)) 0 calc(-14px - env(safe-area-inset-left));padding:18px 14px 0;color:#fbeee0;
+  background:linear-gradient(180deg,var(--cv),rgba(22,13,8,.62) 90px,rgba(22,13,8,.5) 420px,rgba(22,13,8,.86) 520px,var(--cv)) 0 0/100% 560px no-repeat,url(cava/muro.webp) 50% 0/auto 560px no-repeat,var(--cv)}
+#casa>div:not(#cshelf){max-width:760px;margin-inline:auto}
+/* pizarra con las cuentas */
+#casa .cstats{gap:0;margin:16px 6px 20px;padding:4px 0;border-radius:5px;background:radial-gradient(80% 120% at 30% 10%,rgba(255,255,255,.07),transparent),linear-gradient(160deg,#2a2e2c,#1b1e1d);box-shadow:inset 0 0 18px rgba(0,0,0,.7),0 0 0 1px #1c0f07,0 0 0 7px #7a4a27,0 0 0 8px #a56b3c,0 0 0 9px #2a1509,0 18px 26px -8px rgba(0,0,0,.8)}
+#casa .cstats>div{padding:12px 3px;border:0;border-radius:0;background:none;box-shadow:none}
+#casa .cstats>div+div{border-left:1px dashed rgba(244,238,225,.2)}
+#casa .cstats strong{color:#f6f0e2;text-shadow:0 0 1px rgba(255,255,255,.55)}
+#casa .cstats small{color:#c9c8bd}
+#casa .chips button:not([aria-pressed=true]),#casa .cacts .ghost{background:rgba(24,14,9,.78);border-color:rgba(255,205,150,.26)}
+#casa #cq{background-color:rgba(20,12,8,.86);border-color:rgba(255,205,150,.3)}
+#casa .phits{background:rgba(28,17,11,.96)}
+#casa .pvw,#casa .anaf{color:#cbb39c}
+/* baldas: el muro y la tabla son una sola imagen que se repite en cada piso */
+#cshelf{margin:0 -14px}
+.shelf,#casa .shelf{--sh:360px;display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-start;margin:22px 0 0;min-height:calc(var(--sh)*2);border-radius:0;box-shadow:inset 0 26px 30px -20px #000;overflow:visible;
+  background:linear-gradient(90deg,rgba(10,5,2,.62),transparent 22%,transparent 78%,rgba(10,5,2,.62)),url(cava/balda.webp) 50% 192px/auto var(--sh) repeat,#23150d}
+.shelf[hidden],#casa .shelf[hidden]{display:none}
+.slot{flex:0 0 max(112px,min(33.333%,158px))}
+.slb{height:308px}
+.btl::after{content:"";position:absolute;z-index:-1;left:50%;bottom:-7px;width:86px;height:15px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.75),transparent)}
+.btl{z-index:0}
+.btl .ph,.btl img.ph{filter:drop-shadow(9px 3px 7px rgba(0,0,0,.62))}
+/* viga de roble que remata el muro */
+.shelf::before{content:"";position:absolute;left:0;right:0;top:-13px;height:26px;z-index:1;background:linear-gradient(180deg,rgba(255,214,160,.35) 0 1px,transparent 5px,rgba(0,0,0,.45) 92%),url(cava/balda.webp) 50% 0/auto 400px;box-shadow:0 12px 18px rgba(0,0,0,.75),0 -8px 14px -4px rgba(0,0,0,.6)}
+/* etiqueta de papel clavada en el canto de la balda */
+.lab{top:226px;left:6px;right:6px;padding:9px 6px 7px;border-radius:2px;background:radial-gradient(circle at 50% 4px,#5d4630 0 1.6px,transparent 2.2px),linear-gradient(175deg,#f1e4c9,#dcc7a2);color:#2f1d0f;box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 6px 10px -3px rgba(0,0,0,.75)}
+.slot:nth-child(3n+1) .lab{transform:rotate(-1.1deg)}.slot:nth-child(3n) .lab{transform:rotate(.9deg)}
+.lab b{font:400 14px/1.15 var(--serif)}
+.lab small{color:#7d3a22;font-weight:600;font-size:11.5px}.lab em{color:#65503a}
+.slot .stp{position:relative;background:rgba(18,10,6,.86);border-color:rgba(240,195,138,.35)}
+.tag{background:linear-gradient(180deg,#f6d79f,#c98f45);box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 4px 9px rgba(0,0,0,.6)}
+.shelf.vac{min-height:var(--sh)}
+.shelf.vac .empty{align-self:flex-start;max-width:290px;margin:44px 16px 0;padding:16px 18px;border-radius:2px;background:linear-gradient(175deg,#f1e4c9,#dcc7a2);color:#2f1d0f;box-shadow:0 8px 16px -4px rgba(0,0,0,.8);transform:rotate(-.8deg)}
+#casa #cno{color:#e9d3ba;padding:40px 16px}
+#casa .anaf{margin:0;padding:18px 18px 10px;text-align:center}
+#cshelf{background:var(--cv)}
+#casa::after{content:"";display:block;height:clamp(230px,62vw,430px);margin:0 -14px;background:linear-gradient(180deg,var(--cv),transparent 38%,transparent 70%,var(--cv)),url(cava/barricas.webp) 50% 46%/cover}
+@media (min-width:700px) and (max-width:999px){.shelf,#casa .shelf{background-image:linear-gradient(90deg,rgba(10,5,2,.6),transparent 18%,transparent 82%,rgba(10,5,2,.6)),url(cava/balda-w.webp)}#casa{background-image:linear-gradient(180deg,var(--cv),rgba(22,13,8,.62) 90px,rgba(22,13,8,.5) 420px,rgba(22,13,8,.86) 520px,var(--cv)),url(cava/muro-w.webp)}}
+@media (min-width:1000px){
+.secth.casa{height:min(54vh,520px);margin:0 calc(-1*(var(--gut) + var(--mx)));padding:0 24px 30px;background:var(--cv)}
+.secth.casa h2{font-size:58px}.secth.casa small{font-size:17px;margin-top:10px}
+#casa{margin:0 calc(-1*(var(--gut) + var(--mx)));background-image:linear-gradient(180deg,var(--cv),rgba(22,13,8,.62) 90px,rgba(22,13,8,.5) 420px,rgba(22,13,8,.86) 520px,var(--cv)),url(cava/muro-w.webp)}
+#casa .shelf{background-image:linear-gradient(90deg,rgba(10,5,2,.7),transparent 16%,transparent 84%,rgba(10,5,2,.7)),url(cava/balda-w.webp);padding:0 max(24px,calc((100% - 1240px)/2))}
+.slot{flex-basis:154px}
+.shelf::before{background-image:linear-gradient(180deg,rgba(255,214,160,.35) 0 1px,transparent 5px,rgba(0,0,0,.45) 92%),url(cava/balda-w.webp)}
+}
+/* al entrar, la nave se acerca; al bajar, caminas hacia dentro. Los faroles titilan un poco */
+@media (prefers-reduced-motion:no-preference){
+.secth.casa::before{animation:cvin 1.9s cubic-bezier(.2,.7,.2,1) both}
+.secth.casa::after{animation:cvluz 5.2s ease-in-out infinite}
+@supports (animation-timeline:scroll()){.secth.casa::before{animation:cvin 1.9s cubic-bezier(.2,.7,.2,1) both,cvpaso linear both;animation-timeline:auto,scroll(root);animation-range:normal,0 520px}}
+}
+@keyframes cvin{from{scale:1.16;opacity:0}40%{opacity:1}to{scale:1;opacity:1}}
+@keyframes cvpaso{to{transform:translateY(46px) scale(1.32)}}
+@keyframes cvluz{0%,100%{opacity:1}22%{opacity:.93}31%{opacity:.99}58%{opacity:.9}70%{opacity:.98}}
 </style>
 </head>
 <body>

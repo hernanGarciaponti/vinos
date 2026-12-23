@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v100';
+const APPV = 'v101';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -2724,7 +2724,7 @@ function renderCasa() {
     <div class="cstats"><div><strong>${tot}</strong><small>${tot === 1 ? 'botella' : 'botellas'}</small></div><div><strong>${l.length}</strong><small>${l.length === 1 ? 'vino' : 'vinos'}</small></div><div><strong>${val ? '≈ ' + eur(Math.round(val)) : '–'}</strong><small>valor aprox.</small></div><div><strong>${sinp}</strong><small>sin probar</small></div></div>
     ${mine ? `<div class="cacts"><button class="btn" id="cscan">${IC.cam} Añadir con foto</button><button class="ghost" id="cadd">+ Buscar en la lista</button></div>` : ''}`);
   put('#cshelf', `${bods.length ? `<div class="shelf">${bods.map(b => g.get(b).sort((a, c) => a.wi.n.localeCompare(c.wi.n, 'es')).map(item).join('')).join('')}</div>`
-      : `<p class="empty">${mine ? 'Aún no has apuntado botellas. Pulsa «Añadir con foto», haz una foto a la etiqueta y pon cuántas tienes.' : P[who] + ' aún no ha apuntado botellas.'}</p>`}<p class="empty" id="cno" hidden>Nada con esa búsqueda.</p>
+      : `<div class="shelf vac"><p class="empty">${mine ? 'Aún no has apuntado botellas. Pulsa «Añadir con foto», haz una foto a la etiqueta y pon cuántas tienes.' : P[who] + ' aún no ha apuntado botellas.'}</p></div>`}<p class="empty" id="cno" hidden>Nada con esa búsqueda.</p>
     ${l.length ? '<small class="anaf">Valor con vuestros precios o, si no hay, el orientativo de tienda.</small>' : ''}`);
   casaFind();
 }
@@ -2738,7 +2738,7 @@ function casaFind() {
       : mine && q.length > 1 ? '<small class="pvw">No está en la lista: añádelo con «+ Añadir vino» o con la foto.</small>' : '';
   if (box._h !== h) { box._h = h; box.innerHTML = h }
   let n = 0; const sl = document.querySelectorAll('#cshelf .slot'); sl.forEach(e => { const ok = !q || ts.every(t => e.dataset.k.includes(t)); if (e.hidden === ok) e.hidden = !ok; if (ok) n++ });
-  const sh = $('#cshelf .shelf'); if (sh) sh.hidden = !n; $('#cno').hidden = !sl.length || n > 0 || hits.length > 0 || (mine && q.length > 1);
+  const sh = $('#cshelf .shelf'); if (sh) sh.hidden = sl.length > 0 && !n; $('#cno').hidden = !sl.length || n > 0 || hits.length > 0 || (mine && q.length > 1);
 }
 // Tocar una sugerencia no quita el cursor del buscador: el teclado sigue abierto para el siguiente vino
 for (const z of ['#casa', '#pend']) $(z)?.addEventListener('mousedown', e => { if (e.target.closest('.phits') && document.activeElement?.type === 'search') e.preventDefault() });
@@ -4069,3 +4069,5 @@ document.addEventListener('load', e => {
   });
   later(); // al recargar con una ficha abierta sobra un paso
 }
+// Las imágenes de «Mi bodega» se bajan con la app en reposo, para que al entrar ya estén
+setTimeout(() => (window.requestIdleCallback || setTimeout)(() => { const w = matchMedia('(min-width:1000px)').matches ? '-w' : ''; for (const n of ['nave', 'balda' + w, 'muro' + w]) new Image().src = 'cava/' + n + '.webp' }), 5000);
