@@ -19,7 +19,7 @@ Sin hacer nada, al escribir un sitio salen sugerencias de **OpenStreetMap** (gra
 Si quieres las de **Google Maps** (más completas):
 1. Entra en console.cloud.google.com y crea un **proyecto NUEVO**, distinto del de la clave de Gemini (si activas facturación en el de Gemini, Gemini pasa a ser de pago).
 2. En ese proyecto nuevo activa **Places API (New)**. Google pide una tarjeta para Maps aunque el uso normal entra en su cupo gratis mensual (unas 10.000 búsquedas al mes; vosotros haréis muchas menos).
-3. Por seguridad: en *APIs y servicios → Places API (New) → Cuotas*, baja el límite de peticiones por día (por ejemplo a 200), y en *Facturación → Presupuestos* crea un aviso de 1 €.
+3. Para que nunca cobre: en *APIs y servicios → Places API (New) → Cuotas*, pon **SearchNearbyRequest per day** en **30** (los restaurantes con nota tienen 1.000 búsquedas gratis al mes) y **AutocompletePlacesRequest per day** en **200**. En *Facturación → Presupuestos* crea un aviso de 1 €.
 4. *Credenciales → Crear credenciales → Clave de API*. En *Restricciones de API* deja solo **Places API (New)**.
 5. En el Worker: pega otra vez el código entero de **worker/sumiller.js** (*Edit code* → *Deploy*) y añade un Secret con nombre `PLACES_KEY` y la clave como valor.
 

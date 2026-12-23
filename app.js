@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v98';
+const APPV = 'v99';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -3045,8 +3045,8 @@ const plan = { k: store.get('vino.plan') === 'ruta' ? 'ruta' : 'hoy' };
 const jget = (k, d) => { try { return { ...d, ...JSON.parse(store.get(k) || '{}') } } catch { return { ...d } } };
 const qo = jget('vino.qo', { dish: 'carne', who: 'both', max: 0, ver: '', casa: false });
 if (!qo.ver) qo.ver = qo.nuevos === false ? 'si' : 'all'; delete qo.nuevos; // all: todos · no: solo sin probar · si: solo probados
-const ru = jget('vino.ruta', { from: 'Palencia', lat: 42.010, lng: -4.528, h: 2, col: 'all', zona: 'all', pend: false, sel: [], dur: {}, done: {}, start: '10:00', comer: true });
-if (!Array.isArray(ru.sel)) ru.sel = []; if (typeof ru.dur !== 'object' || !ru.dur) ru.dur = {}; if (typeof ru.done !== 'object' || !ru.done) ru.done = {}; ru.busy = false;
+const ru = jget('vino.ruta', { from: 'Palencia', lat: 42.010, lng: -4.528, h: 2, col: 'all', zona: 'all', pend: false, sel: [], dur: {}, done: {}, start: '10:00', comer: true, rest: null });
+if (!Array.isArray(ru.sel)) ru.sel = []; if (typeof ru.dur !== 'object' || !ru.dur) ru.dur = {}; if (typeof ru.done !== 'object' || !ru.done) ru.done = {}; ru.busy = false; if (!(ru.rest && typeof ru.rest.n === 'string' && typeof ru.rest.lat === 'number' && typeof ru.rest.lng === 'number')) ru.rest = null;
 const saveQo = () => store.set('vino.qo', JSON.stringify(qo));
 const saveRu = () => { const { busy, ...o } = ru; store.set('vino.ruta', JSON.stringify(o)) };
 // Cada plato: qué color le va (0 a 1), cómo tiene que ser el vino (0-100) y qué toques le van bien
@@ -3178,13 +3178,13 @@ function ruNearest(l) { // vecino más cercano desde el punto de salida
 // El día, parada a parada: llegada, visita, comida y vuelta
 function ruDay(sel) {
   const [h0, m0] = (ru.start || '10:00').split(':').map(Number); let t = (h0 || 0) * 60 + (m0 || 0), prev = [ru.lat, ru.lng], comido = !ru.comer;
-  const steps = [];
+  const steps = [], comer = o => { const p = ru.rest && [ru.rest.lat, ru.rest.lng], leg = p ? drive(prev, p) : 0; steps.push({ comida: true, leg, ini: t + leg, fin: t + leg + 90, o }); t += leg + 90; if (p) prev = p };
   for (const o of sel) {
     const leg = drive(prev, o.pos), dur = ru.dur[o.k] || 90, ini = t + leg, fin = ini + dur;
     steps.push({ o, leg, ini, fin, dur }); t = fin; prev = o.pos;
-    if (!comido && fin >= 13 * 60 + 15) { steps.push({ comida: true, ini: fin, fin: fin + 90, o }); t = fin + 90; comido = true }
+    if (!comido && fin >= 13 * 60 + 15) { comer(o); comido = true }
   }
-  if (!comido && sel.length) { const last = steps[steps.length - 1]; steps.push({ comida: true, ini: t, fin: t + 90, o: last.o }); t += 90 }
+  if (!comido && sel.length) comer(steps[steps.length - 1].o)
   const back = sel.length ? drive(prev, [ru.lat, ru.lng]) : 0;
   return { steps, back, end: t + back };
 }
@@ -3220,6 +3220,41 @@ function biHtml(o, ctxDay) {
       <button class="lnk" data-rget="${esc(o.k)}">${busy ? 'Actualizando…' : 'Actualizar'}</button></div>
     <small class="anaf">${j.search ? 'Sacado de internet' : 'Sin búsqueda en internet (puede estar desfasado)'} el ${day(j.t)}. Precios y horarios orientativos: confirmadlo al reservar.</small></div>`;
 }
+// ---- Dónde comer: los restaurantes mejor valorados en Google Maps cerca de las bodegas del plan (o de la D.O. elegida)
+// Las notas no se guardan: se piden al sumiller cada vez que se abre la app (así lo pide Google y así están al día).
+const RS = {}, rst = { town: '', more: false, ord: 'nota' }; let rsT = 0;
+const restQ = x => x.n + ', ' + (x.dir || x.town || '');
+const telA = t => t ? `<a class="ghost sm" href="tel:${esc(String(t).replace(/[^\d+]/g, ''))}">📞 Llamar</a>` : '';
+const gmUrl = x => /^https:\/\/(maps|www)\.google\.[a-z.]+\//.test(x.url || '') ? x.url : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(restQ(x));
+const gmTown = t => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('mejores restaurantes en ' + t);
+async function rsLoad(town, pos) {
+  const url = (CFG.chatUrl || '').trim(); if (RS[town] || !pos) return;
+  if (!url || !auth?.currentUser) { RS[town] = { err: 'nokey' }; renderPlan(); return }
+  RS[town] = { busy: true }; renderPlan();
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 12000);
+  try {
+    const r = await fetch(url.replace(/\/+$/, '') + '/places', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: ctl.signal, body: JSON.stringify({ comer: 1, lat: pos[0], lng: pos[1], token: await auth.currentUser.getIdToken() }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !Array.isArray(d.items)) { console.warn('comer', r.status, d.error); RS[town] = { err: r.status === 501 ? 'nokey' : r.status === 429 ? 'cupo' : r.status === 400 ? 'viejo' : 'fallo' } }
+    else RS[town] = { items: d.items.filter(x => typeof x?.name === 'string' && typeof x.r === 'number' && typeof x.lat === 'number' && typeof x.lng === 'number').map(x => ({ id: String(x.id), n: x.name.slice(0, 80), r: x.r, k: +x.n || 0, p: +x.p || 0, tipo: String(x.tipo || '').slice(0, 40), dir: String(x.dir || '').slice(0, 120), lat: x.lat, lng: x.lng, url: String(x.url || ''), tel: String(x.tel || '').slice(0, 24), town, t: drive(pos, [x.lat, x.lng]) - 8 })) };
+  } catch (e) { RS[town] = { err: 'fallo' } }
+  clearTimeout(to); renderPlan();
+}
+function comerHtml(sel, l, D) {
+  const T = new Map(); for (const o of sel.length ? sel : ru.zona !== 'all' ? l : []) { const x = T.get(o.town) || { t: o.town, pos: o.pos, n: 0 }; x.n++; T.set(o.town, x) }
+  let ts = [...T.values()]; if (!ts.length) return ''; if (!sel.length) ts = ts.sort((a, b) => b.n - a.n).slice(0, 6);
+  const def = D?.steps.find(s => s.comida)?.o.town, cur = T.has(rst.town) && ts.some(x => x.t === rst.town) ? rst.town : def || ts[0].t, d = RS[cur];
+  clearTimeout(rsT); if (!d) rsT = setTimeout(() => { if (st.tab === 'planes' && plan.k === 'ruta' && !document.hidden) rsLoad(cur, T.get(cur).pos) }, 900); // espera un poco por si se están tocando varias bodegas seguidas
+  const all = d?.items ? rst.ord === 'cerca' ? d.items.slice().sort((a, b) => a.t - b.t || b.r - a.r) : d.items : [], show = rst.more ? all : all.slice(0, 4);
+  const it = (x, i) => { const on = ru.rest?.id === x.id;
+    return `<div class="rsi${on ? ' on' : ''}"><span class="rsn"><b>${x.r.toFixed(1).replace('.', ',')}</b><i aria-hidden="true">★</i></span><div class="rsx"><b>${esc(x.n)}</b><small>${[x.k.toLocaleString('es-ES') + (x.k === 1 ? ' opinión' : ' opiniones'), x.p ? '€'.repeat(x.p) : '', x.tipo].filter(Boolean).map(esc).join(' · ')}</small><small>${esc(x.dir)}${x.t > 2 ? ` · a ≈ ${x.t} min de ${esc(cur)}` : ''}</small>
+      <div class="tla">${sel.length ? `<button class="${on ? 'btn' : 'ghost'} sm" data-rrest="${esc(x.id)}" aria-pressed="${on}">${on ? '✓ En el plan' : 'Comer aquí'}</button>` : ''}<a class="ghost sm" href="${esc(gmUrl(x))}" target="_blank" rel="noopener">Ver en Maps</a>${telA(x.tel)}</div></div></div>` };
+  const body = !d || d.busy ? `<p class="bifw"><span class="spin" aria-hidden="true"></span>Buscando los mejor valorados cerca de ${esc(cur)}…</p>`
+    : d.err ? `<p class="bifw">${{ nokey: 'Para ver aquí las notas falta conectar Google Maps con el sumiller. Mientras tanto, míralos en Google Maps:', cupo: 'Por hoy se ha llegado al límite gratis de búsquedas. Mañana vuelven a salir. Mientras tanto:', viejo: 'Hay que actualizar el código del sumiller en Cloudflare para ver aquí las notas. Mientras tanto:' }[d.err] || 'No se han podido cargar los restaurantes.'}</p><div class="tla"><a class="btn sm" href="${esc(gmTown(cur))}" target="_blank" rel="noopener">Restaurantes en ${esc(cur)}</a>${d.err === 'fallo' ? '<button class="ghost sm" data-rsre="1">Reintentar</button>' : ''}</div>`
+      : !all.length ? `<p class="bifw">Google Maps no tiene restaurantes con nota cerca de ${esc(cur)}.</p>`
+        : `<div class="chips rso">${[['nota', '★ Mejor nota'], ['cerca', 'Más cerca']].map(([k, t]) => `<button data-rso="${k}" aria-pressed="${rst.ord === k}">${t}</button>`).join('')}</div>${show.map(it).join('')}${all.length > 4 ? `<button class="ghost rsm" data-rsm="1">${rst.more ? 'Ver menos' : `Ver ${all.length - 4} más`}</button>` : ''}<small class="anaf">Notas y opiniones de Google Maps. «Mejor nota» tiene en cuenta también cuántas opiniones hay.</small>`;
+  return `<div class="rsb"><h3>🍽️ Dónde comer</h3><p class="rsp">${sel.length ? 'Cerca de las bodegas de vuestro plan' : 'En los pueblos con más bodegas de ' + esc(ru.zona)}</p>${ts.length > 1 ? `<div class="chips">${ts.map(x => `<button data-rst="${esc(x.t)}" aria-pressed="${x.t === cur}">${esc(x.t)}</button>`).join('')}</div>` : `<p class="rsp"><b>${esc(cur)}</b></p>`}${body}</div>`;
+}
 function renderRuta() {
   if (!UB) { loadUbic().then(() => { if (st.tab === 'planes' && plan.k === 'ruta') renderPlan() }, () => { const e = $('#rutab'); if (e) e.innerHTML = '<p class="empty">No se han podido cargar las ubicaciones. Revisa la conexión y vuelve a entrar.</p>' }); return '<div id="rutab"><p class="empty">Cargando bodegas…</p></div>' }
   const g = ruGroups(), zs = {}; for (const o of g.values()) if (o.pos) zs[o.r] = (zs[o.r] || 0) + o.ws.length;
@@ -3232,14 +3267,17 @@ function renderRuta() {
     return `<div class="rstop${on ? ' on' : ''}"><button class="rchk" data-rsel="${esc(o.k)}" aria-pressed="${on}" aria-label="${on ? 'Quitar del plan' : 'Añadir al plan'}: ${esc(o.b)}">${on ? num1.get(o.k) : '+'}</button>
       <button class="rbod" data-bod="${esc(o.b)}">${bodThumb(o.b)}<span><span class="nm">${esc(o.b)}${o.pb || o.pv.length ? ' <span class="rpen" title="En Pendientes">★</span>' : ''}</span><span class="mt">${esc(o.town)} · ${esc(o.r)} · ${o.ws.length} ${o.ws.length === 1 ? 'vino' : 'vinos'}${o.ns ? ` · media ${num(Math.round(o.sc * 10) / 10)}` : ''}</span>${o.pv.length ? `<span class="mt rpv">Por probar: ${esc(o.pv.slice(0, 2).map(w => w.n).join(', '))}</span>` : ''}</span></button>
       <span class="rt"><b>≈ ${hm(o.t)}</b><a href="${esc(mapsUrl({ b: o.b, zone: o.r }, 1))}" target="_blank" rel="noopener">Cómo llegar</a></span></div>` };
-  let dayH = '';
+  let dayH = '', D = null;
   if (sel.length) {
-    const D = ruDay(sel), last = sel[sel.length - 1], from = ru.lat + ',' + ru.lng;
-    const link = 'https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=' + encodeURIComponent(from) + '&destination=' + encodeURIComponent(ruQ(last)) + (sel.length > 1 ? '&waypoints=' + encodeURIComponent(sel.slice(0, -1).map(ruQ).join('|')) : '');
+    D = ruDay(sel); const qs = D.steps.filter(s => !s.comida || (ru.rest && sel.length < 10)).map(s => s.comida ? restQ(ru.rest) : ruQ(s.o)), from = ru.lat + ',' + ru.lng;
+    const link = 'https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=' + encodeURIComponent(from) + '&destination=' + encodeURIComponent(qs[qs.length - 1]) + (qs.length > 1 ? '&waypoints=' + encodeURIComponent(qs.slice(0, -1).join('|')) : '');
     const hecho = sel.filter(o => ru.done[o.k]).length;
     const durSel = o => `<select data-rdur="${esc(o.k)}" aria-label="Tiempo en ${esc(o.b)}">${[[60, '1 h'], [90, '1 h 30'], [120, '2 h'], [150, '2 h 30'], [180, '3 h']].map(([v, t]) => `<option value="${v}"${(ru.dur[o.k] || 90) === v ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
     let prevQ = from;
     const li = D.steps.map(s => {
+      if (s.comida && ru.rest) { const x = ru.rest, pq = prevQ; prevQ = restQ(x);
+        return `<li class="tlc"><span class="tm">${clock(s.ini)}</span><div class="tlb"><b>🍽️ ${esc(x.n)}</b> <small>🚗 ≈ ${hm(s.leg)} · hasta las ${clock(s.fin)}</small>
+          <div class="tla">${telA(x.tel)}<a class="ghost sm" href="${esc('https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=' + encodeURIComponent(pq) + '&destination=' + encodeURIComponent(restQ(x)))}" target="_blank" rel="noopener">Cómo llegar</a><button class="ghost sm" data-rrq="1">Quitar</button></div></div></li>` }
       if (s.comida) { const ci = biGet(s.o.k)?.info?.comer; return `<li class="tlc"><span class="tm">${clock(s.ini)}</span><div class="tlb"><b>🍽️ A comer</b> <small>≈ 1 h 30${ci ? ' · ' + esc(ci) : ` · cerca de ${esc(s.o.town)}`}</small></div></li>` }
       const o = s.o, i = num1.get(o.k), dn = ru.done[o.k], op = ruOpen.has(o.k), pq = prevQ; prevQ = ruQ(o);
       return `<li class="tls${dn ? ' done' : ''}"><span class="tm">${clock(s.ini)}</span><div class="tlb">
@@ -3263,7 +3301,7 @@ function renderRuta() {
     <div class="qrow"><span class="ql">Vino</span><div class="chips">${[['all', 'Todos'], ['T', 'Tintos'], ['B', 'Blancos'], ['R', 'Rosados']].map(([k, t]) => `<button data-rc="${k}" aria-pressed="${ru.col === k}">${t}</button>`).join('')}</div></div>
     <div class="qrow"><label class="ql" for="rzo">D.O.</label><select id="rzo"><option value="all">Todas</option>${zl.map(z => `<option value="${esc(z)}"${ru.zona === z ? ' selected' : ''}>${esc(z)}</option>`).join('')}</select></div>
     <label class="qtog"><input type="checkbox" id="rpend" ${ru.pend ? 'checked' : ''}><span>Solo las de Pendientes<small>Bodegas por visitar y de vinos por probar</small></span></label>
-    ${dayH}
+    ${dayH}${comerHtml(sel, l, D)}
     <h3 class="vh">${l.length} ${l.length === 1 ? 'bodega' : 'bodegas'} a ${ru.h ? 'menos de ' + hm(ru.h * 60) : 'cualquier distancia'} de ${esc(ru.from)}</h3>
     ${l.length ? `<p class="rkhelp">Toca el <b>+</b> en el orden en que queráis ir: la primera que toquéis será la primera parada.</p>` + l.map(stop).join('') : `<p class="empty">No hay bodegas con esos filtros${lejos ? `. Hay ${lejos} más lejos: prueba a subir el tiempo` : ''}.</p>`}
     <small class="anaf">Tiempos aproximados por carretera, calculados con el pueblo de cada bodega. Antes de ir, mirad en Google Maps el tiempo real y si hacen visitas (casi todas piden reserva).${sin ? ` ${sin} ${sin === 1 ? 'bodega añadida por vosotros no tiene' : 'bodegas añadidas por vosotros no tienen'} ubicación y no salen.` : ''}</small></div>`;
@@ -3308,7 +3346,13 @@ $('#plan')?.addEventListener('click', e => {
   if (d.qm != null) { qo.max = +d.qm; saveQo(); renderPlan(); return }
   if (d.rh != null) { ru.h = +d.rh; saveRu(); renderPlan(); return }
   if (d.rc) { ru.col = d.rc; saveRu(); renderPlan(); return }
-  if (d.rclr) { ru.sel = []; ru.done = {}; saveRu(); renderPlan(); return }
+  if (d.rst) { rst.town = d.rst; rst.more = false; clearTimeout(rsT); const o = [...ruGroups().values()].find(o => o.town === d.rst && o.pos); if (!RS[d.rst] && o) rsLoad(d.rst, o.pos); else renderPlan(); return }
+  if (d.rso) { rst.ord = d.rso; renderPlan(); return }
+  if (d.rsm) { rst.more = !rst.more; renderPlan(); return }
+  if (d.rsre) { for (const k in RS) if (RS[k].err) delete RS[k]; renderPlan(); return }
+  if (d.rrq) { ru.rest = null; saveRu(); renderPlan(); return }
+  if (d.rrest) { const x = Object.values(RS).flatMap(v => v.items || []).find(x => x.id === d.rrest); if (!x) return; if (ru.rest?.id === x.id) ru.rest = null; else { ru.rest = { id: x.id, n: x.n, dir: x.dir, town: x.town, lat: x.lat, lng: x.lng, tel: x.tel }; ru.comer = true; toast(x.n + ', puesto en el plan') } saveRu(); renderPlan(); return }
+  if (d.rclr) { ru.sel = []; ru.done = {}; ru.rest = null; saveRu(); renderPlan(); return }
   if (d.rsel) { const i = ru.sel.indexOf(d.rsel); if (i >= 0) { ru.sel.splice(i, 1); delete ru.done[d.rsel] } else if (ru.sel.length >= 10) { toast('Como mucho 10 paradas (es lo que deja Google Maps)'); return } else { ru.sel.push(d.rsel); if (ru.sel.length === 5) toast('Ojo: más de 4 bodegas en un día es mucho') } saveRu(); renderPlan(); return }
   if (d.rup || d.rdn) { const k = d.rup || d.rdn, i = ru.sel.indexOf(k), j = i + (d.rup ? -1 : 1); if (i >= 0 && j >= 0 && j < ru.sel.length) { [ru.sel[i], ru.sel[j]] = [ru.sel[j], ru.sel[i]]; saveRu(); renderPlan() } return }
   if (d.rnear) { const g = ruGroups(); ru.sel = ruNearest(ru.sel.map(k => g.get(k)).filter(o => o?.pos)).map(o => o.k); saveRu(); renderPlan(); toast('Ordenadas para hacer menos kilómetros'); return }

@@ -388,6 +388,7 @@ async function places(env, o, body) {
   if (!env.PLACES_KEY) return json(o, { error: 'nokey' }, 501);
   const token = typeof body?.token === 'string' ? body.token : '';
   const q = typeof body?.q === 'string' ? body.q.trim().slice(0, 80) : '';
+  if (body?.comer) return comer(env, o, body, token);
   if (!token || q.length < 2) return json(o, { error: 'Petición no válida' }, 400);
   if (!(await signedIn(token))) return json(o, { error: 'Sin permiso' }, 403);
   const lat = Number(body.lat), lng = Number(body.lng), here = isFinite(lat) && isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
@@ -404,6 +405,33 @@ async function places(env, o, body) {
     m: typeof p.distanceMeters === 'number' ? p.distanceMeters : null
   })).filter(x => x.pid && x.name);
   return json(o, { src: 'google', items });
+}
+
+// Dónde comer cerca de una bodega: restaurantes de Google Maps, los mejor valorados primero.
+// Ordena con la nota y con cuántas opiniones hay: un 5,0 con 4 opiniones no gana a un 4,7 con 900.
+const COMER = new Map(); // el mismo pueblo no se vuelve a pedir en un rato
+async function comer(env, o, body, token) {
+  const lat = Number(body.lat), lng = Number(body.lng);
+  if (!token || body.lat == null || body.lng == null || !(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180)) return json(o, { error: 'Petición no válida' }, 400);
+  if (!(await signedIn(token))) return json(o, { error: 'Sin permiso' }, 403);
+  const key = lat.toFixed(2) + ',' + lng.toFixed(2), c = COMER.get(key);
+  if (c && c.t > Date.now() - 30 * 60 * 1000) return json(o, { items: c.items });
+  const r = await fetch('https://places.googleapis.com/v1/places:searchNearby', {
+    method: 'POST', headers: { 'content-type': 'application/json', 'X-Goog-Api-Key': env.PLACES_KEY,
+      'X-Goog-FieldMask': ['id', 'displayName', 'rating', 'userRatingCount', 'priceLevel', 'primaryTypeDisplayName', 'shortFormattedAddress', 'location', 'googleMapsUri', 'nationalPhoneNumber', 'businessStatus'].map(x => 'places.' + x).join(',') },
+    body: JSON.stringify({ includedTypes: ['restaurant'], maxResultCount: 20, rankPreference: 'POPULARITY', languageCode: 'es', regionCode: 'ES', locationRestriction: { circle: { center: { latitude: lat, longitude: lng }, radius: 12000 } } })
+  });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 429) return json(o, { error: 'cupo' }, 429);
+  if (!r.ok) return json(o, { error: String(d?.error?.message || 'HTTP ' + r.status).slice(0, 200) }, 502);
+  const PR = { PRICE_LEVEL_INEXPENSIVE: 1, PRICE_LEVEL_MODERATE: 2, PRICE_LEVEL_EXPENSIVE: 3, PRICE_LEVEL_VERY_EXPENSIVE: 4 };
+  const items = (d.places || []).filter(p => p.id && p.displayName?.text && p.location && typeof p.rating === 'number' && (!p.businessStatus || p.businessStatus === 'OPERATIONAL')).map(p => ({
+    id: p.id, name: p.displayName.text, r: p.rating, n: p.userRatingCount || 0, p: PR[p.priceLevel] || 0, tipo: p.primaryTypeDisplayName?.text || '', dir: p.shortFormattedAddress || '',
+    lat: p.location.latitude, lng: p.location.longitude, url: p.googleMapsUri || '', tel: p.nationalPhoneNumber || ''
+  }));
+  const w = x => (x.r * x.n + 4.1 * 100) / (x.n + 100); items.sort((a, b) => w(b) - w(a));
+  if (COMER.size > 80) COMER.clear(); COMER.set(key, { t: Date.now(), items });
+  return json(o, { items });
 }
 
 async function push(env, o, body) {
