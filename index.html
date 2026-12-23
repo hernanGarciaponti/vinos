@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="v103">
+<meta name="app-version" content="v104">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>La Cava</title>
 <meta name="description" content="La cata de Hernán y Baron: puntúa vinos españoles: tintos, blancos y rosados.">
@@ -1881,12 +1881,11 @@ input,select,textarea{touch-action:manipulation}input[type=range]{touch-action:a
 .slot{position:relative;display:flex;flex-direction:column;align-items:center;height:var(--sh)}
 .slb{position:relative;display:block;width:100%;height:292px;padding:0;border:0;background:none;color:inherit;touch-action:manipulation}
 .btl{position:absolute;left:0;right:0;top:24px;height:168px;display:block;transition:transform .3s var(--ease)}
-.btl>span{position:absolute;left:50%;bottom:0;transform:translateX(-50%);transform-origin:50% 100%}
+.btl>span{--bw:72px;--bx:0px;position:absolute;left:calc(50% + var(--bx) - var(--bw)/2);bottom:0;width:var(--bw)}
 .btl .ph,.btl img.ph{display:block;width:72px;height:166px;border-radius:0;object-fit:contain;object-position:50% 100%;background:none;padding:0;filter:drop-shadow(5px 2px 5px rgba(0,0,0,.55))}
-.btl .k2{transform:translateX(calc(-50% + 29px)) scale(.9);filter:brightness(.6)}
-.btl .k3{transform:translateX(calc(-50% - 29px)) scale(.9);filter:brightness(.6)}
-.slb:active .btl{transform:translateY(-5px)}
-@media (hover:hover){.slb:hover .btl{transform:translateY(-6px)}}
+/* las de detrás: un solo filtro, en la foto, y sin transform. En iPhone, un filtro dentro de otro se pintaba en otro sitio al tocar */
+.btl .k2{--bw:65px;--bx:29px}.btl .k3{--bw:65px;--bx:-29px}
+@media (hover:hover){.slb:active .btl{transform:translateY(-5px)}.slb:hover .btl{transform:translateY(-6px)}}
 .tag{position:absolute;top:18px;right:6px;z-index:2;min-width:32px;padding:0 7px;border-radius:999px;background:#f0c38a;color:#2c1408;font:400 15px/26px var(--serif);text-align:center;box-shadow:0 3px 8px rgba(0,0,0,.4)}
 .cpm{position:absolute;top:18px;left:6px;z-index:2;width:30px;height:30px;border-radius:8px;object-fit:cover;box-shadow:0 0 0 1.5px #cf955f,0 3px 8px rgba(0,0,0,.5)}
 .lab{position:absolute;top:217px;left:5px;right:5px;text-align:center}
@@ -1897,7 +1896,7 @@ input,select,textarea{touch-action:manipulation}input[type=range]{touch-action:a
 .slot .stp button{background:rgba(255,200,150,.12);color:#f0c38a;box-shadow:none}
 .slot .stp.ro{font-size:12.5px;padding:3px 11px;gap:5px}.slot .stp.ro b{min-width:0;font-size:14px}
 #casa .btn{background:linear-gradient(180deg,#f3cb95,#d69a56);color:#2c1408}
-@media (min-width:1000px){.shelf{margin:20px 0 0;border-radius:18px;overflow:hidden;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));box-shadow:0 0 0 7px #5b341b,0 0 0 8px #2a1509,0 24px 50px -24px rgba(40,15,5,.6)}.btl .k2{transform:translateX(calc(-50% + 34px)) scale(.9)}.btl .k3{transform:translateX(calc(-50% - 34px)) scale(.9)}}
+@media (min-width:1000px){.shelf{margin:20px 0 0;border-radius:18px;overflow:hidden;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));box-shadow:0 0 0 7px #5b341b,0 0 0 8px #2a1509,0 24px 50px -24px rgba(40,15,5,.6)}.btl .k2{--bx:34px}.btl .k3{--bx:-34px}}
 #casa .anaf{display:block;margin-top:24px}
 @media (prefers-reduced-motion:reduce){.btl{transition:none}}
 /* v86: al dejar el dedo encima no sale el menú del móvil (guardar foto, copiar…). En la foto abierta en grande sí, para poder guardarla */
@@ -2049,6 +2048,7 @@ button img,.grp img{pointer-events:none;-webkit-user-drag:none}
 .btl::after{content:"";position:absolute;z-index:-1;left:50%;bottom:-7px;width:86px;height:15px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.75),transparent)}
 .btl{z-index:0}
 .btl .ph,.btl img.ph{filter:drop-shadow(9px 3px 7px rgba(0,0,0,.62))}
+.btl .k2 .ph,.btl .k3 .ph,.btl .k2 img.ph,.btl .k3 img.ph{width:65px;height:149px;filter:brightness(.6) drop-shadow(8px 3px 6px rgba(0,0,0,.5))}
 /* viga de roble que remata el muro */
 .shelf::before{content:"";position:absolute;left:0;right:0;top:-13px;height:26px;z-index:1;background:linear-gradient(180deg,rgba(255,214,160,.35) 0 1px,transparent 5px,rgba(0,0,0,.45) 92%),url(cava/balda.webp) 50% 0/auto 400px;box-shadow:0 12px 18px rgba(0,0,0,.75),0 -8px 14px -4px rgba(0,0,0,.6)}
 /* etiqueta de papel clavada en el canto de la balda */
