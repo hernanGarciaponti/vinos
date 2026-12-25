@@ -444,6 +444,8 @@ Rueda|B|Hermanos Lurton|Cuesta de Oro
 Rueda|B|De Alberto|De Alberto Verdejo
 Rueda|B|Torres|Verdeo
 Rueda|B|Castelo de Medina|Castelo de Medina Verdejo
+Rueda|B|Avelino Vegas|Montespina Verdejo
+Rueda|B|Altos de Ontañón|Ojo Plato Verdejo
 Rueda|B|Matarromera|Melior Verdejo
 Rueda|B|Pecholiebre|Pecholiebre Verdejo sobre Lías
 Rueda|B|García Carrión|Mayor de Castilla Verdejo

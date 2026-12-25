@@ -18,7 +18,7 @@ T={
 'Sardón de Duero':(41.608,-4.433),'Tudela de Duero':(41.585,-4.582),
 # Toro, Rueda, Cigales, León, Segovia
 'Toro':(41.525,-5.393),'San Román de Hornija':(41.483,-5.287),'Rueda':(41.413,-4.959),'La Seca':(41.428,-4.975),'Serrada':(41.459,-4.861),'Laguna de Duero':(41.582,-4.717),
-'Medina del Campo':(41.312,-4.914),'Pozáldez':(41.384,-4.837),'Villafranca de Duero':(41.460,-5.302),'Villaverde de Medina':(41.316,-5.040),'Nieva':(41.088,-4.426),
+'Medina del Campo':(41.312,-4.914),'Pozáldez':(41.384,-4.837),'Villafranca de Duero':(41.460,-5.302),'Villaverde de Medina':(41.316,-5.040),'Nieva':(41.088,-4.426),'Santiuste de San Juan Bautista':(41.156,-4.571),
 'Cigales':(41.758,-4.696),'Mucientes':(41.751,-4.763),'Corcos':(41.811,-4.680),'Cubillas de Santa Marta':(41.835,-4.613),'Dueñas':(41.876,-4.547),
 'Valdevimbre':(42.413,-5.616),'Gordoncillo':(42.136,-5.408),'Valencia de Don Juan':(42.294,-5.518),
 # Galicia, Bierzo
@@ -74,7 +74,7 @@ B={
 'José Pariente|Rueda':'Rueda','Belondrade|Rueda':'La Seca','Marqués de Riscal|Rueda':'Rueda','Shaya|Rueda':'Rueda','Bodegas Naia|Rueda':'La Seca',
 'Javier Sanz|Rueda':'La Seca','Menade|Rueda':'Rueda','Palacio de Bornos|Rueda':'Rueda','Emina|Rueda':'Medina del Campo','Protos|Rueda':'La Seca',
 'Cuatro Rayas|Rueda':'La Seca','Matarromera|Rueda':'Medina del Campo','Pecholiebre|Rueda':'Rueda','Mayor de Castilla|Rueda':'La Seca','Pata Negra|Rueda':'La Seca','Peñascal|Castilla y León':'Laguna de Duero','Hermanos del Villar|Rueda':'Rueda','Ángel Rodríguez|Rueda':'La Seca','Félix Lorenzo Cachazo|Rueda':'Pozáldez',
-'Hermanos Lurton|Rueda':'Villafranca de Duero','De Alberto|Rueda':'Serrada','Torres|Rueda':'Rueda','Castelo de Medina|Rueda':'Villaverde de Medina',
+'Hermanos Lurton|Rueda':'Villafranca de Duero','De Alberto|Rueda':'Serrada','Torres|Rueda':'Rueda','Castelo de Medina|Rueda':'Villaverde de Medina','Avelino Vegas|Rueda':'Santiuste de San Juan Bautista','Altos de Ontañón|Rueda':'Fuentecén',
 'Ossian|Castilla y León':'Nieva','Viñedos de Nieva|Castilla y León':'Nieva',
 'Rafael Palacios|Valdeorras':'O Bolo','Valdesil|Valdeorras':'Vilamartín de Valdeorras','Guitián|Valdeorras':'A Rúa','Telmo Rodríguez|Valdeorras':'A Rúa',
 'Godeval|Valdeorras':'O Barco','Joaquín Rebolledo|Valdeorras':'O Barco','A Coroa|Valdeorras':'A Rúa','Avancia|Valdeorras':'O Barco',

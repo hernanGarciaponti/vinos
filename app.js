@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v108';
+const APPV = 'v109';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -451,7 +451,7 @@ function filtered() {
   if (st.sub.startsWith('c:')) ws = ws.filter(w => w.c === st.sub.slice(2));
   if (st.sub === 'p:both') ws = ws.filter(w => rt(w.id, ot));
   if (st.sub === 'p:solo') ws = ws.filter(w => !rt(w.id, ot));
-  if (q) { const p = q.split(/\s+/); ws = ws.filter(w => { const s = norm(w.n + ' ' + w.b + ' ' + w.r + ' ' + COL[w.c]); return p.every(x => s.includes(x)) }) }
+  if (q) { const p = q.split(/\s+/); ws = ws.filter(w => { const s = norm(w.n + ' ' + w.b + ' ' + w.r + ' ' + COL[w.c]), j = norm(w.n).replace(/ /g, ''); return p.every(x => s.includes(x) || (x.length > 5 && j.includes(x))) }) } // «ojoplato» también encuentra Ojo Plato
   const f = st.filt;
   if (f === 'todo') ws = ws.filter(w => !rt(w.id, mo));
   if (f === 'mine') ws = ws.filter(w => rt(w.id, mo));
