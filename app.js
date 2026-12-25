@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v109';
+const APPV = 'v115';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -565,6 +565,21 @@ $('#rank').addEventListener('click', e => {
   const d = e.target.closest('[data-bod]'); if (d) { openBod(d.dataset.bod); return }
   const b = e.target.closest('[data-id]'); if (b) openSheet(b.dataset.id);
 });
+
+/* ---- el ranking para el widget del iPhone: se deja en el sumiller cuando cambia ---- */
+let rkT = 0;
+const rkTop = who => all().filter(w => who ? rt(w.id, who) : rt(w.id, 'hernan') && rt(w.id, 'baron')).map(w => ({ id: w.id, n: w.n, b: w.b, v: who ? rt(w.id, who).s : r2(avg(w.id)) }))
+  .sort((a, b) => b.v - a.v || a.n.localeCompare(b.n, 'es')).slice(0, 10);
+function rankSync() { clearTimeout(rkT); rkT = setTimeout(rankSend, 4000) }
+async function rankSend() {
+  try {
+    if (!base.length) return rankSync(); // el catálogo aún se está bajando
+    if (!CFG.chatUrl || !auth?.currentUser || !Object.keys(R).length) return;
+    const d = { juntos: rkTop(), hernan: rkTop('hernan'), baron: rkTop('baron') }, k = JSON.stringify(d); if (store.get('vino.rkw') === k) return;
+    const r = await fetch(CFG.chatUrl.replace(/\/+$/, '') + '/ranking', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: await auth.currentUser.getIdToken(), ...d }) });
+    if (r.ok && (await r.json()).kv) store.set('vino.rkw', k); // con el sumiller antiguo no se apunta: se vuelve a probar al abrir
+  } catch (e) { console.warn('ranking', e) }
+}
 
 /* ---------- calidad-precio ----------
    Cuánto mejor (o peor) es la nota de lo que «tocaría» por lo que cuesta la botella.
@@ -2650,7 +2665,7 @@ function listen() {
       const w = ali(x.w), o = n[w]?.[x.who]; if (o && w !== x.w) return; // la nota del vino que se queda manda
       (n[w] = n[w] || {})[x.who] = { s: x.s, note: typeof x.note === 'string' ? x.note : '', y: typeof x.y === 'string' ? x.y : '', t: typeof x.t === 'number' ? x.t : 0 };
     });
-    const igual = JSON.stringify(n) === JSON.stringify(R); R = n; live(s.metadata); if (!igual) scheduleRefresh();
+    const igual = JSON.stringify(n) === JSON.stringify(R); R = n; live(s.metadata); if (!igual) scheduleRefresh(); if (!s.metadata.fromCache && !s.metadata.hasPendingWrites) rankSync();
   }, e => { console.error(e); clearTimeout(timer); setLive('err') });
   api.onSnapshot(api.collection(fs, 'wines'), s => {
     const g = new Map(), nm = new Map(), gb = new Map(); custom = [];
@@ -2660,7 +2675,7 @@ function listen() {
       else custom.push({ id: d.id, t: typeof x.t === 'number' ? x.t : 0, n: x.n, b: bali(x.b), r: typeof x.r === 'string' ? x.r : 'Otra', c: COL[x.c] ? x.c : 'T', u: 1 }) }
     if (!(s.metadata?.fromCache && !s.docs.length) && [setNom(nm), setGoneB(gb)].includes(true)) admRender();
     if (!(s.metadata?.fromCache && !s.docs.length) && setGone(g)) { for (const f of redo) f(); admRender() }
-    scheduleRefresh();
+    scheduleRefresh(); if (dbState === 'on') rankSync();
   }, e => console.error(e));
   snap(api.collection(fs, 'thumbs'), s => {
     const m = {}, mm = {};
