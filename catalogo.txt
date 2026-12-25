@@ -560,7 +560,7 @@ Ribera del Duero|T|Tamaral|Tamaral Roble
 Ribera del Duero|T|Tamaral|Tamaral Crianza
 Ribera del Duero|T|Tamaral|Tamaral Reserva
 Ribera del Duero|T|Tamaral|Tamaral Gran Reserva
-Ribera del Duero|T|Tamaral|Tamaral Finca La Mata
+Ribera del Duero|T|Tamaral|Tamaral Finca La Mira
 Sardón de Duero|T|Abadía Retuerta|Abadía Retuerta Rivola
 Sardón de Duero|T|Abadía Retuerta|Abadía Retuerta Selección Especial
 Sardón de Duero|T|Abadía Retuerta|Pago Negralada
