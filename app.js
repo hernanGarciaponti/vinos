@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v118';
+const APPV = 'v119';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -47,7 +47,7 @@ const conNom = w => w && NOM.has(w.id) ? { ...w, n: NOM.get(w.id), n0: w.n } : w
 let allC = null; // la lista completa ya filtrada
 const kin = id => Object.keys(ALIAS).filter(x => ali(x) === id); // los que se han juntado con este
 const kinDel = (col, id, f) => { for (const x of kin(id)) api.deleteDoc(api.doc(fs, col, f(x))).catch(() => { }) }; // si no existía, no pasa nada
-const MORE = ['probados', 'copas', 'pasaporte', 'casa', 'pendientes', 'planes']; // van en el menú de los tres puntos
+const MORE = ['probados', 'copas', 'pasaporte', 'casa', 'pendientes', 'planes']; // estas llevan cabecera con su título también en el móvil
 const num = v => v == null ? '–' : Number(v).toLocaleString('es-ES', { maximumFractionDigits: 2 });
 const r2 = v => Math.round(v * 100) / 100;
 const bslug = b => norm(b).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80);
@@ -453,6 +453,7 @@ function filtered() {
   if (st.sub === 'p:solo') ws = ws.filter(w => !rt(w.id, ot));
   if (q) { const p = q.split(/\s+/); ws = ws.filter(w => { const s = norm(w.n + ' ' + w.b + ' ' + w.r + ' ' + COL[w.c]), j = norm(w.n).replace(/ /g, ''); return p.every(x => s.includes(x) || (x.length > 5 && j.includes(x))) }) } // «ojoplato» también encuentra Ojo Plato
   const f = st.filt;
+  if (f === 'precio') ws = ws.filter(w => ['mal', 'ori', 'cal'].includes(prEst(w)));
   if (f === 'todo') ws = ws.filter(w => !rt(w.id, mo));
   if (f === 'mine') ws = ws.filter(w => rt(w.id, mo));
   if (f === 'other') ws = ws.filter(w => rt(w.id, ot));
@@ -836,7 +837,9 @@ const ownPrice = w => { const p = PR[w.id]?.botella; if (p > 0) return p; const 
 // el vuestro si lo habéis puesto; si no, el orientativo (est = true)
 const priceInfo = w => { const o = ownPrice(w); if (o) return { v: o, est: false }; const e = estPrice(w); return e ? { v: e, est: true } : null };
 const priceOf = w => priceInfo(w)?.v ?? null;
-const hprHtml = w => { const pi = priceInfo(w); return pi ? `${esc(ptxt(pi))} <small>${pi.est ? 'en tienda' : 'botella'}</small>` : '' };
+// Cómo de fiable es el precio: vuestro, comprobado en tiendas (w.f = qué día), orientativo, calculado por parecidos o marcado como equivocado
+const prEst = w => ownPrice(w) ? 'tuyo' : PR[w.id]?.mal ? 'mal' : w.f ? 'ok' : w.e ? 'ori' : 'cal';
+const hprHtml = w => { const pi = priceInfo(w); return pi ? `${esc(ptxt(pi))} <small>${{ tuyo: 'botella', mal: 'dudoso', ok: 'en tienda ✓', ori: 'sin comprobar', cal: 'sin comprobar' }[prEst(w)]}</small>` : '' };
 const ptxt = pi => pi ? (pi.est ? '≈ ' : '') + eur(pi.v) : '';
 function taste(w, x, pw) {
   if (w.id === x.id || w.c !== x.c) return null;
@@ -1175,6 +1178,7 @@ function renderSit() {
       <div class="sopt"><label class="tgl"><input type="checkbox" id="scopa" checked><span>En copa</span></label><input id="spc" inputmode="decimal" placeholder="€ copa" autocomplete="off" aria-label="Precio de la copa"></div>
       <div class="sopt"><label class="tgl"><input type="checkbox" id="sbot"><span>La botella</span></label><input id="spb" inputmode="decimal" placeholder="€ botella" autocomplete="off" aria-label="Precio de la botella"></div>
       <button type="button" class="lnk" id="sgeo">${sf.lat != null ? '📍 Ubicación guardada · quitar' : '📍 Estoy aquí: guardar mi ubicación'}</button>
+      <label class="tgl sumc"><input type="checkbox" id="scp" checked><span>Me lo he tomado aquí<small>Suma una copa en «Lo más bebido», con este sitio</small></span></label>
       <small id="serr" class="err"></small>
       <div class="acts"><button class="btn" type="submit">Guardar sitio</button><button class="ghost" type="button" id="scan">Cancelar</button></div>
     </form>` : `<div class="acts"><button class="ghost" type="button" id="sadd">+ Añadir sitio</button></div>`}`;
@@ -1239,7 +1243,8 @@ function sitEvents() {
     if (pk?.dir) d.dir = pk.dir.slice(0, 120);
     if (sf.link?.url && MAPS_OK.test(sf.link.url)) d.url = sf.link.url;
     sf.sess = '';
-    SITES.push({ id, ...d }); sf.open = false; renderSit(); toast('Sitio guardado');
+    const sum = $('#scp')?.checked ? copaAuto(w.id, { lugar: d.lugar, dir: d.dir || d.zona, lat: d.lat ?? null, lng: d.lng ?? null }) : '';
+    SITES.push({ id, ...d }); sf.open = false; renderSit(); toast('Sitio guardado' + copaTx(sum));
     api.setDoc(api.doc(fs, 'sitios', id), d).catch(e => { if (e?.code === 'permission-denied') toast('Falta actualizar las reglas de Firebase para guardar sitios'); else fail(e) });
   });
 }
@@ -1450,13 +1455,13 @@ function backupSheets() {
       rows: PEN.slice().sort((a, b) => a.k.localeCompare(b.k) || b.t - a.t).map(x => { const w = x.k === 'v' ? byId(x.ref) : null, bo = x.k === 'b' ? bodegas().find(o => o.b === x.ref) : null;
         return [x.k === 'v' ? 'Vino' : 'Bodega', w ? w.n : x.ref, w ? `${w.b} · ${w.r}` : bo?.zone || '', P[x.who], x.nota, x.t || null, x.k === 'v' ? (w && rt(w.id, x.who) ? 'Probado' : 'Por probar') : x.hecho ? 'Visitada el ' + day(x.hecho) : 'Por visitar'] }) },
     { name: 'Copas', cols: [['Fecha', 16, 'fecha'], ['Quién', 10], ['Vino', 34], ['Bodega', 24], ['Zona', 18], ['Copas', 9, 'num'], ['Dónde', 26], ['Dirección', 34]],
-      rows: COPAS.map(x => { const w = cpW(x.w); return [x.t, P[x.who], w?.n || x.w, w?.b || '', w?.r || '', x.n, x.casa ? 'En casa' : x.lugar || 'Fuera', x.dir] }) },
+      rows: COPAS.map(x => { const w = cpW(x.w); return [x.t, P[x.who], w?.n || x.w, w?.b || '', w?.r || '', x.n, cpSitio(x), x.dir] }) },
     { name: 'Perfiles de sabor', cols: [['Vino', 34], ['Bodega', 24], ['Cuerpo (0-100)', 13, 'num'], ['Tanino (0-100)', 13, 'num'], ['Dulzor (0-100)', 13, 'num'], ['Acidez (0-100)', 13, 'num'], ['Toques', 50], ['Hecho por', 12]],
       rows: Object.entries(pf).map(([id, x]) => { const w = byId(id); return w ? [w.n, w.b, x.cuerpo, x.tanino, x.dulce, x.acidez, (x.notas || []).join(', '), src[x.src] || ''] : null }).filter(Boolean).sort((a, b) => a[0].localeCompare(b[0], 'es')) },
     { name: 'Bodegas', cols: [['Bodega', 30], ['Zona', 20], ['Vinos en la lista', 15, 'num'], ['Probados', 10, 'num'], ['Media Hernán', 13, 'num'], ['Media Baron', 13, 'num']],
       rows: bodegas().sort((a, b) => a.b.localeCompare(b.b, 'es')).map(o => [o.b, o.zone, o.ws.length, o.rated, o.h != null ? r2(o.h) : null, o.bb != null ? r2(o.bb) : null]) },
-    { name: 'Catálogo completo', cols: [['Vino', 34], ['Bodega', 24], ['Zona', 18], ['Tipo', 9], ['Añadido por vosotros', 12], ['Precio copa', 12, 'eur'], ['Precio botella', 13, 'eur'], ['Precio orientativo en tienda', 16, 'eur'], ['Nota Hernán', 11, 'num'], ['Nota Baron', 11, 'num']],
-      rows: ws.slice().sort((a, b) => a.b.localeCompare(b.b, 'es') || a.n.localeCompare(b.n, 'es')).map(w => [w.n, w.b, w.r, tipo(w), w.u ? 'Sí' : '', PR[w.id]?.copa ?? null, PR[w.id]?.botella ?? null, estPrice(w), r(w.id, 'hernan').s, r(w.id, 'baron').s]) },
+    { name: 'Catálogo completo', cols: [['Vino', 34], ['Bodega', 24], ['Zona', 18], ['Tipo', 9], ['Añadido por vosotros', 12], ['Precio copa', 12, 'eur'], ['Precio botella', 13, 'eur'], ['Precio orientativo en tienda', 16, 'eur'], ['Estado del precio', 24], ['Nota Hernán', 11, 'num'], ['Nota Baron', 11, 'num']],
+      rows: ws.slice().sort((a, b) => a.b.localeCompare(b.b, 'es') || a.n.localeCompare(b.n, 'es')).map(w => [w.n, w.b, w.r, tipo(w), w.u ? 'Sí' : '', PR[w.id]?.copa ?? null, PR[w.id]?.botella ?? null, estPrice(w), { tuyo: 'Vuestro', mal: 'Dudoso', ok: w.f ? 'Comprobado el ' + fmtF(w.f) : '', ori: 'Sin comprobar', cal: 'Sin comprobar' }[prEst(w)], r(w.id, 'hernan').s, r(w.id, 'baron').s]) },
   ];
 }
 $('#backup')?.addEventListener('click', async () => {
@@ -1492,7 +1497,7 @@ let tabAt = '', tabTouch = 0;
   addEventListener('pointercancel', () => { dx = null }); addEventListener('pointerup', () => { if (dx) setTimeout(() => { moved = false }, 0); dx = null });
   t.addEventListener('click', e => { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false } }, true);
 } }
-// Menú de los tres puntos: Probados, En casa, Pendientes y Planes
+// Nombre, dibujo y resumen de cada página
 const MI = {
   probados: ['Probados', '<path d="M8 3h8l-1 7a3 3 0 0 1-6 0z"/><path d="M12 13v7M8.5 20.5h7"/>', () => { const n = all().filter(w => rt(w.id, me || 'hernan')).length; return n ? `${n} ${n === 1 ? 'vino puntuado' : 'vinos puntuados'}` : 'Lo que ya habéis catado' }],
   copas: ['Lo más bebido', '<path d="M7 3h10c.8 5 .3 11-5 11S6.200 8 7 3z"/><path d="M6.800 8h10.400M12 14v7M8.500 21h7"/>', () => { const n = copasDe(mesDe(Date.now())).n; return n ? `${cuantas(n)} este mes` : 'Vuestras copas y el resumen del mes' }],
@@ -1514,45 +1519,30 @@ const NI = {
   rosados: ['Rosados', COPA, nW(w => w.c === 'R')],
   ranking: ['Ranking', '<path d="M4.500 20.500V13h4.500v7.500M9.700 20.500V6h4.600v14.500M15 20.500V10h4.500v10.500"/>', () => 'Vuestros vinos y bodegas mejor valorados']
 };
+// Las cuatro secciones del menú y lo que hay dentro de cada una
+const GRP = {
+  vinos: ['Vinos', { todos: 'Todos', bodegas: 'Bodegas', ribera: 'Ribera', rioja: 'Rioja', blancos: 'Blancos', rosados: 'Rosados' }],
+  casa: ['Mi bodega', { casa: 'Mi bodega' }],
+  planes: ['Planes', { planes: 'Qué abro y ruta', pendientes: 'Pendientes' }],
+  nosotros: ['Nosotros', { ranking: 'Ranking', copas: 'Lo más bebido', probados: 'Probados', pasaporte: 'Pasaporte' }]
+};
+const grpDe = k => Object.keys(GRP).find(g => k in GRP[g][1]), ORDEN = Object.values(GRP).flatMap(g => Object.keys(g[1])), ultSub = {}; // ultSub: la última página abierta de cada sección, para volver a ella
+function navRender() {
+  const g = grpDe(st.tab), m = $('#main4'), t = $('#tabs'), sub = Object.entries(GRP[g][1]); ultSub[g] = st.tab;
+  const h = Object.entries(GRP).map(([k, [n, s]]) => `<a href="#${ultSub[k] || Object.keys(s)[0]}"${k === g ? ' aria-current="true"' : ''}>${n}</a>`).join('');
+  if (m && m._h !== h) { m._h = h; m.innerHTML = h }
+  if (t && t.dataset.g !== g) { t.dataset.g = g; t.innerHTML = sub.map(([k, n]) => `<a href="#${k}">${n}</a>`).join(''); t.hidden = sub.length < 2; t.scrollLeft = 0; tabAt = '' }
+}
 const svgI = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const LIBRA = '<path d="M12 4.500V20M7.500 20h9M4.500 7.500 12 6l7.500 1.500M4.500 7.500 2 13.500a2.700 2.700 0 0 0 5 0zM19.500 7.500 17 13.500a2.700 2.700 0 0 0 5 0z"/>';
 const DESK = matchMedia('(min-width:1000px)');
 function sideRender() {
   const n = $('#side'); if (!n || !DESK.matches) return;
   const a = k => { const [t, ic] = NI[k] || MI[k]; return `<a href="#${k}"${st.tab === k ? ' aria-current="page"' : ''}>${svgI(ic)}<span>${t}</span></a>` };
-  const h = `<p>Explorar</p>${Object.keys(NI).map(a).join('')}<p>Vuestro cuaderno</p>${MORE.map(a).join('')}`;
+  const h = [['Vinos', 'vinos'], ['Mi bodega y planes', 'casa', 'planes'], ['Nosotros', 'nosotros']].map(([t, ...g]) => `<p>${t}</p>` + g.flatMap(k => Object.keys(GRP[k][1])).map(a).join('')).join('');
   if (n._h !== h) { n._h = h; n.innerHTML = h }
 }
 DESK.addEventListener('change', () => { sideRender(); azShow() });
-function moreRender() {
-  const m = $('#morepop'); if (!m) return;
-  const h = `<p class="mph">Más</p>` + MORE.map(k => { const [t, ic, sub] = MI[k]; return `<a href="#${k}" role="menuitem"${st.tab === k ? ' aria-current="page"' : ''}><span class="mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic}</svg></span><span class="mtx"><b>${t}</b><small>${esc(sub())}</small></span></a>` }).join('');
-  if (m._h !== h) { m._h = h; m.innerHTML = h }
-}
-function moreMark() { const b = $('#morebtn'); if (b) b.classList.toggle('on', MORE.includes(st.tab)) }
-let moSeen = 0, moY = 0; // cuándo se vio el menú en pantalla y dónde estaba la página
-const moreIsOpen = () => !!$('#morepop')?.classList.contains('in');
-function moreOpen(v) {
-  const m = $('#morepop'), b = $('#morebtn'); if (!m || !b || v === moreIsOpen()) return;
-  if (v) {
-    moreRender(); const r = b.getBoundingClientRect(); m.style.top = Math.round(r.bottom + 10) + 'px'; const x = Math.round(Math.max(10, Math.min(r.left, innerWidth - m.offsetWidth - 10))); m.style.left = x + 'px'; m.style.setProperty('--ax', Math.round(r.left + r.width / 2 - x - 6) + 'px');
-    moY = scrollY; moSeen = Infinity; requestAnimationFrame(() => requestAnimationFrame(() => { moSeen = performance.now() }));
-  }
-  m.classList.toggle('in', v); b.setAttribute('aria-expanded', String(v));
-}
-// Un toque dado antes de que el menú se viera no lo cierra: con la app aún cargando, los toques se juntan y uno abría y el siguiente cerraba
-const moreTap = e => { if (!moreIsOpen()) moreOpen(true); else if (e.timeStamp > moSeen + 120) moreOpen(false) };
-{ const b = $('#morebtn'); let t0 = null, done = 0;
-  // con el dedo se responde al levantarlo, sin esperar al «click» que fabrica el móvil (a veces tarda o se lo come)
-  b?.addEventListener('touchstart', e => { const t = e.touches[0]; t0 = e.touches.length === 1 ? [t.clientX, t.clientY] : null }, { passive: true });
-  b?.addEventListener('touchcancel', () => { t0 = null }, { passive: true });
-  b?.addEventListener('touchend', e => { const t = e.changedTouches[0], o = t0; t0 = null; if (!o || Math.hypot(t.clientX - o[0], t.clientY - o[1]) > 24) return; if (e.cancelable) e.preventDefault(); done = e.timeStamp; moreTap(e) });
-  b?.addEventListener('click', e => { if (done && e.timeStamp - done < 700) return; moreTap(e) });
-}
-document.addEventListener('click', e => { if (moreIsOpen() && !e.target.closest('#morepop,#morebtn') && e.timeStamp > moSeen) moreOpen(false) });
-addEventListener('keydown', e => { if (e.key === 'Escape') moreOpen(false) });
-addEventListener('scroll', () => { if (moreIsOpen() && Math.abs(scrollY - moY) > 12) moreOpen(false) }, { passive: true }); // solo si la página se mueve de verdad
-$('#morepop')?.addEventListener('click', e => { if (e.target.closest('a')) { moreOpen(false); scrollTo(0, 0) } });
 // píldora que se desliza hasta la pestaña activa
 function glide(now) {
   const t = $('#tabs'), a = t?.querySelector('[aria-current=page]'); if (!t) return;
@@ -1598,7 +1588,7 @@ addEventListener('keydown', e => {
   if (typing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !DESK.matches || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
   const d = e.key === 'ArrowRight' ? 1 : -1; e.preventDefault();
   if (st.tab === 'pasaporte') { const b = $('#pbook'); if (b) pasGo(Math.round(b.scrollLeft / b.clientWidth) + d); return }
-  if (e.repeat) return; const o = [...Object.keys(NI), ...MORE], k = o[o.indexOf(st.tab) + d]; if (k) { location.hash = k; fromHash() }
+  if (e.repeat) return; const o = ORDEN, k = o[o.indexOf(st.tab) + d]; if (k) { location.hash = k; fromHash() }
 });
 function centerTab() {
   glide();
@@ -1610,7 +1600,7 @@ function render() {
   document.documentElement.dataset.tab = st.tab;
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', st.tab === 'blancos' ? '#4d380b' : st.tab === 'rosados' ? '#5a1a2e' : ['ranking', 'todos', 'probados', 'bodegas', 'pendientes', 'planes', 'casa', 'pasaporte', 'copas'].includes(st.tab) ? '#4c1a15' : '#3f0a1b');
   const rk = st.tab === 'ranking';
-  document.querySelectorAll('#tabs a').forEach(a => { if (a.getAttribute('href') === '#' + st.tab) { a.setAttribute('aria-current', 'page') } else a.removeAttribute('aria-current') }); centerTab(); moreMark(); sideRender();
+  navRender(); document.querySelectorAll('#tabs a').forEach(a => { if (a.getAttribute('href') === '#' + st.tab) { a.setAttribute('aria-current', 'page') } else a.removeAttribute('aria-current') }); centerTab(); sideRender();
   { const h = $('#secth'); if (h) { const k = st.tab; h.hidden = false; h.className = 'secth ' + k + (MORE.includes(k) ? '' : ' dsk'); { const [t, ic, sub] = MI[k] || NI[k]; h.innerHTML = `<span class="mic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ic}</svg></span><span><h2>${t}</h2><small>${esc(sub())}</small></span>` } } }
   const bv = st.tab === 'bodegas', pv2 = st.tab === 'pendientes', pl = st.tab === 'planes', ca = st.tab === 'casa', ps = st.tab === 'pasaporte', cs = st.tab === 'copas';
   $('#browse').hidden = rk || bv || pv2 || pl || ca || ps || cs; if ($('#cpsec')) $('#cpsec').hidden = !cs; if ($('#pasap')) $('#pasap').hidden = !ps; $('#rank').hidden = !rk; $('#bods').hidden = !bv; if ($('#pend')) $('#pend').hidden = !pv2; if ($('#plan')) $('#plan').hidden = !pl; if ($('#casa')) $('#casa').hidden = !ca;
@@ -1671,7 +1661,7 @@ function onTap(t, sel, go) {
 }
 onTap($('#tabs'), 'a', goTab);
 $('#tabs')?.addEventListener('click', e => { if (e.target.closest('a')) tabTouch = 0 });
-onTap($('#morepop'), 'a', a => { moreOpen(false); requestAnimationFrame(() => setTimeout(() => goTab(a))) }); // primero se ve cerrar el menú y luego se pinta la sección
+onTap($('#main4'), 'a', goTab);
 // y los botones de la cabecera y de la barra de abajo
 // Los vinos y las bodegas también se abren al levantar el dedo. Se escucha en el propio elemento tocado: si la lista se repinta
 // justo en ese momento (al entrar llegan las notas y las fotos), el toque no se pierde y se abre el mismo vino en la lista nueva.
@@ -1750,13 +1740,14 @@ function openSheet(id, draft) {
       <div class="unsaved" id="uns"></div>
       <div class="two"><div><label for="txt">Notas de cata</label><textarea id="txt" maxlength="1000" placeholder="Qué te pareció, con qué lo tomaste…"></textarea></div>
       <div><label for="yr">Añada</label><input id="yr" inputmode="numeric" maxlength="4" placeholder="2019" autocomplete="off"></div></div>
+      <label class="tgl sumc"><input type="checkbox" id="ncopa"${!mine && !copaDeHoy(id) ? ' checked' : ''}><span>Sumar una copa<small>${copaDeHoy(id) ? 'Hoy ya tienes una apuntada de este vino' : mine ? 'Márcalo si te lo has vuelto a tomar' : 'Quítalo si no te lo has tomado hoy'}</small></span></label>
       <div class="acts"><button class="btn" id="save">${mine ? 'Actualizar nota' : 'Guardar nota'}</button>${mine ? '<button class="ghost" id="del">Quitar mi nota</button>' : ''}</div>
     </div>
     <div class="box ${K[o]} oth" id="oth"></div>
     </div><div class="scol"><div class="box n perf" id="perf"></div>
     <div class="box n ana" id="ana" hidden></div>
     <button class="box n bodlink" id="bodlink" type="button">${bodThumb(w.b, 'md')}<span><small>La bodega</small><b>${esc(w.b)}</b><span>Fotos, ubicación y sus vinos</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
-    <div class="box n"><label>Precio</label>
+    <div class="box n"><label>Precio</label><div id="prs"></div>
       <div class="two2"><div><label class="lb" for="pc">Por copa (€)</label><input id="pc" inputmode="decimal" placeholder="4,50" autocomplete="off"></div>
       <div><label class="lb" for="pb">La botella (€)</label><input id="pb" inputmode="decimal" placeholder="22" autocomplete="off"></div></div>
       <div class="acts"><button class="ghost" id="prsave">Guardar precio</button></div><small id="prinfo"></small>
@@ -1767,12 +1758,13 @@ function openSheet(id, draft) {
       <input type="file" id="pf" class="vh" accept="image/*" multiple tabindex="-1" aria-hidden="true">
       <div class="acts"><button class="btn" id="pfbtn">+ Subir fotos</button></div>
       <label class="tgl phloc"><input type="checkbox" id="phloc"${phLocOn() ? ' checked' : ''}><span>Guardar la ubicación de la foto</span></label>
+      <label class="tgl phloc"><input type="checkbox" id="phcp"${store.get('vino.phcp') !== '0' ? ' checked' : ''}><span>Sumar una copa con la foto</span></label>
     </div>
     ${w.u ? `<button class="rmw" id="rmw">Borrar este vino de la lista</button>` : ''}</div>`;
   if (DESK.matches) { const c = document.querySelector('#sheetIn .scol'); for (const x of [$('#pc'), $('#sit'), $('#phs')]) c.append(x.closest('.box')) } // en el ordenador, las dos columnas igual de largas
   bgRO.disconnect(); { const p = $('#hero .bgph'); if (p) bgRO.observe(p) } b3dShow();
   $('#txt').value = d.note; $('#yr').value = d.y;
-  pe.edit = false; sf.open = false;
+  pe.edit = false; sf.open = false; prAsk = false;
   renderOther(); markDirty(); fillPrice(); fillRange(); renderPerf(); renderAna(); renderSit(); renderWant(); renderPasW(); renderCasaW(); renderCopaW(); perfEvents(); sitEvents(); wantEvents();
   $('#ana').addEventListener('click', e => { const b = e.target.closest('[data-sim]'); if (b) { openSheet(b.dataset.sim); for (const x of [$('#sheet'), $('#sheetIn')]) x.scrollTop = 0 } });
   // la nota admite hasta dos decimales (6,85); la barra va de 0,05 en 0,05
@@ -1787,12 +1779,15 @@ function openSheet(id, draft) {
   const step = v => setS(Math.round((st.draft.s + v) * 20) / 20);
   $('#mn').addEventListener('click', () => step(-.05)); $('#pl').addEventListener('click', () => step(.05));
   $('.qs')?.addEventListener('click', e => { const b = e.target.closest('[data-qs]'); if (b) setS(Number(b.dataset.qs)) });
-  $('#save').addEventListener('click', save);
+  $('#save').addEventListener('click', save); $('#ncopa').addEventListener('change', e => { e.target.dataset.t = '1' });
   $('#del')?.addEventListener('click', unrate);
   $('#rmw')?.addEventListener('click', removeWine);
   $('#prsave').addEventListener('click', savePrice);
+  $('#prs').addEventListener('click', prMal); $('#prs').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'prn') { e.preventDefault(); $('#prs [data-prm=si]').click() } });
+  $('#hpr').addEventListener('click', () => $('#prs').closest('.box').scrollIntoView({ block: 'center', behavior: 'smooth' }));
   for (const i of ['#pc', '#pb']) $(i).addEventListener('input', () => { prDirty = true });
   $('#pfbtn').addEventListener('click', () => $('#pf').click());
+  $('#phcp').addEventListener('change', e => store.set('vino.phcp', e.target.checked ? '1' : '0'));
   $('#phloc').addEventListener('change', e => store.set('vino.phloc', e.target.checked ? '1' : '0'));
   $('#bodlink').addEventListener('click', () => { $('#sheet').close(); openBod(w.b) });
   $('#pf').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addPhotos(f) });
@@ -1802,12 +1797,35 @@ function openSheet(id, draft) {
 }
 
 /* ---------- precio ---------- */
+let prAsk = false; // «Este precio está mal», abierto
+const fmtF = f => day(new Date(f + 'T12:00').getTime());
+function renderPrs() {
+  const b = $('#prs'), w = byId(st.open); if (!b || !w || (prAsk && $('#prn'))) return;
+  const k = prEst(w), e = estPrice(w), p = PR[w.id], o = ownPrice(w);
+  if (!e && !o) { b.innerHTML = ''; return }
+  const t = { tuyo: ['Vuestro precio', e && e !== o ? `En tienda, ≈ ${eur(e)}` : 'Es el que cuenta en la app'], ok: ['Comprobado en tiendas', w.f ? 'El ' + fmtF(w.f) + '. Cambia algo según añada y tienda' : ''], ori: ['Orientativo', 'Todavía sin comprobar en tiendas'],
+    cal: ['Orientativo', 'Calculado con vinos parecidos'], mal: ['Dudoso', `${P[p?.by] || 'Alguien'} avisó de que está mal${p?.t ? ' el ' + day(p.t) : ''}`] }[k];
+  b.innerHTML = `<div class="prst ${k}"><strong>${k === 'tuyo' ? eur(o) : '≈ ' + eur(e)}</strong><span><b>${k === 'ok' ? '✓ ' : ''}${t[0]}</b><small>${t[1]}</small></span></div>`
+    + (k === 'tuyo' ? '' : prAsk ? `<div class="prq"><label class="lb" for="prn">¿Cuánto cuesta la botella? (€)</label><input id="prn" inputmode="decimal" placeholder="Ej. 18" autocomplete="off"><div class="acts"><button type="button" class="btn" data-prm="si">Corregir</button><button type="button" class="ghost" data-prm="nose">No lo sé, pero está mal</button></div></div>`
+      : `<button type="button" class="ghost sm prmb" data-prm="${k === 'mal' ? 'pon' : 'abre'}">${k === 'mal' ? 'Poner el precio bueno' : 'Este precio está mal'}</button>${k === 'mal' ? '<button type="button" class="lnk" data-prm="quita">Quitar el aviso</button>' : ''}`);
+}
+// Se guarda con los precios. Una botella a 0 € quiere decir «el de la tienda está mal y no sé cuál es»
+function prMal(ev) {
+  const m = ev.target.closest('[data-prm]')?.dataset.prm; if (!m) return;
+  if (m === 'abre' || m === 'pon') { prAsk = true; renderPrs(); $('#prn')?.focus({ preventScroll: true }); return }
+  if (!fs) { toast('Falta conectar la base de datos'); return }
+  const id = st.open, copa = PR[id]?.copa ?? null, v = m === 'si' ? parseEur($('#prn').value) : m === 'nose' ? 0 : null;
+  if (m === 'si' && !(v > 0)) { toast('Escribe solo el número, por ejemplo 18'); $('#prn').focus(); return }
+  prAsk = false; prDirty = false; const ref = api.doc(fs, 'prices', id), d = { copa, botella: v, by: me, t: Date.now() };
+  if (copa == null && v == null) { delete PR[id]; api.deleteDoc(ref).catch(fail) } else { PR[id] = { ...d, botella: v || null, mal: v === 0 }; api.setDoc(ref, d).catch(fail) }
+  toast(m === 'si' ? 'Precio corregido para los dos' : m === 'nose' ? 'Marcado como dudoso' : 'Aviso quitado'); $('#prs').innerHTML = ''; fillPrice(); scheduleRefresh();
+}
 function fillPrice() {
+  renderPrs();
   if (!$('#pc') || prDirty) return;
-  const p = PR[st.open], f = v => v == null ? '' : String(v).replace('.', ',');
+  const p = PR[st.open], f = v => v == null ? '' : String(v).replace('.', ','), hay = p && (p.copa != null || p.botella != null);
   $('#pc').value = f(p?.copa); $('#pb').value = f(p?.botella);
-  const e = estPrice(byId(st.open) || {});
-  $('#prinfo').textContent = (p ? `Lo puso ${P[p.by] || 'alguien'}${p.t ? ' el ' + day(p.t) : ''}. Lo veis los dos.` : 'Aún sin precio. Lo que pongas lo veréis los dos.') + (e ? ` Precio orientativo en tienda: ≈ ${eur(e)} (cambia según añada y tienda).` : '');
+  $('#prinfo').textContent = hay ? `Lo puso ${P[p.by] || 'alguien'}${p.t ? ' el ' + day(p.t) : ''}. Lo veis los dos.` : 'Lo que pongas aquí lo veréis los dos y manda sobre el de la tienda.';
 }
 function parseEur(v) {
   v = String(v || '').replace(/[\s€]/g, '').replace(',', '.');
@@ -1820,8 +1838,9 @@ function savePrice() {
   const c = parseEur($('#pc').value), b = parseEur($('#pb').value);
   if (Number.isNaN(c) || Number.isNaN(b)) { toast('Escribe solo el número, por ejemplo 4,50'); return }
   const ref = api.doc(fs, 'prices', st.open);
-  if (c == null && b == null) api.deleteDoc(ref).catch(fail);
-  else api.setDoc(ref, { copa: c, botella: b, by: me, t: Date.now() }).catch(fail);
+  const mal = b == null && PR[st.open]?.mal;
+  if (c == null && b == null && !mal) api.deleteDoc(ref).catch(fail);
+  else api.setDoc(ref, { copa: c, botella: mal ? 0 : b, by: me, t: Date.now() }).catch(fail);
   prDirty = false; toast('Precio guardado');
 }
 
@@ -1964,7 +1983,7 @@ async function addPhotos(files, kind) {
   const cas = kind === 'casa', id = st.open, who = me, info = $(cas ? '#phcinfo' : '#phinfo'), btn = $(cas ? '#pfcbtn' : '#pfbtn');
   if (!info || !btn) return;
   btn.disabled = true; info.dataset.busy = '1';
-  let ok = 0, here;
+  let ok = 0, here, sum = '';
   for (const [n, f] of files.entries()) {
     info.textContent = `Preparando foto ${n + 1} de ${files.length}…`;
     try {
@@ -1986,12 +2005,13 @@ async function addPhotos(files, kind) {
         toast('Falta actualizar las reglas de Firebase para guardar la ubicación de las fotos');
         return api.setDoc(api.doc(fs, 'photos', pid), { w: id, who, img, t: d.t }).catch(fail);
       });
+      if (!cas && store.get('vino.phcp') !== '0') sum = copaAuto(id, { t: ex.tk || 0, lugar: d.lugar || '', dir: d.dir || '', lat: d.lat ?? null, lng: d.lng ?? null }) || sum;
       ok++;
     } catch (e) { console.error(e); toast('No se pudo leer una de las fotos') }
   }
   delete info.dataset.busy; btn.disabled = false;
   renderPhotos(); refreshPic();
-  if (ok) { toast(cas ? (ok === 1 ? '📷 Foto de la bodega guardada' : `📷 ${ok} fotos de la bodega guardadas`) : ok === 1 ? 'Foto subida' : `${ok} fotos subidas`); if (!cas) notify('photo', id) }
+  if (ok) { toast(cas ? (ok === 1 ? '📷 Foto de la bodega guardada' : `📷 ${ok} fotos de la bodega guardadas`) : (ok === 1 ? 'Foto subida' : `${ok} fotos subidas`) + copaTx(sum)); if (!cas) notify('photo', id) }
 }
 // Enfoque suave para que la etiqueta se lea nítida tras reducir la foto
 function sharpen(c, amt = 0.32) {
@@ -2573,7 +2593,8 @@ function save() {
   // Firestore guarda primero en el móvil y lo envía en cuanto hay conexión
   api.setDoc(rref(id, who), { w: id, who, s: d.s, note: String(d.note || '').slice(0, 1000), y, t: Date.now() }).catch(fail);
   notify('rate', id, d.s);
-  toast(`Nota guardada: ${num(d.s)}`); $('#sheet').close();
+  const c = $('#ncopa'), sum = c?.checked ? copaAuto(id, { otra: !!c.dataset.t }) : '';
+  toast(`Nota guardada: ${num(d.s)}${copaTx(sum)}`); $('#sheet').close();
 }
 function unrate() {
   if (!fs) return;
@@ -2737,7 +2758,7 @@ function listen() {
   }, e => console.error(e));
   snap(api.collection(fs, 'prices'), s => {
     const m = {}, ok = v => v === null || (typeof v === 'number' && v >= 0 && v < 100000);
-    s.docs.forEach(d => { const x = d.data() || {}; if (ok(x.copa ?? null) && ok(x.botella ?? null) && !(ALIAS[d.id] && m[ali(d.id)])) m[ali(d.id)] = { copa: x.copa ?? null, botella: x.botella ?? null, by: P[x.by] ? x.by : '', t: typeof x.t === 'number' ? x.t : 0 } });
+    s.docs.forEach(d => { const x = d.data() || {}; if (ok(x.copa ?? null) && ok(x.botella ?? null) && !(ALIAS[d.id] && m[ali(d.id)])) m[ali(d.id)] = { copa: x.copa ?? null, botella: x.botella || null, mal: x.botella === 0, by: P[x.by] ? x.by : '', t: typeof x.t === 'number' ? x.t : 0 } });
     PR = m; scheduleRefresh(); fillPrice();
   }, e => console.error(e));
   addEventListener('offline', () => setLive('off'));
@@ -2745,11 +2766,11 @@ function listen() {
 }
 let rq = 0;
 // Al entrar llegan de Firebase muchas listas seguidas (notas, fotos, precios…). Se juntan en un solo repintado, y nunca con el
-// dedo en la pantalla o el menú abierto: si se cambia lo que estás tocando, el móvil pierde el toque.
+// dedo en la pantalla: si se cambia lo que estás tocando, el móvil pierde el toque.
 let rqT = 0, rfAt = 0, fing = 0, fingUp = 0;
 addEventListener('touchstart', () => { fing = Date.now() }, { passive: true, capture: true });
 // Android: dejar el dedo en una foto o un botón tampoco abre el menú del navegador (en el ordenador, el botón derecho sigue igual)
-addEventListener('contextmenu', e => { if (Date.now() - fing < 3000 && e.target.closest?.('img,button,.grp,.tabs a,.morepop a') && !e.target.closest('#pv')) e.preventDefault() });
+addEventListener('contextmenu', e => { if (Date.now() - fing < 3000 && e.target.closest?.('img,button,.grp,.bar a') && !e.target.closest('#pv')) e.preventDefault() });
 for (const n of ['touchend', 'touchcancel']) addEventListener(n, e => { if (!e.touches.length) { fing = 0; fingUp = Date.now() } }, { passive: true, capture: true });
 const touching = () => { const n = Date.now(); return (fing && n - fing < 4000) || n - fingUp < 350 };
 function scheduleRefresh() {
@@ -2757,7 +2778,7 @@ function scheduleRefresh() {
   rq = setTimeout(runRefresh, n - rfAt > 1500 && n - rqT < 5 ? 40 : Math.max(0, Math.min(250, 1000 - (n - rqT))));
 }
 function runRefresh() {
-  if (touching() || moreIsOpen()) { rq = setTimeout(runRefresh, 150); return }
+  if (touching()) { rq = setTimeout(runRefresh, 150); return }
   rq = 0; rqT = 0; rfAt = Date.now(); refresh();
 }
 function refresh() {
@@ -3957,6 +3978,28 @@ $('#vout').addEventListener('click', () => api.signOut(auth));
    Cada copa es un apunte (id = <persona>__<fecha y azar>): qué vino, cuántas copas, si fue en casa y, si no, en qué bar.
    Una botella entera cuenta como 5 copas. De ahí salen la clasificación y el resumen del mes. */
 let COPAS = [], cpOk = false, cpErr = '';
+/* Copas que se suman solas al poner una nota, un sitio o una foto de cuando lo tomasteis (su id lleva «auto»).
+   Como mucho una por vino y noche: si ese día ya hay una copa de ese vino, no suma otra; solo le añade el sitio si no lo tenía. */
+const mismaNoche = (a, b) => Math.abs(a - b) < 8 * 36e5 || new Date(a).toDateString() === new Date(b).toDateString();
+const copaDeHoy = (w, t = Date.now()) => COPAS.find(x => x.who === me && x.w === w && mismaNoche(x.t, t));
+const cpSitio = x => x.casa ? 'En casa' : x.lugar || (x.auto ? 'Sin sitio' : 'Fuera');
+function copaPon(id, d) {
+  COPAS = [{ id, lat: null, lng: null, auto: id.includes('__auto'), ...d }, ...COPAS.filter(x => x.id !== id)].sort((x, y) => y.t - x.t);
+  return api.setDoc(api.doc(fs, 'copas', id), d);
+}
+const copaDoc = x => { const d = { w: x.w, who: x.who, n: x.n, b: x.b, casa: x.casa, lugar: x.lugar, dir: x.dir, t: x.t }; if (x.lat != null && x.lng != null) { d.lat = x.lat; d.lng = x.lng } return d };
+// Devuelve lo que ha hecho, para contarlo en el aviso: 'copa', 'sitio' o ''
+function copaAuto(w, { lugar = '', dir = '', lat = null, lng = null, t, otra } = {}) {
+  if (!me || !fs || !w) return '';
+  t = Math.min(t || Date.now(), Date.now()); const y = otra ? null : copaDeHoy(w, t);
+  if (y && !(lugar && y.auto && !y.lugar)) return '';
+  const d = copaDoc({ w, who: me, n: 1, b: false, casa: false, lugar: lugar.slice(0, 80), dir: lugar ? (dir || '').slice(0, 120) : '', lat: lugar ? lat : null, lng: lugar ? lng : null, t: y ? y.t : t });
+  if (y) copaDel(y.id);
+  const id = me + '__auto' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6).padEnd(4, '0');
+  copaPon(id, d).catch(e => { COPAS = COPAS.filter(x => x.id !== id); cpFallo(e); refreshCopas() });
+  refreshCopas(); return y ? 'sitio' : 'copa';
+}
+const copaTx = r => r === 'copa' ? ' · +1 copa' : r === 'sitio' ? ' · sitio puesto en tu copa' : '';
 const cps = { who: store.get('vino.cpw') || 'los2', per: 'mes', at: '', cat: 'vinos', all: false, log: false };
 const BOT = 5, per2 = v => String(v).padStart(2, '0');
 const mesDe = t => { const d = new Date(t); return d.getFullYear() + '-' + per2(d.getMonth() + 1) };
@@ -3984,7 +4027,7 @@ function copasDe(per, who) {
       e.n += x.n; e.veces++; e.t = Math.max(e.t, x.t); if (x.lugar.length > e.nom.length) e.nom = x.lugar; if (x.lat != null) { e.lat = x.lat; e.lng = x.lng } if (x.dir) e.dir = x.dir;
     }
   }
-  return { l, n: sum(l), vinos: top(vi), bodegas: top(bo), dos: top(dd), bares: ba.sort((a, b) => b.n - a.n || b.t - a.t), casa: sum(l.filter(x => x.casa)), fuera: sum(l.filter(x => !x.casa)),
+  return { l, n: sum(l), vinos: top(vi), bodegas: top(bo), dos: top(dd), bares: ba.sort((a, b) => b.n - a.n || b.t - a.t), casa: sum(l.filter(x => x.casa)), fuera: sum(l.filter(x => !x.casa && (x.lugar || !x.auto))),
     hernan: sum(l.filter(x => x.who === 'hernan')), baron: sum(l.filter(x => x.who === 'baron')), dias: new Set(l.map(x => new Date(x.t).toDateString())).size };
 }
 function refreshCopas() { if (st.tab === 'copas') { renderCopas(); const h = $('#secth small'); if (h) h.textContent = MI.copas[2]() } if (st.open && $('#sheet').open) renderCopaW(); wrAuto() }
@@ -3992,7 +4035,7 @@ const cpFallo = e => { if (e?.code === 'permission-denied') { cpErr = e.code; to
 function escuchaCopas(snap) {
   snap(api.collection(fs, 'copas'), s => {
     COPAS = s.docs.map(d => { const x = d.data() || {}; return typeof x.w === 'string' && P[x.who] && typeof x.n === 'number' && x.n > 0 && typeof x.t === 'number'
-      ? { id: d.id, w: ali(x.w), who: x.who, n: Math.min(50, Math.round(x.n)), b: !!x.b, casa: !!x.casa, lugar: !x.casa && typeof x.lugar === 'string' ? x.lugar : '', dir: !x.casa && typeof x.dir === 'string' ? x.dir : '', lat: !x.casa && typeof x.lat === 'number' ? x.lat : null, lng: !x.casa && typeof x.lng === 'number' ? x.lng : null, t: x.t } : null }).filter(Boolean).sort((a, b) => b.t - a.t);
+      ? { id: d.id, auto: d.id.includes('__auto'), w: ali(x.w), who: x.who, n: Math.min(50, Math.round(x.n)), b: !!x.b, casa: !!x.casa, lugar: !x.casa && typeof x.lugar === 'string' ? x.lugar : '', dir: !x.casa && typeof x.dir === 'string' ? x.dir : '', lat: !x.casa && typeof x.lat === 'number' ? x.lat : null, lng: !x.casa && typeof x.lng === 'number' ? x.lng : null, t: x.t } : null }).filter(Boolean).sort((a, b) => b.t - a.t);
     if (!s.metadata?.fromCache || COPAS.length) cpOk = true; cpErr = ''; refreshCopas();
   }, e => { console.error(e); cpErr = e?.code || 'error'; refreshCopas() });
 }
@@ -4022,9 +4065,9 @@ function renderCopas() {
     <div class="cpcats" role="tablist">${Object.entries(CATS).map(([k, t]) => `<button type="button" role="tab" data-ccat="${k}" aria-selected="${cps.cat === k}">${t}</button>`).join('')}</div>
     ${l.length ? podio(cps.cat, l) + (l.length > 3 ? `<div class="cplist">${l.slice(3, cps.all ? 60 : 10).map((o, i) => `<button type="button" class="cprow" data-ck="${esc(cpKey(cps.cat, o))}"><i>${i + 4}</i>${cpImg(cps.cat, o)}<span><b>${esc(cpNom(cps.cat, o))}</b><small>${esc(cpSub(cps.cat, o))}</small><u style="width:${Math.max(4, Math.round(o.n / max * 100))}%"></u></span><strong>${num(o.n)}</strong></button>`).join('')}</div>${l.length > 10 && !cps.all ? '<button type="button" class="ghost cpmore" data-call>Ver todos</button>' : ''}` : '')
       : `<p class="empty">${r.n && cps.cat === 'bares' ? 'Todavía no hay copas en ningún bar. Al apuntar una fuera de casa, elige el sitio y saldrá aquí.' : 'Aún no hay copas apuntadas aquí. Toca «Apuntar una copa» la próxima vez que os sirváis un vino.'}</p>`}
-    ${r.l.length ? `<h3 class="cph3">Últimas copas</h3><div class="cplog">${r.l.slice(0, cps.log ? 80 : 6).map(x => { const w = cpW(x.w); return `<div class="cpl"><i class="av ${K[x.who]}">${P[x.who][0]}</i><span><b>${esc(w?.n || 'Vino borrado')}</b><small>${x.b ? 'Botella' : cuantas(x.n)} · ${x.casa ? 'En casa' : esc(x.lugar || 'Fuera')} · ${day(x.t)}</small></span>${x.who === me ? `<button type="button" data-cdel="${esc(x.id)}" aria-label="Borrar este apunte">${IC.del}</button>` : ''}</div>` }).join('')}</div>${r.l.length > 6 && !cps.log ? '<button type="button" class="ghost cpmore" data-clog>Ver más</button>' : ''}` : ''}
+    ${r.l.length ? `<h3 class="cph3">Últimas copas</h3><div class="cplog">${r.l.slice(0, cps.log ? 80 : 6).map(x => { const w = cpW(x.w); return `<div class="cpl"><i class="av ${K[x.who]}">${P[x.who][0]}</i><span><b>${esc(w?.n || 'Vino borrado')}</b><small>${x.b ? 'Botella' : cuantas(x.n)} · ${esc(cpSitio(x))} · ${day(x.t)}</small></span>${x.who === me ? `<button type="button" data-cdel="${esc(x.id)}" aria-label="Borrar este apunte">${IC.del}</button>` : ''}</div>` }).join('')}</div>${r.l.length > 6 && !cps.log ? '<button type="button" class="ghost cpmore" data-clog>Ver más</button>' : ''}` : ''}
     <div class="cpav" id="cpav"></div>
-    <small class="anaf">Una botella entera cuenta como ${BOT} copas. En casa no se guarda ninguna ubicación.</small>`;
+    <small class="anaf">Una botella entera cuenta como ${BOT} copas. En casa no se guarda ninguna ubicación. Al poner una nota, un sitio o una foto de cuando lo tomasteis se suma una copa sola (como mucho, una por vino y día).</small>`;
   if (box._h !== h) { box._h = h; box.innerHTML = h } cpAviso();
 }
 $('#cpsec')?.addEventListener('click', e => {
@@ -4062,10 +4105,12 @@ const GPS0 = 'vino.cpgps'; // si ya dijo que no a la ubicación, no se le vuelve
 function copaOpen(id, o = {}) {
   if (!me || !fs) { toast('Primero inicia sesión'); return }
   const u = COPAS.find(x => x.who === me && !x.casa && x.lugar && Date.now() - x.t < 3 * 36e5); // en el mismo bar que hace un rato
-  cp = { w: id, q: '', n: 1, bot: false, casa: !!o.casa, bar: !o.casa && u ? { lugar: u.lugar, dir: u.dir, lat: u.lat, lng: u.lng } : null, bq: '', sug: [], cerca: null, pos: null, gps: '', desc: null, dia: 'hoy', f: '', done: null };
+  cp = { w: id, q: '', n: 1, bot: false, casa: !!o.casa, bar: !o.casa && u ? { lugar: u.lugar, dir: u.dir, lat: u.lat, lng: u.lng } : null, bq: '', sug: [], cerca: null, pos: null, gps: '', desc: null, dia: 'hoy', f: '', rep: true, done: null };
   copaRender(); if (!$('#copa').open) $('#copa').showModal(); $('#copaIn').scrollTop = 0;
   if (id && !cp.casa && !cp.bar && store.get(GPS0) !== 'no') copaGps();
 }
+// La copa que se sumó sola hoy con la nota o el sitio: lo normal es que sea esta misma, así que se cambia por la que apuntas
+const cpAuto = () => cp.dia === 'hoy' ? COPAS.find(x => x.auto && x.who === me && x.w === cp.w && mismaNoche(x.t, Date.now())) : null;
 const swi = (k, on, t, s) => `<button type="button" class="swi" role="switch" aria-checked="${on}" data-sw="${k}"><span><b>${t}</b><small>${s}</small></span><i></i></button>`;
 function copaRender() {
   const w = cp.w && byId(cp.w), x = '<button type="button" class="x" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>';
@@ -4086,6 +4131,7 @@ function copaRender() {
     ${cp.casa ? mia ? swi('desc', d, 'Quitar una botella de mi bodega', mia === 1 ? 'Te queda 1' : 'Tienes ' + mia) : ''
       : `<p class="cplb">Dónde</p><div id="cpbar"></div>`}
     <p class="cplb">Cuándo</p><div class="cpd">${[['hoy', 'Hoy'], ['ayer', 'Ayer'], ['otro', 'Otro día']].map(([k, t]) => `<button type="button" data-cd="${k}" aria-pressed="${cp.dia === k}">${t}</button>`).join('')}${cp.dia === 'otro' ? `<input type="date" id="cpf" aria-label="Fecha" max="${hoy.getFullYear()}-${per2(hoy.getMonth() + 1)}-${per2(hoy.getDate())}" value="${cp.f}">` : ''}</div>
+    ${cpAuto() ? swi('rep', cp.rep, 'Es la misma de hoy', 'Ya se sumó una sola al puntuarlo o poner el sitio. Desactívalo si es otra copa') : ''}
     <button type="button" class="btn cpsave" data-cpsave>Apuntar ${cp.bot ? 'la botella' : cuantas(cp.n)}</button>`;
   if (!cp.casa) copaBar(true);
 }
@@ -4140,9 +4186,10 @@ function copaSave() {
   if (b && b.lat != null && b.lng != null) { d.lat = b.lat; d.lng = b.lng }
   const id = me + '__' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6).padEnd(4, '0');
   const c = casaOf(cp.w, me), quita = cp.casa && c && (cp.desc ?? cp.bot);
-  COPAS = [{ id, lat: null, lng: null, ...d }, ...COPAS].sort((x, y) => y.t - x.t);
-  cp.done = { id, ...d, casa0: quita ? { n: c.n, y: c.y, nota: c.nota } : null };
-  api.setDoc(api.doc(fs, 'copas', id), d).catch(e => { COPAS = COPAS.filter(x => x.id !== id); if (cp?.done?.id === id && $('#copa').open) animClose($('#copa')); cpFallo(e); refreshCopas() });
+  const ya = cp.rep ? cpAuto() : null;
+  const env = copaPon(id, d); if (ya) copaDel(ya.id);
+  cp.done = { ya, id, ...d, casa0: quita ? { n: c.n, y: c.y, nota: c.nota } : null };
+  env.catch(e => { COPAS = COPAS.filter(x => x.id !== id); if (cp?.done?.id === id && $('#copa').open) animClose($('#copa')); cpFallo(e); refreshCopas() });
   if (quita) casaSet(cp.w, c.n - 1);
   copaRender(); $('#copaIn').scrollTop = 0; refreshCopas(); navigator.vibrate?.(12);
 }
@@ -4152,13 +4199,14 @@ $('#copa').addEventListener('click', e => {
   if (d.cpw) { cp.w = d.cpw; cp.casa = false; copaRender(); if (!cp.bar && store.get(GPS0) !== 'no') copaGps(); return }
   if (d.cn) { cp.bot = d.cn === 'b'; if (!cp.bot) cp.n = +d.cn; copaRender(); return }
   if (d.sw === 'casa') { cp.casa = !cp.casa; copaRender(); if (!cp.casa && !cp.bar && !cp.gps && store.get(GPS0) !== 'no') copaGps(); return }
+  if (d.sw === 'rep') { cp.rep = !cp.rep; copaRender(); return }
   if (d.sw === 'desc') { cp.desc = !(cp.desc ?? cp.bot); copaRender(); return }
   if (d.cd) { cp.dia = d.cd; copaRender(); return }
   if (d.cpgps != null) { copaGps(); return }
   if (d.cpb) { const x = cp.ops[+d.cpb]; if (x) { cp.bar = { lugar: x.lugar, dir: x.dir || '', lat: x.lat ?? null, lng: x.lng ?? null }; cp.bq = ''; copaBar() } return }
   if (d.cpnob != null) { cp.bar = null; copaBar(true); return }
   if (d.cpsave != null) { copaSave(); return }
-  if (d.cpundo != null) { const x = cp.done; copaDel(x.id); if (x.casa0) casaSet(x.w, x.casa0.n, x.casa0); toast('Copa quitada'); animClose($('#copa')) }
+  if (d.cpundo != null) { const x = cp.done; copaDel(x.id); if (x.ya) { copaPon(x.ya.id, copaDoc(x.ya)).catch(cpFallo); refreshCopas() } if (x.casa0) casaSet(x.w, x.casa0.n, x.casa0); toast('Copa quitada'); animClose($('#copa')) }
 });
 $('#copa').addEventListener('input', e => {
   if (e.target.id === 'cpq') { cp.q = e.target.value; clearTimeout(cpT); cpT = setTimeout(copaVinos, 70) }
@@ -4416,7 +4464,7 @@ async function start() {
   openFromLink();
   // fuera la portada cuando ya está todo pintado (y las letras cargadas, sin esperar más de medio segundo)
   Promise.race([document.fonts?.ready || Promise.resolve(), new Promise(r => setTimeout(r, 500))]).then(() => requestAnimationFrame(() => window.__bootEnd?.()));
-  setTimeout(wrAuto, 1400); setTimeout(moreRender, 900); // el menú, preparado antes del primer toque
+  setTimeout(wrAuto, 1400);
 }
 start();
 

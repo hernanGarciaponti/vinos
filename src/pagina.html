@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="app-version" content="v118">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>La Cava</title>
+<meta name="description" content="La cata de Hernán y Baron: puntúa vinos españoles: tintos, blancos y rosados.">
+<meta name="theme-color" content="#3f0a1b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="La Cava">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png?v=2" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
+<script>
+// Antes de pintar nada: el color de la pestaña y una portada mientras carga (así no se ve la app montándose a trozos)
+(function () { var d = document.documentElement, h = location.hash.slice(1);
+  d.dataset.tab = /^(todos|bodegas|ribera|rioja|blancos|rosados|ranking|probados|copas|pasaporte|casa|pendientes|planes)$/.test(h) ? h : 'todos';
+  d.classList.add('boot'); window.__bootEnd = function () { if (!d.classList.contains('boot')) return; d.classList.add('booted'); d.classList.remove('boot'); setTimeout(function () { var b = document.getElementById('bootsc'); if (b) b.remove() }, 450) };
+  setTimeout(window.__bootEnd, 3500) })();
+</script>
+<link rel="modulepreload" href="app.js"><link rel="modulepreload" href="config.js"><link rel="modulepreload" href="vendor/firebase.js">
+<link rel="preload" href="wines.json" as="fetch" crossorigin="anonymous">
+<link rel="preload" href="vendor/dmserif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/*ESTILOS*/</style>
+</head>
+<body>
+<div id="bootsc" aria-hidden="true"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="60" cy="60" r="47" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="2 3"/><text x="60" y="70" text-anchor="middle" font-size="30" font-family="Georgia,serif" fill="currentColor">H<tspan font-style="italic" font-size="20">&amp;</tspan>B</text></svg></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="gT" x1="0" x2="1"><stop offset="0" stop-color="#0b0405"/><stop offset=".3" stop-color="#4b1a27"/><stop offset=".5" stop-color="#1d0a10"/><stop offset="1" stop-color="#060203"/></linearGradient>
+<linearGradient id="gB" x1="0" x2="1"><stop offset="0" stop-color="#3b461c"/><stop offset=".3" stop-color="#a4b06a"/><stop offset=".5" stop-color="#5d6b2e"/><stop offset="1" stop-color="#2a3313"/></linearGradient>
+<linearGradient id="gR" x1="0" x2="1"><stop offset="0" stop-color="#c9708b"/><stop offset=".3" stop-color="#f8d3dd"/><stop offset=".5" stop-color="#e99bb2"/><stop offset="1" stop-color="#b25a74"/></linearGradient>
+<linearGradient id="gGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6e3a8"/><stop offset=".45" stop-color="#d3a94e"/><stop offset=".7" stop-color="#f3d98c"/><stop offset="1" stop-color="#a87b2a"/></linearGradient>
+</defs></svg>
+<div class="sb" aria-hidden="true"></div>
+<header class="band"><div class="in">
+  <button class="bellbtn" id="bell" type="button" aria-label="Avisos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 1.8h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg><i></i></button>
+  <button class="admbtn" id="admbtn" type="button" aria-label="Área personal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><circle cx="12" cy="10" r="3.2"/><path d="M6.2 18.4c1.3-2.3 3.4-3.4 5.8-3.4s4.5 1.1 5.8 3.4"/></svg></button>
+  <div class="brand">
+    <p class="eyb"><i></i>Colección privada</p>
+    <h1>La Cava</h1>
+    <p class="sub"><span id="tot">725 vinos</span><b>·</b>tintos, blancos y rosados</p>
+  </div>
+  <svg class="crest" viewBox="0 0 120 120" aria-hidden="true">
+    <defs><path id="ring" d="M60 60m-44 0a44 44 0 1 1 88 0a44 44 0 1 1-88 0"/></defs>
+    <circle cx="60" cy="60" r="57" fill="none" stroke="url(#gGold)" stroke-width="1.2"/>
+    <circle cx="60" cy="60" r="53.5" fill="rgba(0,0,0,.18)" stroke="url(#gGold)" stroke-width=".6" stroke-opacity=".7"/>
+    <circle cx="60" cy="60" r="35" fill="none" stroke="url(#gGold)" stroke-width=".8"/>
+    <text class="ring"><textPath href="#ring" startOffset="0">HERNÁN · BARON · CUADERNO DE CATA · MMXXVI ·</textPath></text>
+    <text x="60" y="66.5" text-anchor="middle" class="mono">H<tspan class="amp" dx="1" dy="-2">&amp;</tspan><tspan dx="1" dy="2">B</tspan></text>
+    <path d="M47 79h26" stroke="url(#gGold)" stroke-width=".8"/><circle cx="60" cy="79" r="1.6" fill="url(#gGold)"/>
+  </svg>
+  <nav class="side" id="side" aria-label="Secciones"></nav>
+  <div class="me">
+    <div class="seg" role="group" aria-label="Perfil"><button data-me="hernan" aria-pressed="false"><i class="av h">H</i>Hernán</button><button data-me="baron" aria-pressed="false"><i class="av b">B</i>Baron</button></div>
+    <button type="button" class="cmpbtn" id="cmpbtn" aria-label="Comparar dos vinos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5V20M7.5 20h9M4.5 7.5h15"/><circle cx="12" cy="3.6" r="1.1"/><path d="M7 7.5 4 14h6zM17 7.5 14 14h6z"/><path d="M4 14a3 3 0 0 0 6 0M14 14a3 3 0 0 0 6 0"/></svg><span>Comparar</span></button>
+    <span class="live" id="live"><i></i><span>Conectando…</span></span>
+  </div>
+</div></header>
+
+<nav class="bar" aria-label="Secciones"><div class="in main4" id="main4"><a href="#todos" aria-current="true">Vinos</a><a href="#casa">Mi bodega</a><a href="#planes">Planes</a><a href="#ranking">Nosotros</a></div><div class="in tabs" id="tabs">
+  <a href="#todos">Todos</a><a href="#bodegas">Bodegas</a><a href="#ribera">Ribera</a><a href="#rioja">Rioja</a><a href="#blancos">Blancos</a><a href="#rosados">Rosados</a>
+</div></nav>
+
+<main>
+  <div class="secth" id="secth" hidden></div>
+  <div id="browse">
+    <div class="ctl">
+      <input type="search" id="q" placeholder="Buscar vino, bodega o zona" autocomplete="off" aria-label="Buscar">
+      <button type="button" class="fbtn" id="fbtn" aria-label="Filtrar y ordenar" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></svg></button>
+      <select id="filt" aria-label="Filtrar">
+        <option value="all">Todos los vinos</option>
+        <option value="todo">Me faltan por puntuar</option>
+        <option value="mine">Puntuados por mí</option>
+        <option value="other">Puntuados por el otro</option>
+        <option value="both">Puntuados por los dos</option>
+        <option value="precio">Precio sin comprobar</option>
+      </select>
+      <select id="sort" aria-label="Ordenar">
+        <option value="bodega">Por bodega</option>
+        <option value="avg">Mejor media</option>
+        <option value="hernan">Nota de Hernán</option>
+        <option value="baron">Nota de Baron</option>
+        <option value="recent">Últimos puntuados</option>
+      </select>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div id="inst"></div>
+    <div id="msg"></div>
+    <div class="sum" id="sum"></div>
+    <div id="list"><p class="empty">Cargando catálogo…</p></div>
+  </div>
+  <div id="bods" hidden>
+    <input type="search" id="bq" placeholder="Buscar bodega, zona o vino" autocomplete="off" aria-label="Buscar bodega">
+    <div class="chips" id="bchips"></div>
+    <div class="sum" id="bsum"></div>
+    <div id="blist"><p class="empty">Cargando bodegas…</p></div>
+  </div>
+  <div id="rank" hidden></div>
+  <div id="pend" hidden></div>
+  <div id="plan" hidden></div>
+  <div id="casa" hidden></div>
+  <div id="pasap" hidden></div>
+  <div id="cpsec" hidden></div>
+<button type="button" class="ghost backup" id="backup">⬇︎ Copia de seguridad en Excel</button>
+<p class="ver" id="ver"></p>
+</main>
+
+<nav class="az" id="az" aria-label="Índice alfabético" hidden></nav>
+<button class="totop" id="totop" type="button" aria-label="Volver arriba"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+<div class="dock"><button class="scanbtn" id="scanbtn" type="button" aria-label="Escanear etiqueta o carta de vinos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M10.5 7h3v2.5c0 1 1.5 1.6 1.5 3.3V17h-6v-4.2c0-1.7 1.5-2.3 1.5-3.3z"/></svg></button><button class="fab" id="addbtn">+ Añadir vino</button>
+<button class="chatbtn" id="chatbtn" type="button" aria-label="Abrir el sumiller"><span class="cb-ring"></span><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10 5h12c.7 5 .9 9.3-.8 12.4C19.8 20 18 21.2 16 21.2s-3.8-1.2-5.2-3.8C9.1 14.3 9.3 10 10 5z" fill="none" stroke="url(#gGold)" stroke-width="1.6"/><path d="M10.3 11h11.4c.1 2.6-.2 4.6-1.1 6.2-1.1 2.2-2.8 3.2-4.6 3.2s-3.5-1-4.6-3.2c-.9-1.6-1.2-3.6-1.1-6.2z" fill="url(#gGold)" opacity=".9"/><path d="M16 21.2V27m-4 .2h8" stroke="url(#gGold)" stroke-width="1.6" stroke-linecap="round"/><path d="M25.5 4.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" fill="#f6e3a8"/></svg></button></div>
+
+<dialog id="sheet" aria-label="Vino"><div class="sh" id="sheetIn"></div></dialog>
+<dialog id="bod" aria-label="Bodega"><div class="sh" id="bodIn"></div></dialog>
+<dialog id="cmp" class="full" aria-label="Comparar vinos"><div class="sh" id="cmpIn"></div></dialog>
+<dialog id="copa" aria-label="Apuntar una copa"><div class="sh" id="copaIn"></div></dialog>
+<dialog id="wrap" aria-label="Resumen de copas"><div id="wrIn" tabindex="-1" autofocus></div></dialog>
+<dialog id="scan" aria-label="Escanear"><div class="sh" id="scanIn"></div></dialog>
+<input type="file" id="scanf" class="vh" accept="image/*" tabindex="-1" aria-hidden="true">
+
+<dialog id="add" aria-label="Añadir vino"><form class="sh" id="addf" novalidate>
+  <div class="shh"><div><h2>Añadir vino</h2><p>Lo veréis los dos en la lista.</p></div><button type="button" class="x" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
+  <div class="fld"><label class="lb" for="an">Nombre del vino</label><input id="an" required placeholder="Ej. Viña Ardanza Reserva" autocomplete="off"></div>
+  <div class="fld"><label class="lb" for="ab">Bodega</label><input id="ab" list="bodegas" required placeholder="Ej. La Rioja Alta" autocomplete="off"><datalist id="bodegas"></datalist></div>
+  <div class="two"><div><label class="lb" for="ar">Zona / D.O.</label><input id="ar" list="zonas" required placeholder="Ej. Rioja" autocomplete="off"><datalist id="zonas"></datalist></div>
+  <div><label class="lb" for="ac">Tipo</label><select id="ac"><option value="T">Tinto</option><option value="B">Blanco</option><option value="R">Rosado</option></select></div></div>
+  <div class="acts"><button class="btn" id="addsave">Guardar vino</button></div>
+</form></dialog>
+
+<dialog id="pv" aria-label="Foto"><div class="sh">
+  <div class="shh"><div><p id="pvcap"></p></div><button type="button" class="x" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
+  <img id="pvimg" alt="Foto del vino">
+  <div class="pvloc" id="pvloc"></div>
+  <div class="acts"><button class="btn" id="pvcov">Usar como foto del vino</button><button class="ghost" id="pvdel">Borrar foto</button></div>
+</div></dialog>
+
+<dialog id="login" aria-label="Área personal"><form class="sh" id="loginf" autocomplete="on">
+  <div class="shh"><div><h2>Área personal</h2><p>Para poner las fotos de bodegas y botellas.</p></div><button type="button" class="x" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
+  <div class="fld"><label class="lb" for="lu">Usuario</label><input id="lu" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
+  <div class="fld"><label class="lb" for="lp">Contraseña</label><input id="lp" name="password" type="password" autocomplete="current-password" required></div>
+  <p class="lerr" id="lerr" role="alert"></p>
+  <div class="acts"><button class="btn" type="submit">Entrar</button></div>
+</form></dialog>
+<dialog id="adm" class="full" aria-label="Área personal"><div class="sh admin">
+  <div class="shh"><div><h2>Área personal</h2></div><button type="button" class="x" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
+  <div class="rkseg" id="admseg" role="tablist"><button role="tab" data-at="bodegas">Bodegas</button><button role="tab" data-at="vinos">Vinos</button><button role="tab" data-at="quitados">Quitados</button></div>
+  <div class="admqw"><input type="search" id="admq" autocomplete="off" aria-label="Buscar"></div>
+  <p class="ahelp" id="adminfo"></p>
+  <p class="ahelp" id="admhelp">Toca <b>Buscar</b>, abre la foto en grande en Google, mantenla pulsada y toca <b>Copiar</b>. Vuelve aquí y toca <b>Pegar</b>.</p>
+  <input type="file" id="admf" class="vh" accept="image/*" tabindex="-1" aria-hidden="true">
+  <div id="admlist"></div>
+  <button class="rmw" id="admout" type="button">Cerrar sesión</button>
+  <nav class="admaz" id="admaz" aria-label="Índice alfabético" hidden></nav>
+  <div class="admbig" id="admbig" aria-hidden="true"></div>
+  <button class="admup" id="admup" type="button" aria-label="Volver arriba"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+</div></dialog>
+<dialog id="chat" class="full chat" aria-label="Sumiller"><div class="sh chatin">
+  <div class="chh">
+    <span class="chlogo"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10 5h12c.7 5 .9 9.3-.8 12.4C19.8 20 18 21.2 16 21.2s-3.8-1.2-5.2-3.8C9.1 14.3 9.3 10 10 5z" fill="none" stroke="url(#gGold)" stroke-width="1.6"/><path d="M10.3 11h11.4c.1 2.6-.2 4.6-1.1 6.2-1.1 2.2-2.8 3.2-4.6 3.2s-3.5-1-4.6-3.2c-.9-1.6-1.2-3.6-1.1-6.2z" fill="url(#gGold)"/><path d="M16 21.2V27m-4 .2h8" stroke="url(#gGold)" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+    <div><h2>Sumiller</h2><p>Compara, marida y busca reseñas en internet</p></div>
+    <button class="chclr" id="chclr" type="button" aria-label="Borrar conversación"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M9 7V4.8h6V7m-8.5 0 .8 12.2h9.4l.8-12.2"/></svg></button>
+    <button class="x" type="button" id="chx" aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button>
+  </div>
+  <div class="chlog" id="chlog" aria-live="polite"></div>
+  <form class="chf" id="chf"><textarea id="chq" rows="1" placeholder="Pregunta por un vino…" aria-label="Tu pregunta" enterkeyhint="send"></textarea><button type="submit" id="chsend" aria-label="Enviar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button></form>
+</div></dialog>
+
+<div class="auth" id="auth" hidden><div class="authin">
+  <svg class="crest" viewBox="0 0 120 120" aria-hidden="true"><defs><path id="ring2" d="M60 60m-44 0a44 44 0 1 1 88 0a44 44 0 1 1-88 0"/></defs><circle cx="60" cy="60" r="57" fill="none" stroke="url(#gGold)" stroke-width="1.2"/><circle cx="60" cy="60" r="53.5" fill="rgba(0,0,0,.18)" stroke="url(#gGold)" stroke-width=".6" stroke-opacity=".7"/><circle cx="60" cy="60" r="35" fill="none" stroke="url(#gGold)" stroke-width=".8"/><text class="ring"><textPath href="#ring2">HERNÁN · BARON · CUADERNO DE CATA · MMXXVI ·</textPath></text><text x="60" y="66.5" text-anchor="middle" class="mono">H<tspan class="amp" dx="1" dy="-2">&amp;</tspan><tspan dx="1" dy="2">B</tspan></text><path d="M47 79h26" stroke="url(#gGold)" stroke-width=".8"/><circle cx="60" cy="79" r="1.6" fill="url(#gGold)"/></svg>
+  <p class="eyb"><i></i>Colección privada<i></i></p>
+  <h1>La Cava</h1>
+  <form id="authf" class="authcard" novalidate>
+    <div id="authlogin">
+      <label class="lb" for="ae">Correo</label><input id="ae" type="email" autocomplete="username" inputmode="email" placeholder="tu@correo.com" required>
+      <label class="lb" for="ap">Contraseña</label><input id="ap" type="password" autocomplete="current-password" placeholder="••••••••">
+      <p class="aerr" id="aerr" role="alert"></p>
+      <button class="btn" id="ago" type="submit">Entrar</button>
+      <button class="alink" id="areset" type="button">¿Primera vez o no recuerdas la contraseña? <b>Recibir correo</b></button>
+    </div>
+    <div id="authverify" hidden>
+      <p class="amsg">Falta confirmar tu correo. Te hemos enviado un enlace: ábrelo y vuelve aquí.</p>
+      <p class="aerr" id="verr" role="alert"></p>
+      <button class="btn" id="vdone" type="button">Ya lo he confirmado</button>
+      <button class="alink" id="vsend" type="button">Reenviar el correo</button>
+      <button class="alink" id="vout" type="button">Usar otro correo</button>
+    </div>
+  </form>
+  <p class="afoot">Solo para Hernán y Baron. Inicias sesión una vez en cada móvil.</p>
+</div></div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<div id="fixapp" hidden style="position:fixed;inset:auto 16px calc(20px + env(safe-area-inset-bottom)) 16px;z-index:9999;padding:16px 18px;border-radius:18px;background:#2a0d16;color:#fff;font:15px/1.4 -apple-system,system-ui,sans-serif;box-shadow:0 18px 50px rgba(0,0,0,.45)">
+  <b style="display:block;font-size:16px;margin-bottom:4px">La app no ha cargado bien</b>
+  Suele pasar justo después de una actualización con mala cobertura. Tus notas no se pierden.
+  <button type="button" onclick="__cavaFix(this)" style="display:block;width:100%;margin-top:12px;min-height:46px;border:0;border-radius:12px;background:#fff;color:#2a0d16;font:600 16px -apple-system,system-ui,sans-serif">Reparar y volver a abrir</button>
+</div>
+<script>
+// Red de seguridad: si la app no arranca, aparece el botón «Reparar» (borra la copia guardada de la app, no vuestros datos)
+(function () {
+  function show() { if (window.__cavaOK) return; var d = document.getElementById('fixapp'); if (d) d.hidden = false }
+  addEventListener('error', function () { if (!window.__cavaOK) setTimeout(show, 2500) });
+  addEventListener('unhandledrejection', function () { if (!window.__cavaOK) setTimeout(show, 2500) });
+  addEventListener('load', function () { setTimeout(show, 15000) });
+  window.__cavaFix = function (b) {
+    if (b) { b.disabled = true; b.textContent = 'Reparando…' }
+    var go = function () { location.replace(location.pathname + '?r=' + Date.now() + location.hash) };
+    var p = [];
+    try { if (navigator.serviceWorker) p.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister() })) })) } catch (e) { }
+    try { if (window.caches) p.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k) })) })) } catch (e) { }
+    try { sessionStorage.removeItem('vino.mix') } catch (e) { }
+    Promise.all(p).then(go, go); setTimeout(go, 4000);
+  };
+})();
+</script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

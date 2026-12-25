@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="app-version" content="v118">
+<meta name="app-version" content="v119">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>La Cava</title>
 <meta name="description" content="La cata de Hernán y Baron: puntúa vinos españoles: tintos, blancos y rosados.">
@@ -1110,7 +1110,6 @@ dialog[open]::backdrop{animation:bdin .35s ease both}
 .admbtn{width:38px;height:38px;min-height:0;padding:0!important;justify-content:center;border-radius:50%}
 .admbtn svg{width:20px;height:20px}
 .bellbtn{width:38px;height:38px;left:calc(60px + env(safe-area-inset-left))}
-.morebtn{left:calc(14px + env(safe-area-inset-left))!important}
 /* comparar: sin zoom del iPhone al escribir y sin ver la página de detrás */
 .cxq{font-size:16px!important}
 #cmp::backdrop{background:rgba(8,2,5,.82)}
@@ -1120,31 +1119,7 @@ html,body{overflow-x:clip}
 .cxg:has(.cxh.empty){margin-top:24px}
 .cxg:has(.cxh.empty) .cxvs{top:0;width:36px;height:36px}
 .cxhits{max-height:46vh;overflow-y:auto;overscroll-behavior:contain}
-.morebtn{position:absolute;top:calc(14px + env(safe-area-inset-top));left:calc(60px + env(safe-area-inset-left));z-index:2;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;padding:0;
-  border:1px solid rgba(233,207,134,.25);background:rgba(10,4,7,.32);color:#e9cf86;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:background .25s,transform .2s cubic-bezier(.3,1.5,.5,1)}
-.morebtn svg{width:20px;height:20px}
-.morebtn:active{transform:scale(.9)}
-.morebtn[aria-expanded=true]{background:rgba(233,207,134,.22)}
-.morebtn i{position:absolute;bottom:4px;left:50%;width:14px;height:2px;margin-left:-7px;border-radius:2px;background:#e9cf86;opacity:0;transition:opacity .25s}
-.morebtn.on i{opacity:1}
-.morepop{position:fixed;z-index:60;width:min(272px,calc(100vw - 20px));padding:8px;border-radius:22px;
-  background:color-mix(in srgb,var(--surf) 86%,transparent);backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);
-  border:1px solid var(--line2);box-shadow:0 28px 60px -18px rgba(20,4,10,.55),0 2px 8px rgba(0,0,0,.08),var(--hl);
-  transform-origin:24px -6px;transform:scale(.86) translateY(-6px);opacity:0;transition:transform .32s cubic-bezier(.3,1.35,.5,1),opacity .2s}
-.morepop.in{transform:none;opacity:1}
-.morepop::before{content:"";position:absolute;top:-6px;left:16px;width:12px;height:12px;transform:rotate(45deg);background:inherit;border-left:1px solid var(--line2);border-top:1px solid var(--line2);border-radius:3px 0 0 0}
-.mph{margin:6px 10px 6px;font-size:10.5px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--mute)}
-.morepop a{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:15px;text-decoration:none;color:var(--ink);opacity:0;transform:translateY(-4px);transition:background .2s}
-.morepop.in a{animation:mpi .35s cubic-bezier(.2,.8,.2,1) both}
-.morepop.in a:nth-of-type(2){animation-delay:.04s}.morepop.in a:nth-of-type(3){animation-delay:.08s}.morepop.in a:nth-of-type(4){animation-delay:.12s}.morepop.in a:nth-of-type(5){animation-delay:.16s}
-@keyframes mpi{to{opacity:1;transform:none}}
-.morepop a:active{background:var(--sunk)}
-@media (hover:hover){.morepop a:hover{background:var(--sunk)}}
-.morepop a[aria-current=page]{background:color-mix(in srgb,var(--wine) 12%,transparent)}
 .mic{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:#fff;background:linear-gradient(145deg,color-mix(in srgb,var(--wine) 80%,#fff),var(--wine));box-shadow:0 6px 14px -6px var(--wine)}
-.morepop a[href="#casa"] .mic{background:linear-gradient(145deg,#d9b15a,#9c7422);box-shadow:0 6px 14px -6px #9c7422}
-.morepop a[href="#pendientes"] .mic{background:linear-gradient(145deg,#e08aa0,#a8385a);box-shadow:0 6px 14px -6px #a8385a}
-.morepop a[href="#planes"] .mic{background:linear-gradient(145deg,#6c8fd6,#2f4f9a);box-shadow:0 6px 14px -6px #2f4f9a}
 .mic svg{width:20px;height:20px}
 .mtx{display:flex;flex-direction:column;min-width:0}
 .mtx b{font-size:15px;font-weight:600}
@@ -1299,7 +1274,7 @@ html,body{overflow-x:clip}
 #cmp .cxhelp p{margin:0!important;padding:0!important;font-size:14px;line-height:1.45;color:var(--mute)}
 
 /* ---- pasaporte de vinos (v55) ---- */
-.secth.pasaporte .mic,.morepop a[href="#pasaporte"] .mic{background:linear-gradient(145deg,#3d5a8c,#172a4d)!important;box-shadow:0 6px 14px -6px #172a4d!important}
+.secth.pasaporte .mic{background:linear-gradient(145deg,#3d5a8c,#172a4d)!important;box-shadow:0 6px 14px -6px #172a4d!important}
 .pasb{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;padding:14px 16px;border:0;background:transparent;color:inherit;font:inherit;text-align:start}
 .pasb.on{background:color-mix(in srgb,#3d5a8c 8%,transparent)}
 .pasb .pbi{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:21px;background:color-mix(in srgb,#3d5a8c 14%,var(--sunk))}
@@ -1350,7 +1325,6 @@ html,body{overflow-x:clip}
 .stno{margin:6px 4px 0;font:italic 400 14px/1.3 "Cormorant Garamond",Georgia,serif;color:var(--mute);text-align:center;overflow-wrap:anywhere}
 .pempty{display:flex;flex-direction:column;align-items:center;gap:6px;margin:22px 0;padding:26px 20px;border-radius:22px;border:1.5px dashed var(--line2);text-align:center;color:var(--mute)}
 .pempty span{font-size:40px}.pempty p{margin:0;font-size:14px;line-height:1.5}
-.morepop{max-height:calc(100dvh - 90px);overflow-y:auto}
 /* ---- fotos de la bodega (v56) ---- */
 .cph{margin:0 16px 14px;padding:12px;border-radius:16px;background:color-mix(in srgb,#c9a24a 7%,var(--sunk));border:1px solid color-mix(in srgb,#c9a24a 22%,var(--line))}
 .cphh{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -1465,11 +1439,6 @@ html.booted .dock{animation:dockup .45s cubic-bezier(.2,.8,.2,1) backwards}
 .dock button,.dock .fab,.dock .chatbtn{transition:transform .16s ease-out;touch-action:manipulation}
 .dock button:active,.dock .fab:active,.dock .chatbtn:active{transform:scale(.95)}
 /* menú de los tres puntos */
-.morebtn,.bellbtn,.admbtn,.morepop a{touch-action:manipulation}
-.morepop{visibility:hidden;pointer-events:none;transform:scale(.95) translateY(-4px);transition:transform .16s cubic-bezier(.2,.8,.2,1),opacity .12s,visibility 0s .16s}
-.morepop.in{visibility:visible;pointer-events:auto;transform:none;transition-delay:0s}
-.morepop a,.morepop.in a{opacity:1;transform:none;animation:none}
-@media (pointer:coarse){.morepop{background:var(--surf);backdrop-filter:none;-webkit-backdrop-filter:none}}
 /* comparar: la hoja no cambia de alto mientras escribes */
 #cmp.pick{height:94dvh}
 /* con una hoja abierta, lo de detrás se queda quieto; y con Comparar, la lista larga ni se dibuja (no se ve) */
@@ -1501,10 +1470,8 @@ html:has(dialog[open]) .crest .ring{animation-play-state:paused}
 .brand .sub span{font-size:15.5px}
 .crest{grid-column:1;grid-row:1;width:86px;margin:-18px}
 .crest .ring,.crest>circle:nth-of-type(-n+2){display:none}
-.admbtn,.bellbtn,.morebtn{top:calc(18px + env(safe-area-inset-top))!important}
+.admbtn,.bellbtn{top:calc(18px + env(safe-area-inset-top))!important}
 .bellbtn{left:auto!important;right:calc(60px + env(safe-area-inset-right))}
-.morebtn{left:auto!important;right:calc(106px + env(safe-area-inset-right))}
-.morepop::before{left:var(--ax,16px)}
 .me{margin-top:13px;gap:8px;flex-wrap:nowrap}
 .seg{flex:1;padding:3px}.seg button{flex:1;justify-content:flex-start;min-height:38px;padding:0 10px 0 4px}
 .cmpbtn{width:auto;min-height:46px;padding:0 15px 0 11px}.cmpbtn span{display:inline}
@@ -1554,7 +1521,7 @@ html:has(dialog[open]){overflow:hidden}
 .brand .eyb{font-size:9px;letter-spacing:.28em;margin-bottom:10px;white-space:nowrap}
 .band h1{font-size:42px}
 .brand .sub{font-size:15px;margin-top:8px;white-space:normal}
-.crest,.morebtn,.morepop,.bar,.sb{display:none!important}
+.crest,.bar,.sb{display:none!important}
 .side{display:block;margin:18px 0 auto;flex:none}
 .side p{margin:14px 12px 6px;font-size:10px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:rgba(233,207,134,.62)}
 .side a{position:relative;display:flex;align-items:center;gap:12px;height:38px;padding:0 12px;margin:1px 0;border-radius:11px;color:rgba(255,255,255,.7);text-decoration:none;font-size:14.5px;font-weight:500;transition:background-color .16s,color .16s}
@@ -1693,14 +1660,11 @@ main{max-width:none;margin:0 var(--mx) 0 calc(var(--sw) + var(--mx));padding:0 v
 .crest{display:block;position:absolute;z-index:-1;left:50%;top:calc(env(safe-area-inset-top) - 46px);width:210px;margin:0 0 0 -105px;opacity:.1;filter:none;animation:none}
 .crest .ring{display:inline;animation:none}.crest>circle:nth-of-type(-n+2){display:inline}
 /* botones: solo el icono, a los lados */
-.admbtn,.bellbtn,.morebtn{top:calc(12px + env(safe-area-inset-top))!important;width:44px;height:44px;border:0;border-radius:14px;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none;color:#f1dca6}
-.morebtn{left:calc(8px + env(safe-area-inset-left))!important;right:auto}
+.admbtn,.bellbtn{top:calc(12px + env(safe-area-inset-top))!important;width:44px;height:44px;border:0;border-radius:14px;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none;color:#f1dca6}
 .bellbtn{left:calc(50px + env(safe-area-inset-left))!important;right:auto}
 .admbtn{right:calc(8px + env(safe-area-inset-right))}
-.admbtn svg,.bellbtn svg,.morebtn svg{width:23px;height:23px;color:inherit;stroke-width:1.6}
-.admbtn:active,.bellbtn:active,.morebtn:active{background:rgba(233,207,134,.14)}
-.morebtn[aria-expanded=true]{background:rgba(233,207,134,.18)}
-.morebtn i{bottom:6px}.bellbtn i{top:10px;right:11px}
+.admbtn svg,.bellbtn svg{width:23px;height:23px;color:inherit;stroke-width:1.6}
+.admbtn:active,.bellbtn:active{background:rgba(233,207,134,.14)}
 /* quién eres y comparar, en una sola pieza */
 .me{width:100%;margin-top:14px;gap:0;padding:4px;border-radius:16px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
 .me .seg{flex:1;padding:0;border:0;border-radius:12px;background:none;backdrop-filter:none;-webkit-backdrop-filter:none}
@@ -1901,7 +1865,7 @@ input,select,textarea{touch-action:manipulation}input[type=range]{touch-action:a
 #casa .anaf{display:block;margin-top:24px}
 @media (prefers-reduced-motion:reduce){.btl{transition:none}}
 /* v86: al dejar el dedo encima no sale el menú del móvil (guardar foto, copiar…). En la foto abierta en grande sí, para poder guardarla */
-img,button,.grp,.tabs a,.side a,.morepop a{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+img,button,.grp,.tabs a,.side a{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 button img,.grp img{pointer-events:none;-webkit-user-drag:none}
 .btl svg.ph{transform:translateY(5px)}
 #pv img{-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;pointer-events:auto}
@@ -2096,7 +2060,7 @@ button img,.grp img{pointer-events:none;-webkit-user-drag:none}
 }
 /* ================= v103: copas, «Lo más bebido» y el resumen del mes ================= */
 :root[data-tab=copas]{--wine:#8f1f35;--wine2:light-dark(#96223a,#f29aa8)}
-.secth.copas .mic,.morepop a[href="#copas"] .mic{background:linear-gradient(145deg,#d2566b,#7a1629)!important;box-shadow:0 6px 14px -6px #7a1629!important}
+.secth.copas .mic{background:linear-gradient(145deg,#d2566b,#7a1629)!important;box-shadow:0 6px 14px -6px #7a1629!important}
 #cpsec{max-width:900px;margin-inline:auto}
 .cpadd{width:100%;min-height:54px;font-size:16.5px}
 .cpnext{margin:12px 4px 0;font-size:14px;color:var(--mute);text-align:center}
@@ -2199,6 +2163,25 @@ button img,.grp img{pointer-events:none;-webkit-user-drag:none}
 .slot{position:relative}.slc{position:absolute;z-index:2;left:8px;top:156px;width:40px;height:40px;padding:0;border-radius:50%;display:grid;place-items:center;border:1px solid rgba(240,195,138,.45);background:rgba(18,10,6,.88);color:#f0c38a}.slc svg{width:20px;height:20px}
 /* v106: en el móvil todas las filas quedan pintadas de antemano; con content-visibility:auto salían vacías al deslizar deprisa */
 @media (pointer:coarse){.gcard .row,#list .gcard .row{content-visibility:visible;contain:layout paint style}}
+/* ================= v119: menú en cuatro secciones, precio comprobado y copas que se suman solas ================= */
+.main4{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;padding:0 10px}
+.main4 a{position:relative;padding:13px 10px 11px;font-size:16px;font-weight:600;line-height:1.2;color:var(--mute);text-decoration:none;white-space:nowrap;touch-action:manipulation}
+.main4 a[aria-current]{color:var(--ink)}
+.main4 a[aria-current]::after{content:"";position:absolute;left:10px;right:10px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--wine2)}
+.main4+.tabs{border-top:1px solid var(--line)}.tabs[hidden]{display:none}
+.main4+.tabs a,.main4+.tabs.glid a[aria-current=page]{padding:10px 11px 11px;font-size:14.5px}
+@media (max-width:359px){.main4 a{padding-inline:6px;font-size:15px}}
+.prst{display:flex;align-items:center;gap:14px;margin-bottom:10px}
+.prst strong{flex:none;font:400 30px/1 var(--serif);font-variant-numeric:lining-nums}
+.prst b{display:block;font-size:15px}.prst small{display:block;margin-top:2px;font-size:13px;line-height:1.35;color:var(--mute)}
+.prst.ok b{color:light-dark(#2b7347,#7fce9c)}.prst.mal b{color:light-dark(#a3441a,#f0a878)}.prst.mal strong{color:var(--mute);text-decoration:line-through;text-decoration-thickness:1.5px}
+.prmb{margin-bottom:14px}.prq{margin:4px 0 16px}.prq .acts{margin-top:10px;flex-wrap:wrap}
+#hpr{cursor:pointer}
+@media (min-width:1000px) and (max-height:830px){.side a{height:30px}.side p{margin:7px 12px 3px}.side{margin-top:4px}}
+.sumc{margin:14px 0 4px!important}.sumc small{display:block;margin-top:1px;font-size:13px;font-weight:400;color:var(--mute)}
+@keyframes mpi{to{opacity:1;transform:none}}
+.bellbtn,.admbtn{touch-action:manipulation}.bellbtn i{top:10px;right:11px}
+@media (max-width:999px){.bellbtn{left:calc(8px + env(safe-area-inset-left))!important;right:auto!important}#tabs[data-g=nosotros]{justify-content:space-between;gap:0}#tabs[data-g=nosotros] a{padding-inline:8px;margin-right:0;font-size:14px}}
 </style>
 </head>
 <body>
@@ -2212,7 +2195,6 @@ button img,.grp img{pointer-events:none;-webkit-user-drag:none}
 <div class="sb" aria-hidden="true"></div>
 <header class="band"><div class="in">
   <button class="bellbtn" id="bell" type="button" aria-label="Avisos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 1.8h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg><i></i></button>
-  <button class="morebtn" id="morebtn" type="button" aria-label="Más secciones" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18.5" cy="12" r="1.9"/></svg><i></i></button>
   <button class="admbtn" id="admbtn" type="button" aria-label="Área personal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><circle cx="12" cy="10" r="3.2"/><path d="M6.2 18.4c1.3-2.3 3.4-3.4 5.8-3.4s4.5 1.1 5.8 3.4"/></svg></button>
   <div class="brand">
     <p class="eyb"><i></i>Colección privada</p>
@@ -2236,9 +2218,8 @@ button img,.grp img{pointer-events:none;-webkit-user-drag:none}
   </div>
 </div></header>
 
-<div class="morepop" id="morepop" role="menu" aria-label="Más secciones"></div>
-<nav class="bar"><div class="in tabs" id="tabs">
-  <a href="#todos">Todos</a><a href="#bodegas">Bodegas</a><a href="#ribera">Ribera</a><a href="#rioja">Rioja</a><a href="#blancos">Blancos</a><a href="#rosados">Rosados</a><a href="#ranking">Ranking</a>
+<nav class="bar" aria-label="Secciones"><div class="in main4" id="main4"><a href="#todos" aria-current="true">Vinos</a><a href="#casa">Mi bodega</a><a href="#planes">Planes</a><a href="#ranking">Nosotros</a></div><div class="in tabs" id="tabs">
+  <a href="#todos">Todos</a><a href="#bodegas">Bodegas</a><a href="#ribera">Ribera</a><a href="#rioja">Rioja</a><a href="#blancos">Blancos</a><a href="#rosados">Rosados</a>
 </div></nav>
 
 <main>
@@ -2253,6 +2234,7 @@ button img,.grp img{pointer-events:none;-webkit-user-drag:none}
         <option value="mine">Puntuados por mí</option>
         <option value="other">Puntuados por el otro</option>
         <option value="both">Puntuados por los dos</option>
+        <option value="precio">Precio sin comprobar</option>
       </select>
       <select id="sort" aria-label="Ordenar">
         <option value="bodega">Por bodega</option>

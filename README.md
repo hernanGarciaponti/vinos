@@ -5,9 +5,10 @@ App para el móvil (iPhone y Android) donde Hernán y Baron puntúan vinos de Ri
 ## Cómo está hecha
 
 - Web instalable (PWA): `index.html`, `app.js`, `manifest.webmanifest` y `sw.js`. Se abre a pantalla completa desde su icono y funciona sin conexión.
+- El código se cambia en `src/`: un archivo por apartado (`13-precios.js`, `24-copas.js`…), `estilos.css` y `pagina.html`. `python3 tools/montar.py 119` los junta en `app.js` e `index.html` y pone la versión en los tres sitios. `app.js` e `index.html` no se tocan a mano.
 - `wines.json`: el catálogo de vinos. Se genera desde `catalogo.txt` con `npm run build:catalogo`. Las líneas tienen el formato `Región|Color|Bodega|Vino`.
 - `config.js`: la configuración web del proyecto de Firebase.
 - `firestore.rules`: las reglas que hay que pegar en Firestore (Consola de Firebase → Firestore → Reglas).
 - `vendor/firebase.js`: el SDK de Firebase empaquetado. Se regenera con `npm install && npm run build:firebase`.
 
-Después de cambiar archivos, sube `V` en `sw.js` para que los móviles descarguen la versión nueva.
+Después de cambiar algo, vuelve a montar con el número de versión siguiente para que los móviles descarguen la nueva.
