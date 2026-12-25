@@ -1,6 +1,6 @@
 // Service worker: permite abrir la app sin conexión.
 // Sube la versión cuando cambien los archivos para limpiar la caché vieja.
-const V = 'vinos-v117';
+const V = 'vinos-v118';
 // El lector de etiquetas pesa (6 MB) y no cambia: se guarda aparte para no bajarlo otra vez en cada versión
 const OCR = 'vinos-lector-1';
 const SHELL = ['./', 'index.html', 'app.js', 'config.js', 'wines.json', 'ubic.json', 'manifest.webmanifest',

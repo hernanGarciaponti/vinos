@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v117';
+const APPV = 'v118';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -3250,11 +3250,13 @@ function ruGroups() {
   for (const o of g.values()) { o.town = UB?.b[o.k] || ''; o.pos = o.town ? UB.t[o.town] : null }
   return g;
 }
+// En la ruta, «Ribera del Duero» incluye también a las vecinas que no son de la D.O. (Abadía Retuerta, Quinta Sardonia, Mauro…), igual que la pestaña Ribera
+const enZona = (o, z) => o.r === z || (z === 'Ribera del Duero' && (o.r === 'Sardón de Duero' || (o.r === 'Castilla y León' && o.ws.some(w => w.c === 'T'))));
 function ruStops(g) {
   const pB = new Set(penBods().filter(o => !o.done).map(o => o.b)), pW = new Set(penWines().filter(o => !o.done).map(o => o.w.id));
   const o0 = [ru.lat, ru.lng], out = []; let sin = 0, lejos = 0;
   for (const o of g.values()) {
-    if (ru.zona !== 'all' && o.r !== ru.zona) continue;
+    if (ru.zona !== 'all' && !enZona(o, ru.zona)) continue;
     const ws = o.ws.filter(w => ru.col === 'all' || w.c === ru.col); if (!ws.length) continue;
     const pb = pB.has(o.b), pv = ws.filter(w => pW.has(w.id)); if (ru.pend && !pb && !pv.length) continue;
     if (!o.pos) { sin++; continue }
