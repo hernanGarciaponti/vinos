@@ -578,16 +578,39 @@ async function bodinfo(env, o, body) {
   return json(o, { error: 'No he podido sacar la información (' + (e ? (e.status || 'sin respuesta') + (e.msg ? ': ' + String(e.msg).slice(0, 140) : '') + ' · ' + e.model : 'sin respuesta') + ').' }, 502);
 }
 
+// ---- Ranking para el widget del iPhone ----
+// La app deja aquí los 10 primeros de cada lista (nombre, bodega y nota) y el widget los lee sin sesión.
+// Escribir: solo Hernán y Baron con su sesión. Leer: cualquiera que tenga la dirección; por eso no lleva comentarios, precios ni correos.
+const VACIO = { at: 0, juntos: [], hernan: [], baron: [] };
+const top10 = l => (Array.isArray(l) ? l : []).slice(0, 10).map(x => ({ id: typeof x?.id === 'string' ? x.id.slice(0, 120) : '', n: typeof x?.n === 'string' ? x.n.trim().slice(0, 120) : '', b: typeof x?.b === 'string' ? x.b.trim().slice(0, 80) : '', v: x?.v }))
+  .filter(x => x.id && x.n && typeof x.v === 'number' && x.v >= 0 && x.v <= 10);
+async function rankingLeer(env) {
+  let d = null; try { d = JSON.parse(await env.AVISOS?.get('ranking') || 'null') } catch { }
+  return new Response(JSON.stringify(d || VACIO), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+}
+async function rankingGuardar(env, o, body) {
+  const token = typeof body?.token === 'string' ? body.token : '';
+  if (!token) return json(o, { error: 'Petición no válida' }, 400);
+  if (!await signedIn(token)) return json(o, { error: 'Sin permiso' }, 403);
+  if (!env.AVISOS) return json(o, { kv: false });
+  const l = { juntos: top10(body.juntos), hernan: top10(body.hernan), baron: top10(body.baron) };
+  let a = null; try { a = JSON.parse(await env.AVISOS.get('ranking') || 'null') } catch { }
+  if (!a || JSON.stringify({ juntos: a.juntos, hernan: a.hernan, baron: a.baron }) !== JSON.stringify(l)) await env.AVISOS.put('ranking', JSON.stringify({ at: Date.now(), ...l })); // solo se escribe si cambia
+  return json(o, { kv: true });
+}
+
 export default {
   async scheduled(ev, env) { await finDeMes(env, ev.scheduledTime) },
   async fetch(req, env) {
     const o = req.headers.get('Origin') || '';
+    if (req.method === 'GET' && new URL(req.url).pathname === '/ranking') return rankingLeer(env); // el widget no manda Origin
     if (!(ORIGINS.includes(o) || (env.EXTRA_ORIGIN && o === env.EXTRA_ORIGIN))) return new Response('Forbidden', { status: 403 });
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(o) });
     if (req.method !== 'POST') return json(o, { error: 'Método no permitido' }, 405);
     if (new URL(req.url).pathname.endsWith('/label')) return label(env, o, await req.text());
     let body;
     try { body = await req.json() } catch { return json(o, { error: 'Petición no válida' }, 400) }
+    if (new URL(req.url).pathname === '/ranking') return rankingGuardar(env, o, body);
     if (new URL(req.url).pathname.endsWith('/push')) return push(env, o, body);
     if (new URL(req.url).pathname.endsWith('/places')) return places(env, o, body);
     if (new URL(req.url).pathname.endsWith('/bodinfo')) return bodinfo(env, o, body);
