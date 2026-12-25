@@ -24,8 +24,8 @@ Cómo responder:
 - Formato: **negritas** para nombres de vinos y guiones para listas. Nada más de markdown.`;
 
 const cors = o => ({
-  'Access-Control-Allow-Origin': o, 'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'content-type', 'Access-Control-Max-Age': '86400', Vary: 'Origin'
+  'Access-Control-Allow-Origin': o, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'content-type, authorization', 'Access-Control-Max-Age': '86400', Vary: 'Origin'
 });
 const json = (o, data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...cors(o) } });
 
@@ -599,6 +599,31 @@ async function rankingGuardar(env, o, body) {
   return json(o, { kv: true });
 }
 
+// ---- Copia de seguridad ----
+// La app deja aquí sus copias (almacén KV «AVISOS», claves «copia/…»): «datos-2026-12», una por mes, y paquetes de fotos.
+// El contenido entra y sale tal cual, sin leerlo. Nada de esto se borra solo.
+const COPIA = /^(datos-\d{4}-\d\d|(photos|thumbs|bodegas)-\d{1,16}-\d{1,16})$/;
+async function copia(req, env, o, u) {
+  const token = (req.headers.get('Authorization') || '').replace(/^Bearer /, '');
+  if (!token) return json(o, { error: 'Petición no válida' }, 400);
+  if (!await signedIn(token)) return json(o, { error: 'Sin permiso' }, 403);
+  if (!env.AVISOS) return json(o, { kv: false });
+  const k = u.searchParams.get('k');
+  if (req.method === 'GET' && !k) {
+    const l = []; let cursor;
+    do { const r = await env.AVISOS.list({ prefix: 'copia/', cursor }); for (const x of r.keys) l.push({ k: x.name.slice(6), n: x.metadata?.n || 0, at: x.metadata?.at || 0 }); cursor = r.list_complete ? null : r.cursor } while (cursor);
+    return json(o, { kv: true, l });
+  }
+  if (!COPIA.test(k || '')) return json(o, { error: 'Petición no válida' }, 400);
+  if (req.method === 'GET') {
+    const v = await env.AVISOS.get('copia/' + k, 'stream');
+    return v ? new Response(v, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...cors(o) } }) : json(o, { error: 'No está' }, 404);
+  }
+  if (!req.body || Number(req.headers.get('content-length')) > 24e6) return json(o, { error: 'Demasiado grande' }, 413);
+  await env.AVISOS.put('copia/' + k, req.body, { metadata: { at: Date.now(), n: Math.max(0, Math.min(1e6, Number(u.searchParams.get('n')) || 0)) } });
+  return json(o, { kv: true });
+}
+
 export default {
   async scheduled(ev, env) { await finDeMes(env, ev.scheduledTime) },
   async fetch(req, env) {
@@ -606,6 +631,7 @@ export default {
     if (req.method === 'GET' && new URL(req.url).pathname === '/ranking') return rankingLeer(env); // el widget no manda Origin
     if (!(ORIGINS.includes(o) || (env.EXTRA_ORIGIN && o === env.EXTRA_ORIGIN))) return new Response('Forbidden', { status: 403 });
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(o) });
+    if (new URL(req.url).pathname === '/copia' && (req.method === 'GET' || req.method === 'POST')) return copia(req, env, o, new URL(req.url));
     if (req.method !== 'POST') return json(o, { error: 'Método no permitido' }, 405);
     if (new URL(req.url).pathname.endsWith('/label')) return label(env, o, await req.text());
     let body;

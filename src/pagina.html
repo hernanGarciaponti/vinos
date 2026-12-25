@@ -92,6 +92,7 @@
     </div>
     <div class="chips" id="chips"></div>
     <div id="inst"></div>
+    <div id="gus"></div>
     <div id="msg"></div>
     <div class="sum" id="sum"></div>
     <div id="list"><p class="empty">Cargando catálogo…</p></div>
@@ -108,13 +109,14 @@
   <div id="casa" hidden></div>
   <div id="pasap" hidden></div>
   <div id="cpsec" hidden></div>
+<div class="bk" id="bk"></div>
 <button type="button" class="ghost backup" id="backup">⬇︎ Copia de seguridad en Excel</button>
 <p class="ver" id="ver"></p>
 </main>
 
 <nav class="az" id="az" aria-label="Índice alfabético" hidden></nav>
 <button class="totop" id="totop" type="button" aria-label="Volver arriba"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
-<div class="dock"><button class="scanbtn" id="scanbtn" type="button" aria-label="Escanear etiqueta o carta de vinos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M10.5 7h3v2.5c0 1 1.5 1.6 1.5 3.3V17h-6v-4.2c0-1.7 1.5-2.3 1.5-3.3z"/></svg></button><button class="fab" id="addbtn">+ Añadir vino</button>
+<div class="dock"><button class="scanbtn" id="scanbtn" type="button" aria-label="Escanear etiqueta o carta de vinos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M10.5 7h3v2.5c0 1 1.5 1.6 1.5 3.3V17h-6v-4.2c0-1.7 1.5-2.3 1.5-3.3z"/></svg></button><button class="fab" id="addbtn">Apuntar vino</button>
 <button class="chatbtn" id="chatbtn" type="button" aria-label="Abrir el sumiller"><span class="cb-ring"></span><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M10 5h12c.7 5 .9 9.3-.8 12.4C19.8 20 18 21.2 16 21.2s-3.8-1.2-5.2-3.8C9.1 14.3 9.3 10 10 5z" fill="none" stroke="url(#gGold)" stroke-width="1.6"/><path d="M10.3 11h11.4c.1 2.6-.2 4.6-1.1 6.2-1.1 2.2-2.8 3.2-4.6 3.2s-3.5-1-4.6-3.2c-.9-1.6-1.2-3.6-1.1-6.2z" fill="url(#gGold)" opacity=".9"/><path d="M16 21.2V27m-4 .2h8" stroke="url(#gGold)" stroke-width="1.6" stroke-linecap="round"/><path d="M25.5 4.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" fill="#f6e3a8"/></svg></button></div>
 
 <dialog id="sheet" aria-label="Vino"><div class="sh" id="sheetIn"></div></dialog>

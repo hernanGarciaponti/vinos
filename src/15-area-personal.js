@@ -543,7 +543,6 @@ for (const d of ['#sheet', '#add', '#pv', '#login', '#adm', '#chat', '#bod']) $(
 });
 
 /* ---------- añadir vino ---------- */
-$('#addbtn').addEventListener('click', () => openAdd());
 function openAdd(pre) {
   const ws = all();
   $('#bodegas').innerHTML = [...new Set(ws.map(w => w.b))].sort((a, b) => a.localeCompare(b, 'es')).map(b => `<option value="${esc(b)}">`).join('');
@@ -559,12 +558,13 @@ $('#addf').addEventListener('submit', e => {
   if (!n || !b || !r) { toast('Rellena nombre, bodega y zona'); return }
   if (!fs) { toast('Falta conectar la base de datos'); return }
   const dup = all().find(w => norm(w.n) === norm(n) && norm(w.b) === norm(b));
-  if (dup) { $('#add').close(); if (casaPend) { casaSet(dup.id, casaN(dup.id, me) + casaPend); casaPend = 0 } openSheet(dup.id); toast('Ese vino ya está en la lista'); return }
+  if (dup) { $('#add').close(); if (casaPend) { casaSet(dup.id, casaN(dup.id, me) + casaPend); casaPend = 0 } if (yaSigue(dup)) return; openSheet(dup.id); toast('Ese vino ya está en la lista'); return }
   const id = 'u-' + norm(b + '-' + n).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) + '-' + Math.random().toString(36).slice(2, 6);
   api.setDoc(api.doc(fs, 'wines', id), { n: n.slice(0, 120), b: b.slice(0, 80), r: r.slice(0, 60), c, by: me || '', t: Date.now() }).catch(fail);
   if (!custom.some(w => w.id === id)) custom = custom.concat([{ id, n, b, r, c, u: 1, t: Date.now() }]);
   $('#addf').reset(); $('#add').close(); toast('Vino añadido');
   if (casaPend) { const n = casaPend; casaPend = 0; casaSet(id, n); toast(`Vino añadido y ${n === 1 ? '1 botella apuntada' : n + ' botellas apuntadas'} en la bodega`) }
-  render(); openSheet(id);
+  render(); if (!yaSigue(byId(id))) openSheet(id);
 });
+$('#add').addEventListener('close', () => setTimeout(() => { yaNuevo = null }));
 

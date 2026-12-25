@@ -18,7 +18,7 @@ function renderPhotos() {
   const tom = ph.map((p, n) => [p, n]).filter(([p]) => p.k !== 'casa'), cas = ph.map((p, n) => [p, n]).filter(([p]) => p.k === 'casa');
   e.innerHTML = tom.map(([p, n]) => th(p, n)).join('');
   if (i && !i.dataset.busy) i.textContent = tom.length ? `${tom.length} ${tom.length === 1 ? 'foto' : 'fotos'}. Toca una para verla en grande.` : 'Todavía no hay fotos de cuando lo tomasteis.';
-  const c = $('#phc'), ci = $('#phcinfo');
+  foldInfo(); const c = $('#phc'), ci = $('#phcinfo');
   if (c) c.innerHTML = cas.map(([p, n]) => th(p, n)).join('');
   if (ci && !ci.dataset.busy) ci.textContent = cas.length ? '' : 'Hazle una foto a la botella donde la tenéis guardada.';
 }

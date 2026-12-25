@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v119';
+const APPV = 'v120';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -527,8 +527,9 @@ $('#list').addEventListener('click', e => { const g = e.target.closest('[data-bo
 function renderRank() {
   const ws = all(), rated = ws.filter(w => R[w.id]);
   if (!rated.length) { $('#rank').innerHTML = `<p class="empty">Todavía no hay notas. Abre cualquier vino y ponle nota: aquí saldrán vuestros favoritos.</p>`; return }
-  const seg = `<div class="rkseg rkt" role="tablist">${[['vinos', 'Vinos'], ['bodegas', 'Bodegas'], ['calidad', 'Calidad-precio']].map(([k, t]) => `<button role="tab" data-rkt="${k}" aria-selected="${st.rkt === k}">${t}</button>`).join('')}</div>` +
-    `<div class="rkseg" role="tablist">${[['both', 'Conjunto'], ['hernan', 'Hernán'], ['baron', 'Baron']].map(([k, t]) => `<button role="tab" data-rk="${k}" aria-selected="${st.rk === k}" class="${k === 'both' ? '' : K[k]}">${t}</button>`).join('')}</div>`;
+  const seg = `<div class="rkseg rkt" role="tablist">${[['vinos', 'Vinos'], ['bodegas', 'Bodegas'], ['calidad', 'Precio'], ['gustos', 'Vosotros']].map(([k, t]) => `<button role="tab" data-rkt="${k}" aria-selected="${st.rkt === k}">${t}</button>`).join('')}</div>` + (st.rkt === 'gustos' ? '' :
+    `<div class="rkseg" role="tablist">${[['both', 'Conjunto'], ['hernan', 'Hernán'], ['baron', 'Baron']].map(([k, t]) => `<button role="tab" data-rk="${k}" aria-selected="${st.rk === k}" class="${k === 'both' ? '' : K[k]}">${t}</button>`).join('')}</div>`);
+  if (st.rkt === 'gustos') { $('#rank').innerHTML = seg + gustosHtml(); return }
   if (st.rkt === 'calidad') { $('#rank').innerHTML = seg + renderValue(); return }
   if (st.rkt === 'bodegas') {
     const bl = bodRank(st.rk);
@@ -546,7 +547,6 @@ function renderRank() {
   const list = st.rk === 'both'
     ? both.map(w => [w, r2(avg(w.id))]).sort((a, b) => b[1] - a[1] || a[0].n.localeCompare(b[0].n, 'es'))
     : ws.filter(w => rt(w.id, st.rk)).map(w => [w, rt(w.id, st.rk).s]).sort((a, b) => b[1] - a[1] || a[0].n.localeCompare(b[0].n, 'es'));
-  const dis = diff.filter(d => d[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 5);
   const card = (k, name, x) => `<div class="stat ${k}"><small>${name} · ${x.n} ${x.n === 1 ? 'vino' : 'vinos'}</small><strong>${num(x.a)}</strong><span>${x.top ? 'Favorito: ' + esc(x.top.n) : 'Sin notas aún'}</span></div>`;
   const bars = id => `<div class="bars">${['hernan', 'baron'].map(w => rt(id, w) ? `<div class="${K[w]}" style="width:${rt(id, w).s * 10}%"></div>` : '').join('')}</div>`;
   const zones = {}; rated.forEach(w => { const z = w.c === 'B' && w.r !== 'Rioja' ? 'Blancos (' + w.r + ')' : w.r + (w.c === 'B' ? ' blanco' : ''); (zones[z] = zones[z] || []).push(w) });
@@ -556,16 +556,50 @@ function renderRank() {
     (list.length ? list.map(([w, v], i) => `<button class="rk${i < 3 ? ' top' + (i + 1) : ''}" data-id="${esc(w.id)}"><span class="n">${i + 1}</span>${pic(w, 'xs')}<span><span class="nm">${esc(w.n)}</span><span class="mt">${esc(w.b)}${st.rk === 'both' ? ` · <b class="h">${num(rt(w.id, 'hernan').s)}</b> · <b class="b">${num(rt(w.id, 'baron').s)}</b>` : ' · ' + esc(w.r)}</span></span><span class="sv ${st.rk === 'both' ? '' : K[st.rk]}">${num(v)}</span></button>`).join('')
       : `<p class="empty">${st.rk === 'both' ? 'Aún no hay vinos que hayáis probado los dos.' : P[st.rk] + ' aún no ha puntuado ningún vino.'}</p>`) +
     `<h3>Resumen</h3>`+`<div class="stats">${card('h', 'Hernán', H)}${card('b', 'Baron', B)}<div class="stat"><small>Probados por los dos</small><strong>${both.length}</strong><span>${agree == null ? 'Aún ninguno en común' : `Coincidís (±1 punto) en el ${agree}%`}</span></div></div>` +
-    (dis.length ? `<h3>Donde no estáis de acuerdo</h3>` + dis.map(([w, d]) => `<button class="rk" data-id="${esc(w.id)}"><span class="n">${num(d)}</span>${pic(w, 'xs')}<span><span class="nm">${esc(w.n)}</span><span class="mt">${esc(w.b)} · ${num(d)} ${d === 1 ? 'punto' : 'puntos'} de diferencia</span></span><span class="pl">${pill(w.id, 'hernan')}${pill(w.id, 'baron')}</span></button>`).join('') : '') +
     `<h3>Media por zona</h3><div class="zone hd"><span>Zona</span><span>Hernán</span><span>Baron</span></div>` +
     Object.keys(zones).sort((a, b) => zones[b].length - zones[a].length).map(z => `<div class="zone"><span>${esc(z)}</span><span class="h">${zavg(zones[z], 'hernan')}</span><span class="b">${zavg(zones[z], 'baron')}</span></div>`).join('') + rkPie();
 }
 $('#rank').addEventListener('click', e => {
+  const q = e.target.closest('[data-gpen]'); if (q) { penSet('v', q.dataset.gpen, !myPen('v', q.dataset.gpen)); renderRank(); return }
   if (e.target.closest('[data-rkw]')) { rankSend(true); return }
   const k = e.target.closest('[data-rkt]'); if (k) { st.rkt = k.dataset.rkt; store.set('vino.rkt', st.rkt); renderRank(); return }
   const t = e.target.closest('[data-rk]'); if (t) { st.rk = t.dataset.rk; renderRank(); return }
   const d = e.target.closest('[data-bod]'); if (d) { openBod(d.dataset.bod); return }
   const b = e.target.closest('[data-id]'); if (b) openSheet(b.dataset.id);
+});
+
+/* ---- vosotros dos: qué le gustó a uno que el otro no ha probado y en qué no opináis igual ---- */
+// Los que le gustaron a «de» y «a» no ha probado, primero los que más te pegan a ti
+function gusto(de, a) {
+  const l = all().filter(w => rt(w.id, de)), m = l.length ? l.reduce((s, w) => s + rt(w.id, de).s, 0) / l.length : 0, min = Math.max(7.5, Math.min(8.5, m + .2));
+  return l.filter(w => rt(w.id, de).s >= min && !rt(w.id, a)).map(w => { const p = predC(w, a); return { w, s: rt(w.id, de).s, p } }).sort((x, y) => (y.s + (y.p?.v ?? 7)) - (x.s + (x.p?.v ?? 7)));
+}
+function gustosHtml() {
+  const o = other(me), dos = all().filter(w => rt(w.id, 'hernan') && rt(w.id, 'baron')).map(w => { const h = rt(w.id, 'hernan').s, b = rt(w.id, 'baron').s; return { w, h, b, d: r2(Math.abs(h - b)), m: r2((h + b) / 2) } });
+  const fila = (w, n, mt, fin) => `<button class="rk" data-id="${esc(w.id)}">${n == null ? '' : `<span class="n">${n}</span>`}${pic(w, 'xs')}<span><span class="nm">${esc(w.n)}</span><span class="mt">${mt}</span></span>${fin}</button>`;
+  const a = gusto(o, me).slice(0, 8), b = gusto(me, o).slice(0, 5), dif = dos.filter(x => x.d > .5).sort((x, y) => y.d - x.d).slice(0, 5), igual = dos.filter(x => x.d <= .5 && x.m >= 7.5).sort((x, y) => y.m - x.m).slice(0, 5);
+  let h = '';
+  if (dos.length > 2) { const c = Math.round(100 * dos.filter(x => x.d <= 1).length / dos.length), s = dos.reduce((t, x) => t + x.h - x.b, 0) / dos.length;
+    h += `<div class="gusc"><strong>${c}%</strong><span><b>${c >= 80 ? 'Tenéis casi el mismo paladar' : c >= 55 ? 'Coincidís bastante' : 'Cada uno a lo suyo'}</b><small>En ${dos.filter(x => x.d <= 1).length} de los ${dos.length} vinos que habéis probado los dos, la nota se lleva 1 punto o menos.${Math.abs(s) >= .2 ? ` ${P[s > 0 ? 'hernan' : 'baron']} suele poner ${num(Math.round(Math.abs(s) * 10) / 10)} más.` : ''}</small></span></div>` }
+  h += a.length ? `<h3>A ${P[o]} le gustaron y tú no los has probado</h3>` + a.map(x => `<div class="gusf">${fila(x.w, null, `${esc(x.w.b)}${x.p ? ` · ≈ ${pTxt(x.p.v)} para ti` : ''}`, `<span class="sv ${K[o]}">${num(x.s)}</span>`)}<button type="button" class="gusp" data-gpen="${esc(x.w.id)}" aria-pressed="${!!myPen('v', x.w.id)}" aria-label="Quiero probar ${esc(x.w.n)}">${myPen('v', x.w.id) ? '★' : '☆'}</button></div>`).join('') : `<h3>A ${P[o]} le gustaron</h3><p class="empty">Ahora mismo no hay ninguno que le gustara y tú no hayas probado.</p>`;
+  if (b.length) h += `<h3>Para recomendarle a ${P[o]}</h3>` + b.map(x => fila(x.w, null, `${esc(x.w.b)}${x.p ? ` · ≈ ${pTxt(x.p.v)} para ${P[o]}` : ''}`, `<span class="sv ${K[me]}">${num(x.s)}</span>`)).join('');
+  if (dif.length) h += '<h3>Donde no estáis de acuerdo</h3>' + dif.map(x => fila(x.w, null, `${esc(x.w.b)} · ${num(x.d)} ${x.d === 1 ? 'punto' : 'puntos'} de diferencia`, `<span class="pl">${pill(x.w.id, 'hernan')}${pill(x.w.id, 'baron')}</span>`)).join('');
+  if (igual.length) h += '<h3>Los que os gustan a los dos</h3>' + igual.map(x => fila(x.w, null, esc(x.w.b), `<span class="pl">${pill(x.w.id, 'hernan')}${pill(x.w.id, 'baron')}</span>`)).join('');
+  return h;
+}
+// Aviso en la lista: algo que le ha encantado al otro hace poco y tú no has probado. De uno en uno, y si lo quitas no vuelve
+const gusNo = () => { try { return JSON.parse(store.get('vino.gus') || '[]') } catch { return [] } };
+function gusRender() {
+  const e = $('#gus'); if (!e) return; const o = me && other(me), no = gusNo();
+  const x = me && st.tab === 'todos' && !st.q ? gusto(o, me).find(x => x.s >= 8 && Date.now() - rt(x.w.id, o).t < 21 * 864e5 && !no.includes(x.w.id) && !myPen('v', x.w.id)) : null;
+  const h = x ? `<div class="inst gusa"><button type="button" class="gusv" data-gv="${esc(x.w.id)}">${pic(x.w, 'xs')}<span><small>A ${P[o]} le ha gustado mucho</small><b>${esc(x.w.n)}</b><small>Le puso ${num(x.s)}${x.p ? ` · ≈ ${pTxt(x.p.v)} para ti` : ''}</small></span></button><button type="button" class="ghost sm" data-gs="${esc(x.w.id)}" aria-label="Apuntarlo en pendientes">☆<i> Probar</i></button><button type="button" class="x" data-gx="${esc(x.w.id)}" aria-label="Ocultar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>` : '';
+  if (e._h !== h) { e._h = h; e.innerHTML = h }
+}
+$('#gus').addEventListener('click', e => {
+  const d = e.target.closest('button')?.dataset; if (!d) return;
+  if (d.gv) { openSheet(d.gv); return }
+  if (d.gs) { penSet('v', d.gs, true); toast('Apuntado en tus pendientes') } else if (d.gx) store.set('vino.gus', JSON.stringify([...gusNo(), d.gx].slice(-60)));
+  gusRender();
 });
 
 /* ---- el ranking para el widget del iPhone: se deja en el sumiller cuando cambia ---- */
@@ -1344,7 +1378,7 @@ function renderPend() {
 }
 function penHits() {
   const q = norm(pst.q).trim(), hits = q.length > 1 ? all().filter(w => { const t = norm(w.n + ' ' + w.b); return q.split(/\s+/).every(x => t.includes(x)) }).slice(0, 6) : [];
-  return hits.length ? `<div class="phits">${hits.map(w => `<button type="button" class="phit" data-pv="${esc(w.id)}"><span><b>${esc(w.n)}</b><small>${esc(w.b)} · ${esc(w.r)}</small></span><span class="star">${myPen('v', w.id) ? '★' : '☆'}</span></button>`).join('')}</div>` : q.length > 1 ? '<small class="pvw">No está en la lista. Puedes añadirlo con «+ Añadir vino» y luego apuntarlo.</small>' : '';
+  return hits.length ? `<div class="phits">${hits.map(w => `<button type="button" class="phit" data-pv="${esc(w.id)}"><span><b>${esc(w.n)}</b><small>${esc(w.b)} · ${esc(w.r)}</small></span><span class="star">${myPen('v', w.id) ? '★' : '☆'}</span></button>`).join('')}</div>` : q.length > 1 ? '<small class="pvw">No está en la lista. Puedes añadirlo desde «Apuntar vino» y luego marcarlo.</small>' : '';
 }
 $('#pend')?.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
@@ -1687,6 +1721,21 @@ $('#filt').addEventListener('change', e => { st.filt = e.target.value; store.set
 $('#sort').addEventListener('change', e => { st.sort = e.target.value; store.set('vino.sort', st.sort); renderList() });
 
 /* ---------- hoja de puntuación ---------- */
+// En el móvil, lo que no es la nota ni el precio va plegado; se queda abierto lo que tú abras. En el ordenador cabe todo y no se pliega
+const FLE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+const foldMem = () => { try { return JSON.parse(store.get('vino.fold') || '{}') || {} } catch { return {} } };
+const fold = (k, t, h, abre) => DESK.matches ? h : `<details class="fold" data-f="${k}"${(abre ?? foldMem()[k]) ? ' open' : ''}><summary><b>${t}</b><small></small>${FLE}</summary>${h}</details>`;
+$('#sheet').addEventListener('click', e => { const s = e.target.closest('.fold>summary'), k = s?.parentNode.dataset.f; if (!['perf', 'ana', 'sit', 'phs'].includes(k)) return; const m = foldMem(); if (s.parentNode.open) delete m[k]; else m[k] = 1; store.set('vino.fold', JSON.stringify(m)) });
+// Lo que hay dentro de cada apartado, en dos palabras
+function foldInfo() {
+  const w = byId(st.open); if (!w) return;
+  $('#oth')?.classList.toggle('no', !rt(w.id, other(me)));
+  const di = (k, t) => { const e = document.querySelector(`#sheetIn .fold[data-f=${k}]>summary>small`); if (e && e.textContent !== t) e.textContent = t };
+  const s = SITES.filter(x => x.w === w.id).length, f = ph.filter(x => x.k !== 'casa').length, p = rt(w.id, me) ? null : predC(w, me), a = $('#ana');
+  di('perf', 'Cuerpo, acidez y aromas'); di('ana', p ? `≈ ${pTxt(p.v)} para ti` : 'Vinos parecidos'); di('sit', s ? `${s} ${s === 1 ? 'sitio' : 'sitios'}` : 'Ninguno aún'); di('phs', f ? `${f} ${f === 1 ? 'foto' : 'fotos'}` : 'Ninguna aún');
+  di('cata', $('#txt')?.value ? 'Escritas' : $('#yr')?.value || 'Opcional'); di('pago', PR[w.id]?.copa ? eur(PR[w.id].copa) + ' la copa' : 'Copa y botella');
+  const d = a?.closest('.fold'); if (d) d.hidden = a.hidden;
+}
 // Las tres notas de la cabecera: la de cada uno y la media, con su puesto entre los que habéis probado los dos
 function hscHtml(id) {
   const one = k => { const r = rt(id, k); return `<span class="sq ${K[k]}${r ? '' : ' no'}"><small>${P[k]}</small><strong>${r ? num(r.s) : '–'}</strong><em>${r ? sWord(r.s).toLowerCase() : 'sin nota'}</em></span>` };
@@ -1738,30 +1787,30 @@ function openSheet(id, draft) {
       <div class="qs" role="group" aria-label="Notas rápidas">${[5, 6, 7, 7.5, 8, 8.5, 9, 9.5].map(n => `<button type="button" data-qs="${n}">${num(n)}</button>`).join('')}</div>
       <div class="hint">Toca el número para escribir la nota exacta, por ejemplo 6,85</div>
       <div class="unsaved" id="uns"></div>
-      <div class="two"><div><label for="txt">Notas de cata</label><textarea id="txt" maxlength="1000" placeholder="Qué te pareció, con qué lo tomaste…"></textarea></div>
-      <div><label for="yr">Añada</label><input id="yr" inputmode="numeric" maxlength="4" placeholder="2019" autocomplete="off"></div></div>
+      ${fold('cata', 'Notas de cata y añada', `<div class="two"><div><label for="txt">Notas de cata</label><textarea id="txt" maxlength="1000" placeholder="Qué te pareció, con qué lo tomaste…"></textarea></div>
+      <div><label for="yr">Añada</label><input id="yr" inputmode="numeric" maxlength="4" placeholder="2019" autocomplete="off"></div></div>`, !!(d.note || d.y))}
       <label class="tgl sumc"><input type="checkbox" id="ncopa"${!mine && !copaDeHoy(id) ? ' checked' : ''}><span>Sumar una copa<small>${copaDeHoy(id) ? 'Hoy ya tienes una apuntada de este vino' : mine ? 'Márcalo si te lo has vuelto a tomar' : 'Quítalo si no te lo has tomado hoy'}</small></span></label>
       <div class="acts"><button class="btn" id="save">${mine ? 'Actualizar nota' : 'Guardar nota'}</button>${mine ? '<button class="ghost" id="del">Quitar mi nota</button>' : ''}</div>
     </div>
     <div class="box ${K[o]} oth" id="oth"></div>
-    </div><div class="scol"><div class="box n perf" id="perf"></div>
-    <div class="box n ana" id="ana" hidden></div>
+    </div><div class="scol">${fold('perf', 'A qué sabe', '<div class="box n perf" id="perf"></div>')}
+    ${fold('ana', mine ? 'Si os gusta este' : '¿Te gustará?', '<div class="box n ana" id="ana" hidden></div>')}
     <button class="box n bodlink" id="bodlink" type="button">${bodThumb(w.b, 'md')}<span><small>La bodega</small><b>${esc(w.b)}</b><span>Fotos, ubicación y sus vinos</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
     <div class="box n"><label>Precio</label><div id="prs"></div>
-      <div class="two2"><div><label class="lb" for="pc">Por copa (€)</label><input id="pc" inputmode="decimal" placeholder="4,50" autocomplete="off"></div>
+      ${fold('pago', 'Apuntar lo que pagasteis', `<div class="two2"><div><label class="lb" for="pc">Por copa (€)</label><input id="pc" inputmode="decimal" placeholder="4,50" autocomplete="off"></div>
       <div><label class="lb" for="pb">La botella (€)</label><input id="pb" inputmode="decimal" placeholder="22" autocomplete="off"></div></div>
-      <div class="acts"><button class="ghost" id="prsave">Guardar precio</button></div><small id="prinfo"></small>
+      <div class="acts"><button class="ghost" id="prsave">Guardar precio</button></div><small id="prinfo"></small>`, false)}
     </div>
-    <div class="box n sit" id="sit"></div>
-    <div class="box n"><label>Fotos de cuando lo tomamos</label><p class="phhint">De la copa, la comida o el sitio. Las de la botella guardada van arriba, en «En tu bodega».</p>
+    ${fold('sit', 'Dónde lo venden', '<div class="box n sit" id="sit"></div>')}
+    ${fold('phs', 'Vuestras fotos', `<div class="box n"><label>Fotos de cuando lo tomamos</label><p class="phhint">De la copa, la comida o el sitio. Las de la botella guardada van arriba, en «En tu bodega».</p>
       <div class="phs" id="phs"></div><small id="phinfo"></small>
       <input type="file" id="pf" class="vh" accept="image/*" multiple tabindex="-1" aria-hidden="true">
       <div class="acts"><button class="btn" id="pfbtn">+ Subir fotos</button></div>
       <label class="tgl phloc"><input type="checkbox" id="phloc"${phLocOn() ? ' checked' : ''}><span>Guardar la ubicación de la foto</span></label>
       <label class="tgl phloc"><input type="checkbox" id="phcp"${store.get('vino.phcp') !== '0' ? ' checked' : ''}><span>Sumar una copa con la foto</span></label>
-    </div>
+    </div>`)}
     ${w.u ? `<button class="rmw" id="rmw">Borrar este vino de la lista</button>` : ''}</div>`;
-  if (DESK.matches) { const c = document.querySelector('#sheetIn .scol'); for (const x of [$('#pc'), $('#sit'), $('#phs')]) c.append(x.closest('.box')) } // en el ordenador, las dos columnas igual de largas
+  if (DESK.matches) { const c = document.querySelector('#sheetIn .scol'); for (const x of [$('#pc'), $('#sit'), $('#phs')]) c.append(x.closest('.box')) } else document.querySelector('#sheetIn .rate').after($('#prs').closest('.box')); // en el ordenador, las dos columnas igual de largas
   bgRO.disconnect(); { const p = $('#hero .bgph'); if (p) bgRO.observe(p) } b3dShow();
   $('#txt').value = d.note; $('#yr').value = d.y;
   pe.edit = false; sf.open = false; prAsk = false;
@@ -1792,7 +1841,7 @@ function openSheet(id, draft) {
   $('#bodlink').addEventListener('click', () => { $('#sheet').close(); openBod(w.b) });
   $('#pf').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addPhotos(f) });
   $('#phs').addEventListener('click', e => { const b = e.target.closest('[data-pi]'); if (b) openPhoto(Number(b.dataset.pi)) });
-  watchPhotos(id);
+  watchPhotos(id); foldInfo();
   if (!$('#sheet').open) $('#sheet').showModal();
 }
 
@@ -1864,7 +1913,7 @@ function renderPhotos() {
   const tom = ph.map((p, n) => [p, n]).filter(([p]) => p.k !== 'casa'), cas = ph.map((p, n) => [p, n]).filter(([p]) => p.k === 'casa');
   e.innerHTML = tom.map(([p, n]) => th(p, n)).join('');
   if (i && !i.dataset.busy) i.textContent = tom.length ? `${tom.length} ${tom.length === 1 ? 'foto' : 'fotos'}. Toca una para verla en grande.` : 'Todavía no hay fotos de cuando lo tomasteis.';
-  const c = $('#phc'), ci = $('#phcinfo');
+  foldInfo(); const c = $('#phc'), ci = $('#phcinfo');
   if (c) c.innerHTML = cas.map(([p, n]) => th(p, n)).join('');
   if (ci && !ci.dataset.busy) ci.textContent = cas.length ? '' : 'Hazle una foto a la botella donde la tenéis guardada.';
 }
@@ -2634,7 +2683,6 @@ for (const d of ['#sheet', '#add', '#pv', '#login', '#adm', '#chat', '#bod']) $(
 });
 
 /* ---------- añadir vino ---------- */
-$('#addbtn').addEventListener('click', () => openAdd());
 function openAdd(pre) {
   const ws = all();
   $('#bodegas').innerHTML = [...new Set(ws.map(w => w.b))].sort((a, b) => a.localeCompare(b, 'es')).map(b => `<option value="${esc(b)}">`).join('');
@@ -2650,14 +2698,15 @@ $('#addf').addEventListener('submit', e => {
   if (!n || !b || !r) { toast('Rellena nombre, bodega y zona'); return }
   if (!fs) { toast('Falta conectar la base de datos'); return }
   const dup = all().find(w => norm(w.n) === norm(n) && norm(w.b) === norm(b));
-  if (dup) { $('#add').close(); if (casaPend) { casaSet(dup.id, casaN(dup.id, me) + casaPend); casaPend = 0 } openSheet(dup.id); toast('Ese vino ya está en la lista'); return }
+  if (dup) { $('#add').close(); if (casaPend) { casaSet(dup.id, casaN(dup.id, me) + casaPend); casaPend = 0 } if (yaSigue(dup)) return; openSheet(dup.id); toast('Ese vino ya está en la lista'); return }
   const id = 'u-' + norm(b + '-' + n).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) + '-' + Math.random().toString(36).slice(2, 6);
   api.setDoc(api.doc(fs, 'wines', id), { n: n.slice(0, 120), b: b.slice(0, 80), r: r.slice(0, 60), c, by: me || '', t: Date.now() }).catch(fail);
   if (!custom.some(w => w.id === id)) custom = custom.concat([{ id, n, b, r, c, u: 1, t: Date.now() }]);
   $('#addf').reset(); $('#add').close(); toast('Vino añadido');
   if (casaPend) { const n = casaPend; casaPend = 0; casaSet(id, n); toast(`Vino añadido y ${n === 1 ? '1 botella apuntada' : n + ' botellas apuntadas'} en la bodega`) }
-  render(); openSheet(id);
+  render(); if (!yaSigue(byId(id))) openSheet(id);
 });
+$('#add').addEventListener('close', () => setTimeout(() => { yaNuevo = null }));
 
 /* ---------- datos compartidos (Firebase) ---------- */
 async function connect() {
@@ -2785,7 +2834,8 @@ function refresh() {
   $('#tot').textContent = `${all().length} vinos`; $('#q').placeholder = DESK.matches ? 'Buscar vino, bodega o zona' : `Buscar entre ${all().length} vinos`;
   if ($('#cmp')?.open && !document.activeElement?.dataset?.cxq) renderCmp();
   render();
-  if (st.open && $('#sheet').open) { renderOther(); markDirty(); if (!pe.edit) renderPerf(); renderAna(); { const h = $('#hpr'), w = byId(st.open); if (h && w) h.innerHTML = hprHtml(w) } if (!sf.open) renderSit(); if (document.activeElement?.id !== 'wantn') renderWant(); if (!['casay', 'casan'].includes(document.activeElement?.id)) renderCasaW() }
+  gusRender();
+  if (st.open && $('#sheet').open) { foldInfo(); renderOther(); markDirty(); if (!pe.edit) renderPerf(); renderAna(); { const h = $('#hpr'), w = byId(st.open); if (h && w) h.innerHTML = hprHtml(w) } if (!sf.open) renderSit(); if (document.activeElement?.id !== 'wantn') renderWant(); if (!['casay', 'casan'].includes(document.activeElement?.id)) renderCasaW() }
 }
 
 /* ---------- en casa: las botellas que tenéis guardadas ----------
@@ -2850,7 +2900,7 @@ function casaFind() {
   const last = mine && !q && cst.last && casaN(cst.last, me) ? byId(cst.last) : null;
   const h = last ? `<div class="phits clast"><div class="phit"><span><b>${esc(last.n)}</b><small>✓ En tu bodega. Escribe otro vino para seguir.</small></span>${stepper(last.id, casaN(last.id, me), last.n)}</div></div>`
     : hits.length ? `<div class="phits">${hits.slice(0, 8).map(w => `<button type="button" class="phit" data-cadd1="${esc(w.id)}"><span><b>${esc(w.n)}</b><small>${esc(w.b)} · ${esc(w.r)}${casaN(w.id, me) ? ` · ya tienes ${casaN(w.id, me)}` : ''}</small></span><span class="star">+1</span></button>`).join('')}</div>${hits.length > 8 ? `<small class="pvw">Hay ${hits.length - 8} más: sigue escribiendo.</small>` : ''}`
-      : mine && q.length > 1 ? '<small class="pvw">No está en la lista: añádelo con «+ Añadir vino» o con la foto.</small>' : '';
+      : mine && q.length > 1 ? '<small class="pvw">No está en la lista: añádelo desde «Apuntar vino» o con la foto.</small>' : '';
   if (box._h !== h) { box._h = h; box.innerHTML = h }
   let n = 0; const sl = document.querySelectorAll('#cshelf .slot'); sl.forEach(e => { const ok = !q || ts.every(t => e.dataset.k.includes(t)); if (e.hidden === ok) e.hidden = !ok; if (ok) n++ });
   const sh = $('#cshelf .shelf'); if (sh) sh.hidden = sl.length > 0 && !n; $('#cno').hidden = !sl.length || n > 0 || hits.length > 0 || (mine && q.length > 1);
@@ -3739,14 +3789,16 @@ const scanStop = () => { sc.run++; sc.busy = false; sc.t0 = 0; clearInterval(sc.
 $('#scan')?.addEventListener('close', scanStop);
 function scanOpen(mode) {
   ocrReady().catch(() => { }); // se va preparando mientras haces la foto
-  sc.mode = mode === 'casa' || mode === 'cmp' ? mode : ''; sc.res = null; sc.img = ''; scanRender(); $('#scan').showModal();
+  sc.mode = ['casa', 'cmp', 'ya'].includes(mode) ? mode : ''; sc.res = null; sc.img = ''; sc.mq = ''; sc.file = null; scanRender(); $('#scan').showModal();
 }
 function scanRender() {
   const box = $('#scanIn'); if (!box) return;
-  const cm = sc.mode === 'casa';
-  const head = `<div class="shh"><div><h2>${cm ? 'Añadir a mi bodega' : 'Escanear'}</h2><p>${cm ? 'Foto de la botella (o de varias juntas)' : 'Etiqueta, contraetiqueta o carta de vinos'}</p></div><button type="button" class="x" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>`;
+  const cm = sc.mode === 'casa', yy = sc.mode === 'ya';
+  const head = `<div class="shh"><div><h2>${cm ? 'Añadir a mi bodega' : yy ? 'Apuntar un vino' : 'Escanear'}</h2><p>${cm ? 'Foto de la botella (o de varias juntas)' : yy ? (ya ? 'Nota y listo' : 'Foto, nota y listo') : 'Etiqueta, contraetiqueta o carta de vinos'}</p></div><button type="button" class="x" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>`;
   const pick = `<div class="acts"><button class="btn" type="button" id="scango">${IC.cam} ${sc.res ? 'Otra foto' : 'Hacer o elegir foto'}</button></div>`;
   if (sc.busy) { box.innerHTML = head + `${sc.img ? `<img class="scimg${sc.sg?.length ? ' sm' : ''}" src="${sc.img}" alt="">` : ''}<p class="scbusy"><span class="typing"><i><b></b><b></b><b></b></i><span id="scstep">${esc(sc.step)}</span></span></p>${scanSg('¿Es uno de estos? Tócalo y listo')}`; return }
+  if (yy && ya) { box.innerHTML = head + yaHtml(); return }
+  if (!sc.res && yy) { box.innerHTML = head + yaIntro(); return }
   if (!sc.res && cm) { box.innerHTML = head + `<div class="scintro">${IC.cam}<p>Haz una foto a la <b>etiqueta</b> de la botella. Si tienes varias distintas, puedes sacarlas juntas en la misma foto.</p><p class="mute">Leo de qué bodega y qué vino es, y tú pones cuántas botellas tienes. Quedan ordenadas por bodega en «Mi bodega».</p></div>` + pick; return }
   if (!sc.res) {
     box.innerHTML = head + `<div class="scintro">${IC.cam}<p>Haz una foto a la <b>etiqueta</b> (vale aunque solo se vea un trozo o la de atrás) o a la <b>carta de vinos</b> del bar o restaurante.</p><p class="mute">Te digo si ya lo tenéis en la lista, vuestra nota y, si no lo habéis probado, cuánto os gustaría según vinos parecidos.</p></div>` + pick; return
@@ -3789,7 +3841,7 @@ function scanStep(t) { sc.step = t; const e = $('#scstep'); if (e) e.textContent
 async function scanFile(f) {
   const url = (CFG.chatUrl || '').trim();
   if (!url) { toast('El sumiller aún no está conectado'); return }
-  sc.busy = true; sc.res = null; sc.sg = null; sc.img = ''; sc.t0 = Date.now(); sc.step = 'Preparando la foto…'; scanRender();
+  sc.busy = true; sc.file = f; sc.res = null; sc.sg = null; sc.img = ''; sc.t0 = Date.now(); sc.step = 'Preparando la foto…'; scanRender();
   clearInterval(sc.tick); sc.tick = setInterval(() => scanStep(sc.step), 1000);
   try {
     const bm = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('img')); i.src = URL.createObjectURL(f) });
@@ -3843,6 +3895,7 @@ async function scanSend() {
       sc.res = { tipo: d.tipo, items: mg, ms: d.ms, gemma: /^gemma/.test(d.model || '') }; sc.q = mg.map(x => x.cnt); sc.saved = []; scanRender(); return;
     }
     if (sc.mode === 'cmp') { const it = items.find(x => x.ok) || (items.length === 1 && items[0].m ? items[0] : null); if (it) { cx[sc.slot ? 'b' : 'a'] = it.m.id; $('#scan').close(); renderCmp(); toast('Encontrado: ' + it.m.n); return } }
+    if (sc.mode === 'ya' && items.length === 1 && items[0].m) { yaPick(items[0].m, items[0].v, items[0].alts); return }
     if (items.length === 1 && items[0].ok && d.tipo !== 'carta') { $('#scan').close(); openSheet(items[0].m.id); toast('Encontrado: ' + items[0].m.n); return }
     sc.res = { tipo: d.tipo, items, ms: d.ms, gemma: /^gemma/.test(d.model || '') };
   } catch (e) {
@@ -3869,6 +3922,7 @@ $('#scanbtn')?.addEventListener('click', scanOpen);
 $('#scanf')?.addEventListener('change', e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) scanFile(f) });
 $('#scan')?.addEventListener('input', e => { if (e.target.id !== 'scmq') return; sc.mq = e.target.value; const h = $('#schits'); if (h) h.innerHTML = scanHits() });
 $('#scan')?.addEventListener('click', e => {
+  if (sc.mode === 'ya' && !e.target.closest('[data-close]') && e.target !== e.currentTarget && yaClick(e)) return;
   if (e.target.closest('#scretry')) { scanSend(); return }
   const mc = e.target.closest('[data-scc]');
   if (mc) { const w = byId(mc.dataset.scc); if (!w) return; if (sc.busy) scanStop(); sc.sg = null;
@@ -3877,7 +3931,7 @@ $('#scan')?.addEventListener('click', e => {
     sc.mq = ''; scanRender(); return }
   if (e.target === e.currentTarget || e.target.closest('[data-close]')) { animClose(e.currentTarget); return }
   const t = e.target.closest('button'); if (!t || (sc.busy && !t.dataset.scopen)) return;
-  if (t.id === 'scango') { $('#scanf').click(); return }
+  if (t.id === 'scango') { $('#scanf').toggleAttribute('capture', t.dataset.cam != null); if (t.dataset.cam != null) $('#scanf').setAttribute('capture', 'environment'); $('#scanf').click(); return }
   const d = t.dataset, it = d.si != null ? sc.res?.items?.[+d.si] : null;
   if (d.sqm != null) { sc.q[+d.sqm] = Math.max(1, (sc.q[+d.sqm] || 1) - 1); scanRender(); return }
   if (d.sqp != null) { sc.q[+d.sqp] = Math.min(999, (sc.q[+d.sqp] || 1) + 1); scanRender(); return }
@@ -4141,7 +4195,7 @@ function copaVinos() {
   const l = q.length > 1 ? all().filter(w => { const t = norm(w.n + ' ' + w.b + ' ' + w.r); return ts.every(x => t.includes(x)) }).slice(0, 30)
     : [...new Set([...COPAS.filter(x => x.who === me).map(x => x.w), ...CASA.filter(x => x.who === me).map(x => x.w)])].map(byId).filter(Boolean).slice(0, 12);
   b.innerHTML = l.length ? `${q.length > 1 ? '' : '<p class="cplb">Los tuyos</p>'}<div class="phits">${l.map(w => `<button type="button" class="phit cphit" data-cpw="${esc(w.id)}">${pic(w, 'xs')}<span><b>${esc(w.n)}</b><small>${esc(w.b)} · ${esc(w.r)}</small></span></button>`).join('')}</div>`
-    : q.length > 1 ? '<p class="empty">No está en la lista. Añádelo primero con «+ Añadir vino».</p>' : '<p class="ahelp">Escribe el nombre del vino o de la bodega.</p>';
+    : q.length > 1 ? '<p class="empty">No está en la lista. Añádelo primero desde «Apuntar vino».</p>' : '<p class="ahelp">Escribe el nombre del vino o de la bodega.</p>';
 }
 // Bares donde ya habéis estado (y sitios apuntados), con la distancia si se sabe dónde estás
 function barMios(q) {
@@ -4444,9 +4498,221 @@ function swipeClose(dlg) {
 }
 for (const d of ['#sheet', '#add', '#pv', '#login', '#adm', '#chat', '#bod', '#scan', '#cmp', '#copa', '#wrap']) swipeClose($(d));
 
+/* ---------- apuntar un vino en 10 segundos ----------
+   Un solo botón: foto de la etiqueta (la lee el escáner, modo «ya») → nota → guardar.
+   El sitio, el día, la copa y la foto se rellenan solos; todo se puede cambiar antes de guardar. */
+let ya = null, yaG = null, yaNuevo = null; // yaG: dónde estás; yaNuevo: esperando a que se añada un vino que no estaba
+const yaDonde = () => { if (!yaG || Date.now() - yaG.t > 5 * 6e4) yaG = { t: Date.now(), p: store.get(GPS0) === 'no' || !phLocOn() ? Promise.resolve(null) : herePos().then(async p => p && { ...p, ...await yaNombre(p) }).catch(() => null) }; return yaG.p };
+// Primero los bares donde ya habéis estado; luego, el mapa
+async function yaNombre(p) {
+  const c = COPAS.filter(x => !x.casa && x.lugar && x.lat != null).map(x => ({ x, m: distM(p.lat, p.lng, x.lat, x.lng) })).filter(o => o.m < 90).sort((a, b) => a.m - b.m)[0];
+  return c ? { lugar: c.x.lugar, dir: c.x.dir } : nameOf(p.lat, p.lng);
+}
+function yaOpen() {
+  if (!me || !fs) { toast('Primero inicia sesión'); return }
+  ya = null; yaDonde(); scanOpen('ya');
+}
+$('#addbtn').addEventListener('click', yaOpen);
+$('#scan').addEventListener('close', () => { ya = null });
+// Los que más probable es que te estés tomando: los de hace poco, los de tu bodega y los pendientes
+function yaProb() {
+  const s = new Set(), l = [];
+  for (const id of [...COPAS.filter(x => x.who === me).slice(0, 2).map(x => x.w), ...CASA.filter(x => x.who === me).sort((a, b) => b.t - a.t).slice(0, 2).map(x => x.w), ...PEN.filter(x => x.k === 'v' && x.who === me).slice(0, 2).map(x => x.ref)]) { const w = byId(id); if (w && !s.has(id)) { s.add(id); l.push(w) } }
+  return l.slice(0, 4);
+}
+function yaIntro() {
+  const l = yaProb();
+  return `<div class="acts yaf"><button class="btn" type="button" id="scango" data-cam>${IC.cam} Foto a la etiqueta</button><button class="ghost" type="button" id="scgal">Elegir una foto</button></div>`
+    + scanManual('O búscalo por el nombre')
+    + (l.length ? `<div class="scsg yap"><p>¿Uno de estos?</p>${l.map(w => `<button type="button" class="scmh" data-scopen="${esc(w.id)}">${pic(w)}<span><b>${esc(w.n)}</b><small>${esc(w.b)} · ${esc(w.r)}</small></span><span aria-hidden="true">›</span></button>`).join('')}</div>` : '')
+    + `<button type="button" class="lnk" id="yanew">No está en la lista: añadir un vino nuevo</button>`;
+}
+// Vino elegido (lo ha leído la foto o lo has tocado tú): se prepara la tarjeta
+function yaPick(w, v, alts) {
+  if (sc.busy) scanStop();
+  const r = rt(w.id, me), prev = copaDeHoy(w.id), bar = COPAS.find(x => x.who === me && !x.casa && x.lugar && Date.now() - x.t < 3 * 36e5);
+  const c = ya = { w: w.id, s: null, old: r?.s ?? null, note: r?.note || '', y: v?.anada && /^\d{4}$/.test(v.anada) ? String(v.anada) : r?.y || '', n: prev ? 0 : 1, prev: !!prev, casa: false, tocado: false, foto: !!sc.img, desc: false,
+    t: null, tf: null, lugar: bar?.lugar || '', dir: bar?.dir || '', lat: bar?.lat ?? null, lng: bar?.lng ?? null, gps: bar ? '' : 'busca', alts: (alts || []).filter(x => x.id !== w.id).slice(0, 2) };
+  sc.res = null; sc.sg = null; sc.mq = ''; sc.t0 = 0; scanRender(); $('#scanIn').scrollTop = 0;
+  const pon = p => { if (ya !== c) return; c.gps = ''; if (!c.tocado && p && (p.lugar || p.dir)) { c.lugar = p.lugar || ''; c.dir = p.dir || ''; c.lat = p.lat; c.lng = p.lng } yaLugar() };
+  (async () => {
+    const ex = sc.img && sc.file ? await readExif(sc.file) : {}; if (ya !== c) return;
+    // una foto de otro día se apunta en su día y en su sitio, no aquí y ahora
+    if (ex.tk && Date.now() - ex.tk > 8 * 36e5) { c.tf = c.t = ex.tk; c.lugar = c.dir = ''; c.lat = c.lng = null; const p2 = !!copaDeHoy(c.w, c.t); if (c.prev !== p2) { c.prev = p2; c.n = p2 ? 0 : 1 } yaPinta(); pon(ex.lat != null && phLocOn() ? { lat: ex.lat, lng: ex.lng, ...await yaNombre(ex) } : null) }
+    else if (!bar) pon(await yaDonde());
+  })();
+}
+const yaTx = () => { const n = ya.s != null, c = ya.n > 0; return n && c ? 'Guardar nota y copa' : n ? 'Guardar nota' : c ? (ya.n > 1 ? `Guardar ${ya.n} copas` : 'Guardar copa sin nota') : 'Pon una nota o una copa' };
+function yaPinta() { if (ya && $('#scan').open) { const s = $('#scanIn').scrollTop; scanRender(); $('#scanIn').scrollTop = s } }
+function yaHtml() {
+  const w = byId(ya.w), c = casaOf(w.id, me), v = ya.s ?? ya.old;
+  return `<div class="yaw">${pic(w)}<span><b>${esc(w.n)}</b><small>${esc(w.b)} · ${esc(w.r)}</small></span><button type="button" class="ghost sm" data-yaotro>Es otro</button></div>
+    ${ya.alts.length ? `<div class="scalt">¿O es ${ya.alts.map(x => `<button type="button" data-yaalt="${esc(x.id)}">${esc(x.n)}</button>`).join(' o ')}?</div>` : ''}
+    <div class="yan ${K[me]}${ya.s == null ? ' sin' : ''}"><button type="button" data-yas="-1" aria-label="Bajar">−</button><span><input id="yan" inputmode="decimal" autocomplete="off" placeholder="–" aria-label="Tu nota, de 0 a 10" value="${v == null ? '' : num(v)}"><small id="yasw">${yaSw()}</small></span><button type="button" data-yas="1" aria-label="Subir">+</button></div>
+    <div class="qs ${K[me]}" role="group" aria-label="Notas rápidas">${[5, 6, 7, 7.5, 8, 8.5, 9, 9.5].map(n => `<button type="button" data-yaq="${n}" aria-pressed="${ya.s === n}">${num(n)}</button>`).join('')}</div>
+    <div class="yal"><div class="yadc" role="group" aria-label="Dónde"><button type="button" data-yac="0" aria-pressed="${!ya.casa}">Fuera</button><button type="button" data-yac="1" aria-pressed="${ya.casa}">En casa</button></div>
+      <span class="yac"><small>Copas</small><span class="stp"><button type="button" data-yan="-1" aria-label="Una menos">−</button><b>${ya.n}</b><button type="button" data-yan="1" aria-label="Una más">+</button></span></span></div>
+    ${ya.prev ? `<p class="yah">${ya.t ? 'Ese día' : 'Hoy'} ya tienes una copa apuntada de este vino. Súbelo si es otra.</p>` : ''}
+    ${ya.casa ? (c ? `<label class="tgl yat"><input type="checkbox" id="yadesc"${ya.desc ? ' checked' : ''}><span>Quitar una botella de mi bodega<small>Tienes ${c.n}</small></span></label>` : '') : `<div class="yab"><input id="yalug" maxlength="80" autocomplete="off" placeholder="¿En qué sitio? (opcional)" aria-label="Sitio" value="${esc(ya.lugar)}"><small id="yadir">${yaDir()}</small></div>`}
+    ${ya.tf ? `<div class="yaf2"><span>La foto es del <b>${day(ya.tf)}</b></span><button type="button" class="ghost sm" data-yahoy>${ya.t ? 'Apuntar hoy' : 'Apuntar ese día'}</button></div>` : ''}
+    <details class="fold ya"${ya.abre ? ' open' : ''}><summary><b>Notas de cata y añada</b><small>${ya.y ? esc(ya.y) : 'Opcional'}</small>${FLE}</summary><div class="two"><div><label class="lb" for="yatx">Notas de cata</label><textarea id="yatx" maxlength="1000" placeholder="Qué te pareció, con qué lo tomaste…">${esc(ya.note)}</textarea></div><div><label class="lb" for="yay">Añada</label><input id="yay" inputmode="numeric" maxlength="4" placeholder="2019" autocomplete="off" value="${esc(ya.y)}"></div></div></details>
+    ${sc.img ? `<label class="tgl yat"><input type="checkbox" id="yafo"${ya.foto ? ' checked' : ''}><span>Guardar también la foto</span></label>` : ''}
+    <div class="acts yas"><button class="btn" type="button" id="yaok"${ya.s == null && !ya.n ? ' disabled' : ''}>${yaTx()}</button></div>`;
+}
+const yaSw = () => ya.s != null ? sWord(ya.s) + (ya.old != null && ya.old !== ya.s ? ` · antes, ${num(ya.old)}` : '') : ya.old != null ? 'Tu nota de antes' : 'Toca tu nota';
+const yaDir = () => ya.gps === 'busca' ? 'Mirando dónde estás…' : esc(ya.dir || '');
+function yaLugar() { const i = $('#yalug'), d = $('#yadir'); if (i && document.activeElement !== i) i.value = ya.lugar; if (d) d.innerHTML = yaDir() }
+function yaNota(v, typed) {
+  ya.s = r2(Math.min(10, Math.max(0, v))); const i = $('#yan'); if (!i) return; if (!typed) i.value = num(ya.s);
+  i.closest('.yan').classList.remove('sin'); $('#yasw').textContent = yaSw(); const o = $('#yaok'); o.textContent = yaTx(); o.disabled = false;
+  document.querySelectorAll('[data-yaq]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.yaq === ya.s)));
+}
+function yaClick(e) { // devuelve true si el toque era de aquí
+  const t = e.target.closest('button'); if (!t) return !!ya;
+  if (t.id === 'scgal') { sc.cam = false; $('#scanf').removeAttribute('capture'); $('#scanf').click(); return true }
+  if (t.id === 'yanew') { yaNuevo = { img: '', file: null }; $('#scan').close(); openAdd(); return true }
+  if (t.dataset.scopen) { const w = byId(t.dataset.scopen); if (w) yaPick(w); return true }
+  if (t.dataset.scadd != null) { yaNuevo = { img: sc.img, file: sc.file }; return false } // el escáner abre «Añadir vino» ya relleno
+  if (!ya) return false;
+  const d = t.dataset;
+  if (d.yaotro != null) { ya = null; sc.res = null; scanRender(); return true }
+  if (d.yaalt) { const w = byId(d.yaalt), o = byId(ya.w); yaPick(w, { anada: ya.y }, [o, ...ya.alts]); return true }
+  if (d.yaq) { yaNota(+d.yaq); return true }
+  if (d.yas) { yaNota(ya.s == null ? ya.old ?? 7 : Math.round((ya.s + .1 * d.yas) * 20) / 20); return true }
+  if (d.yan) { ya.n = Math.max(0, Math.min(9, ya.n + +d.yan)); yaPinta(); return true }
+  if (d.yac) { ya.casa = d.yac === '1'; yaPinta(); return true }
+  if (d.yahoy != null) { ya.t = ya.t ? null : ya.tf; ya.prev = !!copaDeHoy(ya.w, ya.t || Date.now()); ya.n = ya.prev ? 0 : 1; yaPinta(); return true }
+  if (t.id === 'yaok') { yaSave(); return true }
+  return !t.closest('[data-close]');
+}
+$('#scan').addEventListener('input', e => {
+  if (!ya) return; const v = e.target.value;
+  switch (e.target.id) {
+    case 'yan': { const n = parseFloat(v.replace(',', '.')); if (!Number.isNaN(n)) yaNota(n, true); break }
+    case 'yalug': Object.assign(ya, { lugar: v, dir: '', lat: null, lng: null, tocado: true, gps: '' }); $('#yadir').textContent = ''; break;
+    case 'yatx': ya.note = v; ya.abre = true; break;
+    case 'yay': ya.y = v.replace(/\D/g, '').slice(0, 4); ya.abre = true; break;
+    case 'yafo': ya.foto = e.target.checked; break;
+    case 'yadesc': ya.desc = e.target.checked;
+  }
+});
+$('#scan').addEventListener('focusin', e => { if (e.target.id === 'yan') e.target.select() });
+$('#scan').addEventListener('focusout', e => { if (e.target.id === 'yan' && ya) e.target.value = ya.s ?? ya.old != null ? num(ya.s ?? ya.old) : '' });
+$('#scan').addEventListener('keydown', e => { if (e.key === 'Enter' && /^ya(n|lug|y)$/.test(e.target.id)) { e.preventDefault(); e.target.blur() } });
+function yaSave() {
+  if (!ya || !fs || (ya.s == null && !ya.n)) return;
+  const c = ya, w = byId(c.w), t = Math.min(c.t || Date.now(), Date.now()), lugar = c.casa ? '' : c.lugar.trim().slice(0, 80), hecho = [];
+  const sit = { lugar, dir: lugar ? (c.dir || '').slice(0, 120) : '', lat: lugar ? c.lat : null, lng: lugar ? c.lng : null };
+  if (c.s != null) { api.setDoc(rref(c.w, me), { w: c.w, who: me, s: c.s, note: c.note.slice(0, 1000), y: c.y, t: Date.now() }).catch(fail); notify('rate', c.w, c.s); hecho.push(num(c.s)) }
+  if (c.n) {
+    const id = me + '__' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6).padEnd(4, '0');
+    copaPon(id, copaDoc({ w: c.w, who: me, n: c.n, b: false, casa: c.casa, ...sit, t })).catch(e => { COPAS = COPAS.filter(x => x.id !== id); cpFallo(e); refreshCopas() });
+    refreshCopas(); hecho.push('+' + cuantas(c.n));
+  } else if (lugar) copaAuto(c.w, { ...sit, t });
+  if (c.casa && c.desc) { const o = casaOf(c.w, me); if (o) { casaSet(c.w, o.n - 1); hecho.push('una botella menos en tu bodega') } }
+  if (c.foto && sc.img) {
+    const d = { w: c.w, who: me, t: Date.now() }; if (c.tf) d.tk = c.tf;
+    if (!c.casa && phLocOn() && c.lat != null) Object.assign(d, { lat: c.lat, lng: c.lng, lugar, dir: sit.dir });
+    loadImg(sc.img).then(im => { const [W, H] = dims(im), k = Math.min(1, 1100 / Math.max(W, H)); d.img = jpeg(im, Math.round(W * k), Math.round(H * k), 0, 0, W, H, .72);
+      return api.setDoc(api.doc(fs, 'photos', 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6)), d) }).catch(fail);
+    if (c.s == null) notify('photo', c.w);
+  }
+  navigator.vibrate?.(12); animClose($('#scan')); toast(`${w.n}: ${hecho.join(' · ')}${lugar ? ' · ' + lugar : c.casa ? ' · en casa' : ''}`); scheduleRefresh();
+}
+// El vino no estaba en la lista: en cuanto se añade, se sigue por donde ibas
+function yaSigue(w) {
+  if (!yaNuevo || !w) return false;
+  const o = yaNuevo; yaNuevo = null; scanOpen('ya'); sc.img = o.img; sc.file = o.file; yaPick(w); return true;
+}
+/* ---------- copia de seguridad automática ----------
+   Una vez por semana la app deja una copia de vuestros datos en el almacén privado del sumiller (Cloudflare, enlace «AVISOS»),
+   que no depende de Firebase. Queda una por mes. Las fotos van aparte, en paquetes, y cada una se sube una sola vez.
+   Solo la pueden leer Hernán y Baron con su sesión. Aquí mismo se puede recuperar lo que falte. */
+const BKC = { ratings: 'notas', copas: 'apuntes de copas', pasaporte: 'sellos del pasaporte', sitios: 'sitios', prices: 'precios', casa: 'vinos en la bodega', pendientes: 'pendientes', perfiles: 'perfiles de sabor', wines: 'vinos añadidos o quitados a mano', bodinfo: 'fichas de bodega' };
+const BKF = { photos: 'fotos de cuando los tomasteis', thumbs: 'fotos de botellas', bodegas: 'fotos de bodegas' };
+const BKMAX = 8e6, bk = { busy: false, l: null, msg: '', res: null };
+const bkUrl = k => CFG.chatUrl.replace(/\/+$/, '') + '/copia' + (k ? '?' + k : '');
+async function bkCall(k, body) {
+  let r; try { r = await fetch(bkUrl(k), { method: body == null ? 'GET' : 'POST', headers: { Authorization: 'Bearer ' + await auth.currentUser.getIdToken(), ...(body == null ? {} : { 'content-type': 'text/plain' }) }, body }) }
+  catch (e) { throw new Error(navigator.onLine === false ? 'sin conexión.' : 'falta poner al día el sumiller en Cloudflare.') }
+  const d = await r.json().catch(() => null);
+  if (!r.ok) throw new Error(r.status === 403 ? 'el sumiller no ha aceptado tu sesión. Sal de tu cuenta y vuelve a entrar.' : r.status === 405 || r.status === 400 ? 'falta poner al día el sumiller en Cloudflare.' : `el sumiller ha fallado (${r.status}).`);
+  if (d?.kv === false) throw new Error('falta conectar el almacén «AVISOS» en Cloudflare.');
+  return d;
+}
+// Lo que hay en Firebase de verdad (no lo que el móvil tenía guardado). null si no llega a tiempo
+const bkLee = (c, desde) => new Promise((ok, no) => {
+  let un = null, fin = false; const q = desde ? api.query(api.collection(fs, c), api.where('t', '>', desde)) : api.collection(fs, c);
+  const ya = f => x => { if (fin) return; fin = true; clearTimeout(to); f(x); setTimeout(() => un?.()) }, to = setTimeout(() => ya(no)(new Error('Firebase no contesta. Prueba más tarde.')), 45000);
+  un = api.onSnapshot(q, { includeMetadataChanges: true }, s => { if (!s.metadata.fromCache) ya(ok)(s.docs.map(d => [d.id, d.data()])) }, ya(no));
+});
+const bkDatos = () => (bk.l || []).filter(x => x.k.startsWith('datos-')).sort((a, b) => b.k.localeCompare(a.k));
+const bkHasta = c => Math.max(0, ...(bk.l || []).filter(x => x.k.startsWith(c + '-')).map(x => +x.k.split('-')[2]));
+// Un paquete de fotos por vez. Las de los últimos 3 días esperan, por si a alguien le queda alguna por subir. Devuelve si quedan más
+async function bkFotos(c) {
+  const d0 = bkHasta(c), lim = Date.now() - 3 * 864e5, l = (await bkLee(c, d0)).filter(([, x]) => typeof x.t === 'number' && x.t > d0 && x.t < lim).sort((a, b) => a[1].t - b[1].t);
+  if (!l.length) return false;
+  let n = 0, tam = 0; while (n < l.length && (!n || tam < BKMAX || l[n][1].t === l[n - 1][1].t)) tam += JSON.stringify(l[n++][1]).length;
+  const p = l.slice(0, n), k = `${c}-${p[0][1].t}-${p[n - 1][1].t}`;
+  await bkCall(`k=${k}&n=${n}`, JSON.stringify(p)); bk.l.push({ k, n, at: Date.now() });
+  return n < l.length;
+}
+async function bkHaz(mano) {
+  if (bk.busy || !me || !fs || !auth?.currentUser || !CFG.chatUrl) return;
+  bk.busy = true; bk.res = null; bkSay('Mirando la última copia…');
+  try {
+    bk.l = (await bkCall()).l || []; const u = bkDatos()[0];
+    if (mano || !u || Date.now() - u.at > 7 * 864e5) {
+      bkSay('Copiando vuestros datos…'); const d = {}; let n = 0;
+      for (const c of Object.keys(BKC)) { d[c] = await bkLee(c); n += d[c].length }
+      if (d.ratings.length || d.copas.length) { // una lista vacía no es una copia: algo ha fallado
+        const k = 'datos-' + mesDe(Date.now()); await bkCall(`k=${k}&n=${n}`, JSON.stringify({ v: 1, at: Date.now(), d })); bk.l = bk.l.filter(x => x.k !== k); bk.l.push({ k, n, at: Date.now() });
+      }
+    }
+    for (const c of Object.keys(BKF)) { bkSay(`Copiando ${BKF[c]}…`); while (await bkFotos(c) && mano) bkSay(`Copiando ${BKF[c]} (son muchas)…`) }
+    store.set('vino.bk', String(Date.now())); bk.msg = '';
+  } catch (e) { console.warn('copia', e); bk.msg = 'No se ha podido hacer: ' + (e?.code === 'permission-denied' ? 'Firebase no deja leer los datos.' : e.message) }
+  bk.busy = false; bkRender();
+}
+const bkSay = t => { bk.msg = t; bkRender() };
+function bkRender() {
+  const b = $('#bk'); if (!b) return;
+  const u = bkDatos()[0], f = Object.keys(BKF).reduce((n, c) => n + (bk.l || []).filter(x => x.k.startsWith(c + '-')).reduce((a, x) => a + (x.n || 0), 0), 0), r = bk.res;
+  b.innerHTML = `<p><b>Copia automática</b><small${bk.busy ? ' class="busy"' : ''}>${esc(bk.msg || (u ? `Última: ${day(u.at)} · ${u.n} apuntes${f ? ` y ${f} fotos` : ''}` : bk.l ? 'Aún no hay ninguna.' : 'Se hace sola una vez por semana.'))}</small></p>
+    ${bk.busy ? '' : `<div class="bka"><button type="button" class="ghost sm" data-bk="haz">Hacer ahora</button><button type="button" class="ghost sm" data-bk="mira">Recuperar datos</button></div>`}
+    ${r ? `<div class="bkr"><label class="lb" for="bkm">Copia de</label><select id="bkm">${bkDatos().map(x => `<option value="${x.k}"${x.k === r.k ? ' selected' : ''}>${esc(may1(mesTx(x.k.slice(6), 1)))} (del ${day(x.at)})</option>`).join('')}</select>
+      ${r.f.length ? `<p>Esto está en la copia y ya no lo tienes en la app. Si lo quitaste a propósito, desmárcalo.</p>${r.f.map((x, i) => `<label class="tgl"><input type="checkbox" data-bki="${i}"${x.on ? ' checked' : ''}><span>${x.l.length} · ${esc(BKC[x.c] || BKF[x.c])}</span></label>`).join('')}<div class="acts"><button type="button" class="btn" data-bk="pon">Recuperar lo marcado</button></div>`
+      : '<p>No falta nada: todo lo tuyo de la copia sigue en la app.</p>'}<small>Cada uno recupera lo suyo: ${P[other(me)]} tiene que hacerlo desde su móvil.</small></div>` : ''}`;
+}
+// Compara la copia con lo que hay ahora
+async function bkMira(k) {
+  if (bk.busy) return; bk.busy = true; bk.res = null; bkSay('Comparando la copia con la app…');
+  try {
+    bk.l = (await bkCall()).l || []; const l = bkDatos(); if (!l.length) throw new Error('aún no hay ninguna copia.');
+    k = l.some(x => x.k === k) ? k : l[0].k; const { d } = await bkCall('k=' + k), f = [];
+    const falta = (c, a, hay) => { const ids = new Set(hay.map(x => x[0])), dup = new Set(c === 'copas' ? hay.map(([, x]) => x.who + x.w + x.t) : []); return a.filter(([id, x]) => !ids.has(id) && (!x.who || x.who === me || c === 'perfiles') && !dup.has(x.who + x.w + x.t)) };
+    for (const c of Object.keys(BKC)) if (d[c]?.length) { const m = falta(c, d[c], await bkLee(c)); if (m.length) f.push({ c, l: m, on: ['ratings', 'copas', 'pasaporte', 'sitios', 'prices'].includes(c) }) }
+    for (const c of Object.keys(BKF)) { const pq = bk.l.filter(x => x.k.startsWith(c + '-')); if (!pq.length) continue;
+      const hay = await bkLee(c), m = new Map(); for (const x of pq) { bkSay(`Comparando ${BKF[c]}…`); for (const [id, y] of falta(c, await bkCall('k=' + x.k), hay)) m.set(id, y) } if (m.size) f.push({ c, l: [...m], on: c === 'photos' }) }
+    bk.res = { k, f }; bk.msg = '';
+  } catch (e) { console.warn('copia', e); bk.msg = 'No se ha podido mirar: ' + e.message }
+  bk.busy = false; bkRender();
+}
+async function bkPon() {
+  const l = bk.res.f.filter(x => x.on); if (!l.length) { toast('No hay nada marcado'); return }
+  const n = l.reduce((a, x) => a + x.l.length, 0); bk.busy = true; bk.res = null; bkSay(`Recuperando ${n}…`); let ok = 0, mal = 0;
+  for (const { c, l: a } of l) for (const [id, x] of a) try { await api.setDoc(api.doc(fs, c, id), x); ok++ } catch (e) { console.warn(c, id, e); mal++ }
+  bk.busy = false; bkSay(`Recuperado: ${ok}${mal ? `. ${mal} no se han podido` : ''}`); scheduleRefresh();
+}
+$('#bk')?.addEventListener('click', e => { const k = e.target.closest('[data-bk]')?.dataset.bk; if (!k) return; if (!me || !fs) { toast('Primero inicia sesión'); return } if (k === 'haz') bkHaz(true); else if (k === 'mira') { if (bk.res) { bk.res = null; bkRender() } else bkMira() } else bkPon() });
+$('#bk')?.addEventListener('change', e => { if (e.target.id === 'bkm') bkMira(e.target.value); else if (e.target.dataset.bki) bk.res.f[+e.target.dataset.bki].on = e.target.checked });
+// Sola: como mucho una mirada al día, con la app ya abierta y tranquila
+const bkAuto = () => { if (dbState === 'on' && !document.hidden && Date.now() - (+store.get('vino.bk') || 0) > 864e5) bkHaz() };
+bkRender(); setTimeout(bkAuto, 25000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(bkAuto, 25000) });
 /* ---------- arranque ---------- */
 async function start() {
-  st.rkt = ['bodegas', 'calidad'].includes(store.get('vino.rkt')) ? store.get('vino.rkt') : 'vinos';
+  st.rkt = ['bodegas', 'calidad', 'gustos'].includes(store.get('vino.rkt')) ? store.get('vino.rkt') : 'vinos';
   st.filt = store.get('vino.filt') || 'all'; st.sort = store.get('vino.sort') || 'bodega';
   $('#filt').value = st.filt; $('#sort').value = st.sort;
   if (!$('#filt').value) { st.filt = 'all'; $('#filt').value = 'all' }
@@ -4460,7 +4726,7 @@ async function start() {
   catch (e) { $('#list').innerHTML = '<p class="empty">No se pudo cargar el catálogo. Vuelve a abrir la app.</p>'; window.__bootEnd?.(); return }
   $('#tot').textContent = `${all().length} vinos`; $('#q').placeholder = DESK.matches ? 'Buscar vino, bodega o zona' : `Buscar entre ${all().length} vinos`;
   await Promise.race([cutsReady, new Promise(r => setTimeout(r, 500))]);
-  render();
+  render(); gusRender();
   openFromLink();
   // fuera la portada cuando ya está todo pintado (y las letras cargadas, sin esperar más de medio segundo)
   Promise.race([document.fonts?.ready || Promise.resolve(), new Promise(r => setTimeout(r, 500))]).then(() => requestAnimationFrame(() => window.__bootEnd?.()));

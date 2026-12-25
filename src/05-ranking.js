@@ -2,8 +2,9 @@
 function renderRank() {
   const ws = all(), rated = ws.filter(w => R[w.id]);
   if (!rated.length) { $('#rank').innerHTML = `<p class="empty">Todavía no hay notas. Abre cualquier vino y ponle nota: aquí saldrán vuestros favoritos.</p>`; return }
-  const seg = `<div class="rkseg rkt" role="tablist">${[['vinos', 'Vinos'], ['bodegas', 'Bodegas'], ['calidad', 'Calidad-precio']].map(([k, t]) => `<button role="tab" data-rkt="${k}" aria-selected="${st.rkt === k}">${t}</button>`).join('')}</div>` +
-    `<div class="rkseg" role="tablist">${[['both', 'Conjunto'], ['hernan', 'Hernán'], ['baron', 'Baron']].map(([k, t]) => `<button role="tab" data-rk="${k}" aria-selected="${st.rk === k}" class="${k === 'both' ? '' : K[k]}">${t}</button>`).join('')}</div>`;
+  const seg = `<div class="rkseg rkt" role="tablist">${[['vinos', 'Vinos'], ['bodegas', 'Bodegas'], ['calidad', 'Precio'], ['gustos', 'Vosotros']].map(([k, t]) => `<button role="tab" data-rkt="${k}" aria-selected="${st.rkt === k}">${t}</button>`).join('')}</div>` + (st.rkt === 'gustos' ? '' :
+    `<div class="rkseg" role="tablist">${[['both', 'Conjunto'], ['hernan', 'Hernán'], ['baron', 'Baron']].map(([k, t]) => `<button role="tab" data-rk="${k}" aria-selected="${st.rk === k}" class="${k === 'both' ? '' : K[k]}">${t}</button>`).join('')}</div>`);
+  if (st.rkt === 'gustos') { $('#rank').innerHTML = seg + gustosHtml(); return }
   if (st.rkt === 'calidad') { $('#rank').innerHTML = seg + renderValue(); return }
   if (st.rkt === 'bodegas') {
     const bl = bodRank(st.rk);
@@ -21,7 +22,6 @@ function renderRank() {
   const list = st.rk === 'both'
     ? both.map(w => [w, r2(avg(w.id))]).sort((a, b) => b[1] - a[1] || a[0].n.localeCompare(b[0].n, 'es'))
     : ws.filter(w => rt(w.id, st.rk)).map(w => [w, rt(w.id, st.rk).s]).sort((a, b) => b[1] - a[1] || a[0].n.localeCompare(b[0].n, 'es'));
-  const dis = diff.filter(d => d[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 5);
   const card = (k, name, x) => `<div class="stat ${k}"><small>${name} · ${x.n} ${x.n === 1 ? 'vino' : 'vinos'}</small><strong>${num(x.a)}</strong><span>${x.top ? 'Favorito: ' + esc(x.top.n) : 'Sin notas aún'}</span></div>`;
   const bars = id => `<div class="bars">${['hernan', 'baron'].map(w => rt(id, w) ? `<div class="${K[w]}" style="width:${rt(id, w).s * 10}%"></div>` : '').join('')}</div>`;
   const zones = {}; rated.forEach(w => { const z = w.c === 'B' && w.r !== 'Rioja' ? 'Blancos (' + w.r + ')' : w.r + (w.c === 'B' ? ' blanco' : ''); (zones[z] = zones[z] || []).push(w) });
@@ -31,16 +31,50 @@ function renderRank() {
     (list.length ? list.map(([w, v], i) => `<button class="rk${i < 3 ? ' top' + (i + 1) : ''}" data-id="${esc(w.id)}"><span class="n">${i + 1}</span>${pic(w, 'xs')}<span><span class="nm">${esc(w.n)}</span><span class="mt">${esc(w.b)}${st.rk === 'both' ? ` · <b class="h">${num(rt(w.id, 'hernan').s)}</b> · <b class="b">${num(rt(w.id, 'baron').s)}</b>` : ' · ' + esc(w.r)}</span></span><span class="sv ${st.rk === 'both' ? '' : K[st.rk]}">${num(v)}</span></button>`).join('')
       : `<p class="empty">${st.rk === 'both' ? 'Aún no hay vinos que hayáis probado los dos.' : P[st.rk] + ' aún no ha puntuado ningún vino.'}</p>`) +
     `<h3>Resumen</h3>`+`<div class="stats">${card('h', 'Hernán', H)}${card('b', 'Baron', B)}<div class="stat"><small>Probados por los dos</small><strong>${both.length}</strong><span>${agree == null ? 'Aún ninguno en común' : `Coincidís (±1 punto) en el ${agree}%`}</span></div></div>` +
-    (dis.length ? `<h3>Donde no estáis de acuerdo</h3>` + dis.map(([w, d]) => `<button class="rk" data-id="${esc(w.id)}"><span class="n">${num(d)}</span>${pic(w, 'xs')}<span><span class="nm">${esc(w.n)}</span><span class="mt">${esc(w.b)} · ${num(d)} ${d === 1 ? 'punto' : 'puntos'} de diferencia</span></span><span class="pl">${pill(w.id, 'hernan')}${pill(w.id, 'baron')}</span></button>`).join('') : '') +
     `<h3>Media por zona</h3><div class="zone hd"><span>Zona</span><span>Hernán</span><span>Baron</span></div>` +
     Object.keys(zones).sort((a, b) => zones[b].length - zones[a].length).map(z => `<div class="zone"><span>${esc(z)}</span><span class="h">${zavg(zones[z], 'hernan')}</span><span class="b">${zavg(zones[z], 'baron')}</span></div>`).join('') + rkPie();
 }
 $('#rank').addEventListener('click', e => {
+  const q = e.target.closest('[data-gpen]'); if (q) { penSet('v', q.dataset.gpen, !myPen('v', q.dataset.gpen)); renderRank(); return }
   if (e.target.closest('[data-rkw]')) { rankSend(true); return }
   const k = e.target.closest('[data-rkt]'); if (k) { st.rkt = k.dataset.rkt; store.set('vino.rkt', st.rkt); renderRank(); return }
   const t = e.target.closest('[data-rk]'); if (t) { st.rk = t.dataset.rk; renderRank(); return }
   const d = e.target.closest('[data-bod]'); if (d) { openBod(d.dataset.bod); return }
   const b = e.target.closest('[data-id]'); if (b) openSheet(b.dataset.id);
+});
+
+/* ---- vosotros dos: qué le gustó a uno que el otro no ha probado y en qué no opináis igual ---- */
+// Los que le gustaron a «de» y «a» no ha probado, primero los que más te pegan a ti
+function gusto(de, a) {
+  const l = all().filter(w => rt(w.id, de)), m = l.length ? l.reduce((s, w) => s + rt(w.id, de).s, 0) / l.length : 0, min = Math.max(7.5, Math.min(8.5, m + .2));
+  return l.filter(w => rt(w.id, de).s >= min && !rt(w.id, a)).map(w => { const p = predC(w, a); return { w, s: rt(w.id, de).s, p } }).sort((x, y) => (y.s + (y.p?.v ?? 7)) - (x.s + (x.p?.v ?? 7)));
+}
+function gustosHtml() {
+  const o = other(me), dos = all().filter(w => rt(w.id, 'hernan') && rt(w.id, 'baron')).map(w => { const h = rt(w.id, 'hernan').s, b = rt(w.id, 'baron').s; return { w, h, b, d: r2(Math.abs(h - b)), m: r2((h + b) / 2) } });
+  const fila = (w, n, mt, fin) => `<button class="rk" data-id="${esc(w.id)}">${n == null ? '' : `<span class="n">${n}</span>`}${pic(w, 'xs')}<span><span class="nm">${esc(w.n)}</span><span class="mt">${mt}</span></span>${fin}</button>`;
+  const a = gusto(o, me).slice(0, 8), b = gusto(me, o).slice(0, 5), dif = dos.filter(x => x.d > .5).sort((x, y) => y.d - x.d).slice(0, 5), igual = dos.filter(x => x.d <= .5 && x.m >= 7.5).sort((x, y) => y.m - x.m).slice(0, 5);
+  let h = '';
+  if (dos.length > 2) { const c = Math.round(100 * dos.filter(x => x.d <= 1).length / dos.length), s = dos.reduce((t, x) => t + x.h - x.b, 0) / dos.length;
+    h += `<div class="gusc"><strong>${c}%</strong><span><b>${c >= 80 ? 'Tenéis casi el mismo paladar' : c >= 55 ? 'Coincidís bastante' : 'Cada uno a lo suyo'}</b><small>En ${dos.filter(x => x.d <= 1).length} de los ${dos.length} vinos que habéis probado los dos, la nota se lleva 1 punto o menos.${Math.abs(s) >= .2 ? ` ${P[s > 0 ? 'hernan' : 'baron']} suele poner ${num(Math.round(Math.abs(s) * 10) / 10)} más.` : ''}</small></span></div>` }
+  h += a.length ? `<h3>A ${P[o]} le gustaron y tú no los has probado</h3>` + a.map(x => `<div class="gusf">${fila(x.w, null, `${esc(x.w.b)}${x.p ? ` · ≈ ${pTxt(x.p.v)} para ti` : ''}`, `<span class="sv ${K[o]}">${num(x.s)}</span>`)}<button type="button" class="gusp" data-gpen="${esc(x.w.id)}" aria-pressed="${!!myPen('v', x.w.id)}" aria-label="Quiero probar ${esc(x.w.n)}">${myPen('v', x.w.id) ? '★' : '☆'}</button></div>`).join('') : `<h3>A ${P[o]} le gustaron</h3><p class="empty">Ahora mismo no hay ninguno que le gustara y tú no hayas probado.</p>`;
+  if (b.length) h += `<h3>Para recomendarle a ${P[o]}</h3>` + b.map(x => fila(x.w, null, `${esc(x.w.b)}${x.p ? ` · ≈ ${pTxt(x.p.v)} para ${P[o]}` : ''}`, `<span class="sv ${K[me]}">${num(x.s)}</span>`)).join('');
+  if (dif.length) h += '<h3>Donde no estáis de acuerdo</h3>' + dif.map(x => fila(x.w, null, `${esc(x.w.b)} · ${num(x.d)} ${x.d === 1 ? 'punto' : 'puntos'} de diferencia`, `<span class="pl">${pill(x.w.id, 'hernan')}${pill(x.w.id, 'baron')}</span>`)).join('');
+  if (igual.length) h += '<h3>Los que os gustan a los dos</h3>' + igual.map(x => fila(x.w, null, esc(x.w.b), `<span class="pl">${pill(x.w.id, 'hernan')}${pill(x.w.id, 'baron')}</span>`)).join('');
+  return h;
+}
+// Aviso en la lista: algo que le ha encantado al otro hace poco y tú no has probado. De uno en uno, y si lo quitas no vuelve
+const gusNo = () => { try { return JSON.parse(store.get('vino.gus') || '[]') } catch { return [] } };
+function gusRender() {
+  const e = $('#gus'); if (!e) return; const o = me && other(me), no = gusNo();
+  const x = me && st.tab === 'todos' && !st.q ? gusto(o, me).find(x => x.s >= 8 && Date.now() - rt(x.w.id, o).t < 21 * 864e5 && !no.includes(x.w.id) && !myPen('v', x.w.id)) : null;
+  const h = x ? `<div class="inst gusa"><button type="button" class="gusv" data-gv="${esc(x.w.id)}">${pic(x.w, 'xs')}<span><small>A ${P[o]} le ha gustado mucho</small><b>${esc(x.w.n)}</b><small>Le puso ${num(x.s)}${x.p ? ` · ≈ ${pTxt(x.p.v)} para ti` : ''}</small></span></button><button type="button" class="ghost sm" data-gs="${esc(x.w.id)}" aria-label="Apuntarlo en pendientes">☆<i> Probar</i></button><button type="button" class="x" data-gx="${esc(x.w.id)}" aria-label="Ocultar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>` : '';
+  if (e._h !== h) { e._h = h; e.innerHTML = h }
+}
+$('#gus').addEventListener('click', e => {
+  const d = e.target.closest('button')?.dataset; if (!d) return;
+  if (d.gv) { openSheet(d.gv); return }
+  if (d.gs) { penSet('v', d.gs, true); toast('Apuntado en tus pendientes') } else if (d.gx) store.set('vino.gus', JSON.stringify([...gusNo(), d.gx].slice(-60)));
+  gusRender();
 });
 
 /* ---- el ranking para el widget del iPhone: se deja en el sumiller cuando cambia ---- */

@@ -124,6 +124,7 @@ function refresh() {
   $('#tot').textContent = `${all().length} vinos`; $('#q').placeholder = DESK.matches ? 'Buscar vino, bodega o zona' : `Buscar entre ${all().length} vinos`;
   if ($('#cmp')?.open && !document.activeElement?.dataset?.cxq) renderCmp();
   render();
-  if (st.open && $('#sheet').open) { renderOther(); markDirty(); if (!pe.edit) renderPerf(); renderAna(); { const h = $('#hpr'), w = byId(st.open); if (h && w) h.innerHTML = hprHtml(w) } if (!sf.open) renderSit(); if (document.activeElement?.id !== 'wantn') renderWant(); if (!['casay', 'casan'].includes(document.activeElement?.id)) renderCasaW() }
+  gusRender();
+  if (st.open && $('#sheet').open) { foldInfo(); renderOther(); markDirty(); if (!pe.edit) renderPerf(); renderAna(); { const h = $('#hpr'), w = byId(st.open); if (h && w) h.innerHTML = hprHtml(w) } if (!sf.open) renderSit(); if (document.activeElement?.id !== 'wantn') renderWant(); if (!['casay', 'casan'].includes(document.activeElement?.id)) renderCasaW() }
 }
 

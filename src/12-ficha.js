@@ -1,4 +1,19 @@
 /* ---------- hoja de puntuación ---------- */
+// En el móvil, lo que no es la nota ni el precio va plegado; se queda abierto lo que tú abras. En el ordenador cabe todo y no se pliega
+const FLE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+const foldMem = () => { try { return JSON.parse(store.get('vino.fold') || '{}') || {} } catch { return {} } };
+const fold = (k, t, h, abre) => DESK.matches ? h : `<details class="fold" data-f="${k}"${(abre ?? foldMem()[k]) ? ' open' : ''}><summary><b>${t}</b><small></small>${FLE}</summary>${h}</details>`;
+$('#sheet').addEventListener('click', e => { const s = e.target.closest('.fold>summary'), k = s?.parentNode.dataset.f; if (!['perf', 'ana', 'sit', 'phs'].includes(k)) return; const m = foldMem(); if (s.parentNode.open) delete m[k]; else m[k] = 1; store.set('vino.fold', JSON.stringify(m)) });
+// Lo que hay dentro de cada apartado, en dos palabras
+function foldInfo() {
+  const w = byId(st.open); if (!w) return;
+  $('#oth')?.classList.toggle('no', !rt(w.id, other(me)));
+  const di = (k, t) => { const e = document.querySelector(`#sheetIn .fold[data-f=${k}]>summary>small`); if (e && e.textContent !== t) e.textContent = t };
+  const s = SITES.filter(x => x.w === w.id).length, f = ph.filter(x => x.k !== 'casa').length, p = rt(w.id, me) ? null : predC(w, me), a = $('#ana');
+  di('perf', 'Cuerpo, acidez y aromas'); di('ana', p ? `≈ ${pTxt(p.v)} para ti` : 'Vinos parecidos'); di('sit', s ? `${s} ${s === 1 ? 'sitio' : 'sitios'}` : 'Ninguno aún'); di('phs', f ? `${f} ${f === 1 ? 'foto' : 'fotos'}` : 'Ninguna aún');
+  di('cata', $('#txt')?.value ? 'Escritas' : $('#yr')?.value || 'Opcional'); di('pago', PR[w.id]?.copa ? eur(PR[w.id].copa) + ' la copa' : 'Copa y botella');
+  const d = a?.closest('.fold'); if (d) d.hidden = a.hidden;
+}
 // Las tres notas de la cabecera: la de cada uno y la media, con su puesto entre los que habéis probado los dos
 function hscHtml(id) {
   const one = k => { const r = rt(id, k); return `<span class="sq ${K[k]}${r ? '' : ' no'}"><small>${P[k]}</small><strong>${r ? num(r.s) : '–'}</strong><em>${r ? sWord(r.s).toLowerCase() : 'sin nota'}</em></span>` };
@@ -50,30 +65,30 @@ function openSheet(id, draft) {
       <div class="qs" role="group" aria-label="Notas rápidas">${[5, 6, 7, 7.5, 8, 8.5, 9, 9.5].map(n => `<button type="button" data-qs="${n}">${num(n)}</button>`).join('')}</div>
       <div class="hint">Toca el número para escribir la nota exacta, por ejemplo 6,85</div>
       <div class="unsaved" id="uns"></div>
-      <div class="two"><div><label for="txt">Notas de cata</label><textarea id="txt" maxlength="1000" placeholder="Qué te pareció, con qué lo tomaste…"></textarea></div>
-      <div><label for="yr">Añada</label><input id="yr" inputmode="numeric" maxlength="4" placeholder="2019" autocomplete="off"></div></div>
+      ${fold('cata', 'Notas de cata y añada', `<div class="two"><div><label for="txt">Notas de cata</label><textarea id="txt" maxlength="1000" placeholder="Qué te pareció, con qué lo tomaste…"></textarea></div>
+      <div><label for="yr">Añada</label><input id="yr" inputmode="numeric" maxlength="4" placeholder="2019" autocomplete="off"></div></div>`, !!(d.note || d.y))}
       <label class="tgl sumc"><input type="checkbox" id="ncopa"${!mine && !copaDeHoy(id) ? ' checked' : ''}><span>Sumar una copa<small>${copaDeHoy(id) ? 'Hoy ya tienes una apuntada de este vino' : mine ? 'Márcalo si te lo has vuelto a tomar' : 'Quítalo si no te lo has tomado hoy'}</small></span></label>
       <div class="acts"><button class="btn" id="save">${mine ? 'Actualizar nota' : 'Guardar nota'}</button>${mine ? '<button class="ghost" id="del">Quitar mi nota</button>' : ''}</div>
     </div>
     <div class="box ${K[o]} oth" id="oth"></div>
-    </div><div class="scol"><div class="box n perf" id="perf"></div>
-    <div class="box n ana" id="ana" hidden></div>
+    </div><div class="scol">${fold('perf', 'A qué sabe', '<div class="box n perf" id="perf"></div>')}
+    ${fold('ana', mine ? 'Si os gusta este' : '¿Te gustará?', '<div class="box n ana" id="ana" hidden></div>')}
     <button class="box n bodlink" id="bodlink" type="button">${bodThumb(w.b, 'md')}<span><small>La bodega</small><b>${esc(w.b)}</b><span>Fotos, ubicación y sus vinos</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
     <div class="box n"><label>Precio</label><div id="prs"></div>
-      <div class="two2"><div><label class="lb" for="pc">Por copa (€)</label><input id="pc" inputmode="decimal" placeholder="4,50" autocomplete="off"></div>
+      ${fold('pago', 'Apuntar lo que pagasteis', `<div class="two2"><div><label class="lb" for="pc">Por copa (€)</label><input id="pc" inputmode="decimal" placeholder="4,50" autocomplete="off"></div>
       <div><label class="lb" for="pb">La botella (€)</label><input id="pb" inputmode="decimal" placeholder="22" autocomplete="off"></div></div>
-      <div class="acts"><button class="ghost" id="prsave">Guardar precio</button></div><small id="prinfo"></small>
+      <div class="acts"><button class="ghost" id="prsave">Guardar precio</button></div><small id="prinfo"></small>`, false)}
     </div>
-    <div class="box n sit" id="sit"></div>
-    <div class="box n"><label>Fotos de cuando lo tomamos</label><p class="phhint">De la copa, la comida o el sitio. Las de la botella guardada van arriba, en «En tu bodega».</p>
+    ${fold('sit', 'Dónde lo venden', '<div class="box n sit" id="sit"></div>')}
+    ${fold('phs', 'Vuestras fotos', `<div class="box n"><label>Fotos de cuando lo tomamos</label><p class="phhint">De la copa, la comida o el sitio. Las de la botella guardada van arriba, en «En tu bodega».</p>
       <div class="phs" id="phs"></div><small id="phinfo"></small>
       <input type="file" id="pf" class="vh" accept="image/*" multiple tabindex="-1" aria-hidden="true">
       <div class="acts"><button class="btn" id="pfbtn">+ Subir fotos</button></div>
       <label class="tgl phloc"><input type="checkbox" id="phloc"${phLocOn() ? ' checked' : ''}><span>Guardar la ubicación de la foto</span></label>
       <label class="tgl phloc"><input type="checkbox" id="phcp"${store.get('vino.phcp') !== '0' ? ' checked' : ''}><span>Sumar una copa con la foto</span></label>
-    </div>
+    </div>`)}
     ${w.u ? `<button class="rmw" id="rmw">Borrar este vino de la lista</button>` : ''}</div>`;
-  if (DESK.matches) { const c = document.querySelector('#sheetIn .scol'); for (const x of [$('#pc'), $('#sit'), $('#phs')]) c.append(x.closest('.box')) } // en el ordenador, las dos columnas igual de largas
+  if (DESK.matches) { const c = document.querySelector('#sheetIn .scol'); for (const x of [$('#pc'), $('#sit'), $('#phs')]) c.append(x.closest('.box')) } else document.querySelector('#sheetIn .rate').after($('#prs').closest('.box')); // en el ordenador, las dos columnas igual de largas
   bgRO.disconnect(); { const p = $('#hero .bgph'); if (p) bgRO.observe(p) } b3dShow();
   $('#txt').value = d.note; $('#yr').value = d.y;
   pe.edit = false; sf.open = false; prAsk = false;
@@ -104,7 +119,7 @@ function openSheet(id, draft) {
   $('#bodlink').addEventListener('click', () => { $('#sheet').close(); openBod(w.b) });
   $('#pf').addEventListener('change', e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) addPhotos(f) });
   $('#phs').addEventListener('click', e => { const b = e.target.closest('[data-pi]'); if (b) openPhoto(Number(b.dataset.pi)) });
-  watchPhotos(id);
+  watchPhotos(id); foldInfo();
   if (!$('#sheet').open) $('#sheet').showModal();
 }
 

@@ -165,7 +165,7 @@ function copaVinos() {
   const l = q.length > 1 ? all().filter(w => { const t = norm(w.n + ' ' + w.b + ' ' + w.r); return ts.every(x => t.includes(x)) }).slice(0, 30)
     : [...new Set([...COPAS.filter(x => x.who === me).map(x => x.w), ...CASA.filter(x => x.who === me).map(x => x.w)])].map(byId).filter(Boolean).slice(0, 12);
   b.innerHTML = l.length ? `${q.length > 1 ? '' : '<p class="cplb">Los tuyos</p>'}<div class="phits">${l.map(w => `<button type="button" class="phit cphit" data-cpw="${esc(w.id)}">${pic(w, 'xs')}<span><b>${esc(w.n)}</b><small>${esc(w.b)} · ${esc(w.r)}</small></span></button>`).join('')}</div>`
-    : q.length > 1 ? '<p class="empty">No está en la lista. Añádelo primero con «+ Añadir vino».</p>' : '<p class="ahelp">Escribe el nombre del vino o de la bodega.</p>';
+    : q.length > 1 ? '<p class="empty">No está en la lista. Añádelo primero desde «Apuntar vino».</p>' : '<p class="ahelp">Escribe el nombre del vino o de la bodega.</p>';
 }
 // Bares donde ya habéis estado (y sitios apuntados), con la distancia si se sabe dónde estás
 function barMios(q) {

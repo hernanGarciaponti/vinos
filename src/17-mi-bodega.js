@@ -60,7 +60,7 @@ function casaFind() {
   const last = mine && !q && cst.last && casaN(cst.last, me) ? byId(cst.last) : null;
   const h = last ? `<div class="phits clast"><div class="phit"><span><b>${esc(last.n)}</b><small>✓ En tu bodega. Escribe otro vino para seguir.</small></span>${stepper(last.id, casaN(last.id, me), last.n)}</div></div>`
     : hits.length ? `<div class="phits">${hits.slice(0, 8).map(w => `<button type="button" class="phit" data-cadd1="${esc(w.id)}"><span><b>${esc(w.n)}</b><small>${esc(w.b)} · ${esc(w.r)}${casaN(w.id, me) ? ` · ya tienes ${casaN(w.id, me)}` : ''}</small></span><span class="star">+1</span></button>`).join('')}</div>${hits.length > 8 ? `<small class="pvw">Hay ${hits.length - 8} más: sigue escribiendo.</small>` : ''}`
-      : mine && q.length > 1 ? '<small class="pvw">No está en la lista: añádelo con «+ Añadir vino» o con la foto.</small>' : '';
+      : mine && q.length > 1 ? '<small class="pvw">No está en la lista: añádelo desde «Apuntar vino» o con la foto.</small>' : '';
   if (box._h !== h) { box._h = h; box.innerHTML = h }
   let n = 0; const sl = document.querySelectorAll('#cshelf .slot'); sl.forEach(e => { const ok = !q || ts.every(t => e.dataset.k.includes(t)); if (e.hidden === ok) e.hidden = !ok; if (ok) n++ });
   const sh = $('#cshelf .shelf'); if (sh) sh.hidden = sl.length > 0 && !n; $('#cno').hidden = !sl.length || n > 0 || hits.length > 0 || (mine && q.length > 1);

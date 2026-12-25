@@ -105,14 +105,16 @@ const scanStop = () => { sc.run++; sc.busy = false; sc.t0 = 0; clearInterval(sc.
 $('#scan')?.addEventListener('close', scanStop);
 function scanOpen(mode) {
   ocrReady().catch(() => { }); // se va preparando mientras haces la foto
-  sc.mode = mode === 'casa' || mode === 'cmp' ? mode : ''; sc.res = null; sc.img = ''; scanRender(); $('#scan').showModal();
+  sc.mode = ['casa', 'cmp', 'ya'].includes(mode) ? mode : ''; sc.res = null; sc.img = ''; sc.mq = ''; sc.file = null; scanRender(); $('#scan').showModal();
 }
 function scanRender() {
   const box = $('#scanIn'); if (!box) return;
-  const cm = sc.mode === 'casa';
-  const head = `<div class="shh"><div><h2>${cm ? 'Añadir a mi bodega' : 'Escanear'}</h2><p>${cm ? 'Foto de la botella (o de varias juntas)' : 'Etiqueta, contraetiqueta o carta de vinos'}</p></div><button type="button" class="x" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>`;
+  const cm = sc.mode === 'casa', yy = sc.mode === 'ya';
+  const head = `<div class="shh"><div><h2>${cm ? 'Añadir a mi bodega' : yy ? 'Apuntar un vino' : 'Escanear'}</h2><p>${cm ? 'Foto de la botella (o de varias juntas)' : yy ? (ya ? 'Nota y listo' : 'Foto, nota y listo') : 'Etiqueta, contraetiqueta o carta de vinos'}</p></div><button type="button" class="x" data-close aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>`;
   const pick = `<div class="acts"><button class="btn" type="button" id="scango">${IC.cam} ${sc.res ? 'Otra foto' : 'Hacer o elegir foto'}</button></div>`;
   if (sc.busy) { box.innerHTML = head + `${sc.img ? `<img class="scimg${sc.sg?.length ? ' sm' : ''}" src="${sc.img}" alt="">` : ''}<p class="scbusy"><span class="typing"><i><b></b><b></b><b></b></i><span id="scstep">${esc(sc.step)}</span></span></p>${scanSg('¿Es uno de estos? Tócalo y listo')}`; return }
+  if (yy && ya) { box.innerHTML = head + yaHtml(); return }
+  if (!sc.res && yy) { box.innerHTML = head + yaIntro(); return }
   if (!sc.res && cm) { box.innerHTML = head + `<div class="scintro">${IC.cam}<p>Haz una foto a la <b>etiqueta</b> de la botella. Si tienes varias distintas, puedes sacarlas juntas en la misma foto.</p><p class="mute">Leo de qué bodega y qué vino es, y tú pones cuántas botellas tienes. Quedan ordenadas por bodega en «Mi bodega».</p></div>` + pick; return }
   if (!sc.res) {
     box.innerHTML = head + `<div class="scintro">${IC.cam}<p>Haz una foto a la <b>etiqueta</b> (vale aunque solo se vea un trozo o la de atrás) o a la <b>carta de vinos</b> del bar o restaurante.</p><p class="mute">Te digo si ya lo tenéis en la lista, vuestra nota y, si no lo habéis probado, cuánto os gustaría según vinos parecidos.</p></div>` + pick; return
@@ -155,7 +157,7 @@ function scanStep(t) { sc.step = t; const e = $('#scstep'); if (e) e.textContent
 async function scanFile(f) {
   const url = (CFG.chatUrl || '').trim();
   if (!url) { toast('El sumiller aún no está conectado'); return }
-  sc.busy = true; sc.res = null; sc.sg = null; sc.img = ''; sc.t0 = Date.now(); sc.step = 'Preparando la foto…'; scanRender();
+  sc.busy = true; sc.file = f; sc.res = null; sc.sg = null; sc.img = ''; sc.t0 = Date.now(); sc.step = 'Preparando la foto…'; scanRender();
   clearInterval(sc.tick); sc.tick = setInterval(() => scanStep(sc.step), 1000);
   try {
     const bm = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('img')); i.src = URL.createObjectURL(f) });
@@ -209,6 +211,7 @@ async function scanSend() {
       sc.res = { tipo: d.tipo, items: mg, ms: d.ms, gemma: /^gemma/.test(d.model || '') }; sc.q = mg.map(x => x.cnt); sc.saved = []; scanRender(); return;
     }
     if (sc.mode === 'cmp') { const it = items.find(x => x.ok) || (items.length === 1 && items[0].m ? items[0] : null); if (it) { cx[sc.slot ? 'b' : 'a'] = it.m.id; $('#scan').close(); renderCmp(); toast('Encontrado: ' + it.m.n); return } }
+    if (sc.mode === 'ya' && items.length === 1 && items[0].m) { yaPick(items[0].m, items[0].v, items[0].alts); return }
     if (items.length === 1 && items[0].ok && d.tipo !== 'carta') { $('#scan').close(); openSheet(items[0].m.id); toast('Encontrado: ' + items[0].m.n); return }
     sc.res = { tipo: d.tipo, items, ms: d.ms, gemma: /^gemma/.test(d.model || '') };
   } catch (e) {
@@ -235,6 +238,7 @@ $('#scanbtn')?.addEventListener('click', scanOpen);
 $('#scanf')?.addEventListener('change', e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) scanFile(f) });
 $('#scan')?.addEventListener('input', e => { if (e.target.id !== 'scmq') return; sc.mq = e.target.value; const h = $('#schits'); if (h) h.innerHTML = scanHits() });
 $('#scan')?.addEventListener('click', e => {
+  if (sc.mode === 'ya' && !e.target.closest('[data-close]') && e.target !== e.currentTarget && yaClick(e)) return;
   if (e.target.closest('#scretry')) { scanSend(); return }
   const mc = e.target.closest('[data-scc]');
   if (mc) { const w = byId(mc.dataset.scc); if (!w) return; if (sc.busy) scanStop(); sc.sg = null;
@@ -243,7 +247,7 @@ $('#scan')?.addEventListener('click', e => {
     sc.mq = ''; scanRender(); return }
   if (e.target === e.currentTarget || e.target.closest('[data-close]')) { animClose(e.currentTarget); return }
   const t = e.target.closest('button'); if (!t || (sc.busy && !t.dataset.scopen)) return;
-  if (t.id === 'scango') { $('#scanf').click(); return }
+  if (t.id === 'scango') { $('#scanf').toggleAttribute('capture', t.dataset.cam != null); if (t.dataset.cam != null) $('#scanf').setAttribute('capture', 'environment'); $('#scanf').click(); return }
   const d = t.dataset, it = d.si != null ? sc.res?.items?.[+d.si] : null;
   if (d.sqm != null) { sc.q[+d.sqm] = Math.max(1, (sc.q[+d.sqm] || 1) - 1); scanRender(); return }
   if (d.sqp != null) { sc.q[+d.sqp] = Math.min(999, (sc.q[+d.sqp] || 1) + 1); scanRender(); return }

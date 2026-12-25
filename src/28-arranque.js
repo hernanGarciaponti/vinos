@@ -1,6 +1,6 @@
 /* ---------- arranque ---------- */
 async function start() {
-  st.rkt = ['bodegas', 'calidad'].includes(store.get('vino.rkt')) ? store.get('vino.rkt') : 'vinos';
+  st.rkt = ['bodegas', 'calidad', 'gustos'].includes(store.get('vino.rkt')) ? store.get('vino.rkt') : 'vinos';
   st.filt = store.get('vino.filt') || 'all'; st.sort = store.get('vino.sort') || 'bodega';
   $('#filt').value = st.filt; $('#sort').value = st.sort;
   if (!$('#filt').value) { st.filt = 'all'; $('#filt').value = 'all' }
@@ -14,7 +14,7 @@ async function start() {
   catch (e) { $('#list').innerHTML = '<p class="empty">No se pudo cargar el catálogo. Vuelve a abrir la app.</p>'; window.__bootEnd?.(); return }
   $('#tot').textContent = `${all().length} vinos`; $('#q').placeholder = DESK.matches ? 'Buscar vino, bodega o zona' : `Buscar entre ${all().length} vinos`;
   await Promise.race([cutsReady, new Promise(r => setTimeout(r, 500))]);
-  render();
+  render(); gusRender();
   openFromLink();
   // fuera la portada cuando ya está todo pintado (y las letras cargadas, sin esperar más de medio segundo)
   Promise.race([document.fonts?.ready || Promise.resolve(), new Promise(r => setTimeout(r, 500))]).then(() => requestAnimationFrame(() => window.__bootEnd?.()));

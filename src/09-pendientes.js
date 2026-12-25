@@ -93,7 +93,7 @@ function renderPend() {
 }
 function penHits() {
   const q = norm(pst.q).trim(), hits = q.length > 1 ? all().filter(w => { const t = norm(w.n + ' ' + w.b); return q.split(/\s+/).every(x => t.includes(x)) }).slice(0, 6) : [];
-  return hits.length ? `<div class="phits">${hits.map(w => `<button type="button" class="phit" data-pv="${esc(w.id)}"><span><b>${esc(w.n)}</b><small>${esc(w.b)} · ${esc(w.r)}</small></span><span class="star">${myPen('v', w.id) ? '★' : '☆'}</span></button>`).join('')}</div>` : q.length > 1 ? '<small class="pvw">No está en la lista. Puedes añadirlo con «+ Añadir vino» y luego apuntarlo.</small>' : '';
+  return hits.length ? `<div class="phits">${hits.map(w => `<button type="button" class="phit" data-pv="${esc(w.id)}"><span><b>${esc(w.n)}</b><small>${esc(w.b)} · ${esc(w.r)}</small></span><span class="star">${myPen('v', w.id) ? '★' : '☆'}</span></button>`).join('')}</div>` : q.length > 1 ? '<small class="pvw">No está en la lista. Puedes añadirlo desde «Apuntar vino» y luego marcarlo.</small>' : '';
 }
 $('#pend')?.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
