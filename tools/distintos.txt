@@ -1,0 +1,8 @@
+# Parejas de vinos que se parecen en el nombre pero son distintos (ya miradas). revisar.py no avisa de ellas.
+marques-de-riscal-marques-de-riscal-gran-reserva | marques-de-riscal-marques-de-riscal-150-aniversario-gran-reserva
+roda-roda-reserva | roda-roda-i-reserva
+luis-canas-luis-canas-reserva | luis-canas-luis-canas-reserva-de-la-familia
+marques-de-vargas-marques-de-vargas-reserva | marques-de-vargas-marques-de-vargas-reserva-privada
+pesquera-tinto-pesquera-gran-reserva | pesquera-pesquera-janus-gran-reserva
+arzuaga-arzuaga-reserva | arzuaga-arzuaga-reserva-especial
+hacienda-monasterio-hacienda-monasterio-reserva | hacienda-monasterio-hacienda-monasterio-reserva-especial
