@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v106';
+const APPV = 'v108';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -102,9 +102,34 @@ async function makeMinis() {
       if (H > MINIH * 1.2) { const c = canvas(Math.max(1, Math.round(W * MINIH / H)), MINIH), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); m = await new Promise(ok => c.toBlob(ok, 'image/webp', .92)) }
     } catch (e) {}
     URL.revokeObjectURL(u);
-    const now = await ask('readonly', o => o.get(id)); if (now?.s === v.s) await ask('readwrite', o => o.put({ ...now, m }, id));
+    const now = await ask('readonly', o => o.get(id)); if (now?.s === v.s) {
+      await ask('readwrite', o => o.put({ ...now, m }, id));
+      // al reescribir la ficha, Safari borra el archivo viejo y su dirección deja de valer: se coge la nueva
+      const n = await ask('readonly', o => o.get(id)); if (n?.b && n.s === v.s) cutUrl(id, n.s, n.b);
+    }
     await rest(40);
   }
+}
+function cutUrl(id, s, b) {
+  const z = CUT0.get(id); if (!z || z.s !== s) return '';
+  const u = URL.createObjectURL(b); CUT0.set(id, { ...z, u }); if (TH[id] && CUT.get(TH[id])) CUT.set(TH[id], u); return u;
+}
+// Si aun así un recorte no carga, se recupera del dispositivo (o se vuelve a recortar) sin que se vea roto
+const healing = new Map();
+const isCut = e => e.tagName === 'IMG' && e.classList.contains('cut') && e.dataset.th;
+document.addEventListener('error', e => { const i = e.target; if (i?.tagName && isCut(i)) { i.style.visibility = 'hidden'; healCut(i.dataset.th) } }, true);
+document.addEventListener('load', e => { const i = e.target; if (!i?.tagName || !isCut(i) || i.style.visibility !== 'hidden') return; i.style.visibility = i.style.width = ''; if (i.closest('#shpic')) b3dShow() }, true);
+async function healCut(id) {
+  const h = healing.get(id) || { n: 0 }; if (h.on || h.n > 2) return; h.on = true; h.n++; healing.set(id, h);
+  try {
+    const src = TH[id], z = CUT0.get(id); let u = '';
+    if (h.n === 1 && z) try {
+      const db = await cutDb, v = db && await new Promise((ok, no) => { const r = db.transaction('c').objectStore('c').get(id); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error) });
+      if (v?.b && v.s === z.s) { u = cutUrl(id, v.s, new Blob([await v.b.arrayBuffer()], { type: v.b.type })); if (u) CUT0.get(id).m = '' }
+    } catch (e) {}
+    if (u) document.querySelectorAll('img.cut[data-th]').forEach(e => { if (e.dataset.th === id && e.style.visibility === 'hidden') e.src = u });
+    else if (src) { CUT0.delete(id); CUT.delete(src); cutBg(src, THm[id]?.mask, id, id === st.open) }
+  } finally { h.on = false }
 }
 let lastScr = 0; addEventListener('scroll', () => { lastScr = Date.now() }, { passive: true });
 setTimeout(() => cutsReady.then(makeMinis).catch(() => {}), 9000);
@@ -2380,9 +2405,12 @@ async function b3dShow() {
       B3.src = src; B3.W = W; B3.H = H; B3.pad = Math.ceil(W * .1);
     }
     await im.decode?.().catch(() => {}); if (tok !== B3.tok || !im.isConnected) return;
-    const h = im.offsetHeight, w = im.offsetWidth; if (!h) return;
+    // medidas de la botella de verdad, no del hueco: así nunca sale estirada, aunque la foto de debajo no haya cargado
+    const H0 = im.offsetHeight, W0 = im.naturalWidth ? im.offsetWidth : parseFloat(getComputedStyle(im).maxWidth) || 1e4; if (!H0) return;
+    const f = Math.min(W0 / B3.W, H0 / B3.H), w = B3.W * f, h = B3.H * f; if (!im.naturalWidth) im.style.width = w + 'px';
+    const dx = im.naturalWidth ? (W0 - w) / 2 : 0, dy = (H0 - h) / 2;
     const k = Math.min(devicePixelRatio || 1, 3), cv = B3.cv, hp = h * (B3.H + B3.pad) / B3.H;
-    cv.width = Math.round(w * k); cv.height = Math.round(hp * k); cv.style.cssText = `left:${im.offsetLeft}px;top:${im.offsetTop}px;width:${w}px;height:${hp}px`;
+    cv.width = Math.round(w * k); cv.height = Math.round(hp * k); cv.style.cssText = `left:${im.offsetLeft + dx}px;top:${im.offsetTop + dy}px;width:${w}px;height:${hp}px`;
     gl.viewport(0, 0, cv.width, cv.height); gl.uniform2f(B3.U.S, B3.W, B3.H); gl.uniform1f(B3.U.pad, B3.pad);
     B3.x = B3.y = B3.tx = B3.ty = 0; B3.drag = null; B3.t0 = performance.now(); b3dDraw(0, .11); box.append(cv); box.classList.add('gl');
     cancelAnimationFrame(B3.raf); if (!b3dCalm.matches) B3.raf = requestAnimationFrame(b3dTick);
