@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v122';
+const APPV = 'v123';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -2143,7 +2143,7 @@ async function pasteImg(fn) {
 /* ---------- área personal ---------- */
 // Solo oculta el panel de fotos: no es una protección real (la app es pública).
 const ADM_HASH = '801e3b4f8b2e5111e34033b2787126404105433a8dd86e5b93cb71ebdefb9471';
-const adm = { tab: 'bodegas', q: '', target: null, rm: null, ed: null, sf: false, no: new Set(), bsure: '', dup: false, dq: '', n: 80, tot: 0 };
+const adm = { tab: 'bodegas', q: '', target: null, rm: null, ed: null, sf: false, si: new Set(), bsure: '', dup: false, dq: '', n: 80, tot: 0 };
 const isAdm = () => store.get('vino.adm') === ADM_HASH;
 async function sha(t) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('') }
 $('#admbtn').addEventListener('click', () => { if (isAdm()) openAdm(); else { $('#loginf').reset(); $('#lerr').textContent = ''; $('#login').showModal(); setTimeout(() => $('#lu').focus(), 50) } });
@@ -2255,13 +2255,13 @@ function admBodGone(l) {
 function admSf() {
   const l = sinFoto(); if (!l.length) return '';
   if (!bgOK) return '<p class="ahelp">Cargando las fotos de las bodegas…</p>';
-  if (!adm.sf) return `<button type="button" class="aopt asf" data-act="sf"><b>Quitar las bodegas sin foto (${l.length})</b><small>Antes de quitar nada verás la lista y podrás salvar las que quieras</small></button>`;
-  const si = l.filter(o => !adm.no.has(o.b)), nv = si.reduce((a, o) => a + o.ws.length, 0);
-  return `<div class="armp asf"><p>Desmarca las que quieras conservar. García Carrión (Pata Negra y Mayor de Castilla) no está en la lista: se queda. Arriba salen las que tienen notas o botellas vuestras.</p>
-    <div class="sfl">${l.map(o => [o, bodHas(o)]).sort((a, b) => !!b[1] - !!a[1]).map(([o, h]) => { return `<label class="sfr"><input type="checkbox" data-sf="${esc(o.b)}"${adm.no.has(o.b) ? '' : ' checked'}><span><b>${esc(o.b)}</b><small>${o.ws.length} ${o.ws.length === 1 ? 'vino' : 'vinos'}${h ? ` · <em>${esc(h)}</em>` : ''}</small></span></label>` }).join('')}</div>
+  if (!adm.sf) return `<button type="button" class="aopt asf" data-act="sf"><b>Bodegas sin foto (${l.length})</b><small>Mira cuáles son. Solo se quitan las que marques tú</small></button>`;
+  const si = l.filter(o => adm.si.has(o.b)), nv = si.reduce((a, o) => a + o.ws.length, 0);
+  return `<div class="armp asf"><p>Si solo te falta ponerle la foto, no hagas nada: se queda. Marca únicamente las que quieras quitar. Arriba salen las que tienen notas o botellas vuestras.</p>
+    <div class="sfl">${l.map(o => [o, bodHas(o)]).sort((a, b) => !!b[1] - !!a[1]).map(([o, h]) => { return `<label class="sfr"><input type="checkbox" data-sf="${esc(o.b)}"${adm.si.has(o.b) ? ' checked' : ''}><span><b>${esc(o.b)}</b><small>${o.ws.length} ${o.ws.length === 1 ? 'vino' : 'vinos'}${h ? ` · <em>${esc(h)}</em>` : ''}</small></span></label>` }).join('')}</div>
     <button type="button" class="btn" data-act="sfyes"${si.length ? '' : ' disabled'}>${sfTxt(si.length, nv)}</button><button type="button" class="ghost" data-act="sfno">Cancelar</button></div>`;
 }
-const sfTxt = (n, v) => `Quitar ${n} ${n === 1 ? 'bodega' : 'bodegas'} (${v} ${v === 1 ? 'vino' : 'vinos'})`;
+const sfTxt = (n, v) => !n ? 'Marca las que quieras quitar' : `Quitar ${n} ${n === 1 ? 'bodega' : 'bodegas'} (${v} ${v === 1 ? 'vino' : 'vinos'})`;
 function admGone(id, to) {
   if (!fs || !me) { toast('Falta conectar la base de datos'); return }
   const w = admW(id); if (!w || (to && (to === id || !byId(to)))) return;
@@ -2300,13 +2300,15 @@ function admRender() {
   $('#admlist').innerHTML = h || '<p class="empty">No hay resultados.</p>';
   admAz();
 }
+// lo que llega de Firebase: muchos avisos seguidos, un solo repintado
+let admSt = 0; const admSoon = () => { if (!admSt) admSt = setTimeout(() => { admSt = 0; admRender() }, 60) };
 $('#admlist').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const ac = b.dataset.act;
   if (ac === 'rm') { document.activeElement?.blur(); adm.ed = null; adm.rm = adm.rm === b.dataset.v ? null : b.dataset.v; adm.dup = false; adm.dq = ''; admRender(); document.querySelector('.armp')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return }
-  if (ac === 'sf') { adm.sf = true; adm.no = new Set(); admRender(); return }
+  if (ac === 'sf') { adm.sf = true; adm.si = new Set(); admRender(); return }
   if (ac === 'sfno') { adm.sf = false; admRender(); return }
-  if (ac === 'sfyes') { if (bgOK) admBodGone(sinFoto().map(o => o.b).filter(x => !adm.no.has(x))); return }
+  if (ac === 'sfyes') { if (bgOK) admBodGone(sinFoto().map(o => o.b).filter(x => adm.si.has(x))); return }
   if (ac === 'bod') { if (adm.bsure === b.dataset.v) admBodGone([b.dataset.v]); else { adm.bsure = b.dataset.v; admRender() } return }
   if (ac === 'bback') { if (fs) { api.deleteDoc(api.doc(fs, 'wines', '~b~' + bslug(b.dataset.v))).catch(fail); toast('Bodega recuperada') } return }
   if (ac === 'ed') { document.activeElement?.blur(); adm.rm = null; adm.ed = adm.ed === b.dataset.v ? null : b.dataset.v; admRender(); const i = $('#ared'); if (i) { i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); i.closest('.armp').scrollIntoView({ block: 'nearest', behavior: 'smooth' }) } return }
@@ -2325,8 +2327,8 @@ $('#admlist').addEventListener('click', e => {
     admRender();
   }
 });
-$('#admlist').addEventListener('change', e => { const b = e.target.dataset?.sf; if (!b) return; if (e.target.checked) adm.no.delete(b); else adm.no.add(b);
-  const l = sinFoto().filter(o => !adm.no.has(o.b)), y = document.querySelector('[data-act=sfyes]'); if (y) { y.disabled = !l.length; y.textContent = sfTxt(l.length, l.reduce((a, o) => a + o.ws.length, 0)) } });
+$('#admlist').addEventListener('change', e => { const b = e.target.dataset?.sf; if (!b) return; if (e.target.checked) adm.si.add(b); else adm.si.delete(b);
+  const l = sinFoto().filter(o => adm.si.has(o.b)), y = document.querySelector('[data-act=sfyes]'); if (y) { y.disabled = !l.length; y.textContent = sfTxt(l.length, l.reduce((a, o) => a + o.ws.length, 0)) } });
 $('#admlist').addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'aredf') admName(adm.ed, $('#ared').value) });
 $('#admlist').addEventListener('input', e => { if (e.target.id !== 'armq') return; adm.dq = e.target.value; const w = byId(adm.rm); if (w) $('#armd').innerHTML = admDups(w) });
 $('#admf').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f && adm.target) adm.target(f) });
@@ -2749,27 +2751,29 @@ function listen() {
     });
     const igual = JSON.stringify(n) === JSON.stringify(R); R = n; live(s.metadata); if (!igual) scheduleRefresh(); if (!s.metadata.fromCache && !s.metadata.hasPendingWrites) rankSync();
   }, e => { console.error(e); clearTimeout(timer); setLive('err') });
-  api.onSnapshot(api.collection(fs, 'wines'), s => {
+  // Si llegan muchos cambios seguidos (quitar cientos de bodegas), el primero se atiende al momento y el resto de una vez
+  const juntos = f => { let last, t = 0, at = 0; const run = () => { t = 0; f(last); at = Date.now() }; return s => { last = s; if (t) return; if (Date.now() - at > 300) run(); else t = setTimeout(run, 300) } };
+  api.onSnapshot(api.collection(fs, 'wines'), juntos(s => {
     const g = new Map(), nm = new Map(), gb = new Map(); custom = [];
     for (const d of s.docs) { const x = d.data() || {}; if (typeof x.n !== 'string' || typeof x.b !== 'string') continue;
       if (x.r === QUIT) { if (d.id.startsWith('~b~')) gb.set(x.n, { by: x.by || '', t: typeof x.t === 'number' ? x.t : 0 }); else if (d.id[0] === '~') g.set(d.id.slice(1), { n: x.n, to: x.b, by: x.by || '', t: typeof x.t === 'number' ? x.t : 0 }) }
       else if (x.r === NOMB) { if (d.id[0] === '=' && x.n.trim()) nm.set(d.id.slice(1), x.n) }
       else custom.push({ id: d.id, t: typeof x.t === 'number' ? x.t : 0, n: x.n, b: bali(x.b), r: typeof x.r === 'string' ? x.r : 'Otra', c: COL[x.c] ? x.c : 'T', u: 1 }) }
-    if (!(s.metadata?.fromCache && !s.docs.length) && [setNom(nm), setGoneB(gb)].includes(true)) admRender();
-    if (!(s.metadata?.fromCache && !s.docs.length) && setGone(g)) { for (const f of redo) f(); admRender() }
+    if (!(s.metadata?.fromCache && !s.docs.length) && [setNom(nm), setGoneB(gb)].includes(true)) admSoon();
+    if (!(s.metadata?.fromCache && !s.docs.length) && setGone(g)) { for (const f of redo) f(); admSoon() }
     scheduleRefresh(); if (dbState === 'on') rankSync();
-  }, e => console.error(e));
+  }), e => console.error(e));
   snap(api.collection(fs, 'thumbs'), s => {
     const m = {}, mm = {};
     s.docs.forEach(d => { const x = d.data() || {}; if (validImg(x.img) && !(ALIAS[d.id] && m[ali(d.id)])) { m[ali(d.id)] = x.img; mm[ali(d.id)] = { p: typeof x.p === 'string' ? x.p : '', manual: !!x.manual, mask: validImg(x.mask) ? x.mask : null } } });
     TH = m; THm = mm;
     if (!(s.metadata?.fromCache && !s.docs.length)) for (const id of [...CUT0.keys()]) if (!m[id]) { CUT0.delete(id); cutSave(id) } // fotos quitadas
-    scheduleRefresh(); refreshPic(); admRender();
+    scheduleRefresh(); refreshPic(); admSoon();
   }, e => console.error(e));
   api.onSnapshot(api.collection(fs, 'bodegas'), s => {
     const m = {}; s.docs.forEach(d => { const x = d.data() || {}; if (validImg(x.img)) m[d.id] = x.img });
     m['garcia-carrion'] = m['garcia-carrion'] || m['mayor-de-castilla'] || m['pata-negra']; if (!m['garcia-carrion']) delete m['garcia-carrion'];
-    BG = m; if (!s.metadata?.fromCache) bgOK = true; admRender(); const w = st.open && byId(st.open), h = $('#hero');
+    BG = m; if (!s.metadata?.fromCache) bgOK = true; admSoon(); const w = st.open && byId(st.open), h = $('#hero');
     if (w && h && bgOf(w) !== ($('#bgimg')?.dataset.src || '')) openSheet(w.id, st.draft);
   }, e => console.error(e));
   snap(api.collection(fs, 'perfiles'), s => {

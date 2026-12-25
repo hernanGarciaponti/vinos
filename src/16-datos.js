@@ -37,27 +37,29 @@ function listen() {
     });
     const igual = JSON.stringify(n) === JSON.stringify(R); R = n; live(s.metadata); if (!igual) scheduleRefresh(); if (!s.metadata.fromCache && !s.metadata.hasPendingWrites) rankSync();
   }, e => { console.error(e); clearTimeout(timer); setLive('err') });
-  api.onSnapshot(api.collection(fs, 'wines'), s => {
+  // Si llegan muchos cambios seguidos (quitar cientos de bodegas), el primero se atiende al momento y el resto de una vez
+  const juntos = f => { let last, t = 0, at = 0; const run = () => { t = 0; f(last); at = Date.now() }; return s => { last = s; if (t) return; if (Date.now() - at > 300) run(); else t = setTimeout(run, 300) } };
+  api.onSnapshot(api.collection(fs, 'wines'), juntos(s => {
     const g = new Map(), nm = new Map(), gb = new Map(); custom = [];
     for (const d of s.docs) { const x = d.data() || {}; if (typeof x.n !== 'string' || typeof x.b !== 'string') continue;
       if (x.r === QUIT) { if (d.id.startsWith('~b~')) gb.set(x.n, { by: x.by || '', t: typeof x.t === 'number' ? x.t : 0 }); else if (d.id[0] === '~') g.set(d.id.slice(1), { n: x.n, to: x.b, by: x.by || '', t: typeof x.t === 'number' ? x.t : 0 }) }
       else if (x.r === NOMB) { if (d.id[0] === '=' && x.n.trim()) nm.set(d.id.slice(1), x.n) }
       else custom.push({ id: d.id, t: typeof x.t === 'number' ? x.t : 0, n: x.n, b: bali(x.b), r: typeof x.r === 'string' ? x.r : 'Otra', c: COL[x.c] ? x.c : 'T', u: 1 }) }
-    if (!(s.metadata?.fromCache && !s.docs.length) && [setNom(nm), setGoneB(gb)].includes(true)) admRender();
-    if (!(s.metadata?.fromCache && !s.docs.length) && setGone(g)) { for (const f of redo) f(); admRender() }
+    if (!(s.metadata?.fromCache && !s.docs.length) && [setNom(nm), setGoneB(gb)].includes(true)) admSoon();
+    if (!(s.metadata?.fromCache && !s.docs.length) && setGone(g)) { for (const f of redo) f(); admSoon() }
     scheduleRefresh(); if (dbState === 'on') rankSync();
-  }, e => console.error(e));
+  }), e => console.error(e));
   snap(api.collection(fs, 'thumbs'), s => {
     const m = {}, mm = {};
     s.docs.forEach(d => { const x = d.data() || {}; if (validImg(x.img) && !(ALIAS[d.id] && m[ali(d.id)])) { m[ali(d.id)] = x.img; mm[ali(d.id)] = { p: typeof x.p === 'string' ? x.p : '', manual: !!x.manual, mask: validImg(x.mask) ? x.mask : null } } });
     TH = m; THm = mm;
     if (!(s.metadata?.fromCache && !s.docs.length)) for (const id of [...CUT0.keys()]) if (!m[id]) { CUT0.delete(id); cutSave(id) } // fotos quitadas
-    scheduleRefresh(); refreshPic(); admRender();
+    scheduleRefresh(); refreshPic(); admSoon();
   }, e => console.error(e));
   api.onSnapshot(api.collection(fs, 'bodegas'), s => {
     const m = {}; s.docs.forEach(d => { const x = d.data() || {}; if (validImg(x.img)) m[d.id] = x.img });
     m['garcia-carrion'] = m['garcia-carrion'] || m['mayor-de-castilla'] || m['pata-negra']; if (!m['garcia-carrion']) delete m['garcia-carrion'];
-    BG = m; if (!s.metadata?.fromCache) bgOK = true; admRender(); const w = st.open && byId(st.open), h = $('#hero');
+    BG = m; if (!s.metadata?.fromCache) bgOK = true; admSoon(); const w = st.open && byId(st.open), h = $('#hero');
     if (w && h && bgOf(w) !== ($('#bgimg')?.dataset.src || '')) openSheet(w.id, st.draft);
   }, e => console.error(e));
   snap(api.collection(fs, 'perfiles'), s => {

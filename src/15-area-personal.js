@@ -1,7 +1,7 @@
 /* ---------- área personal ---------- */
 // Solo oculta el panel de fotos: no es una protección real (la app es pública).
 const ADM_HASH = '801e3b4f8b2e5111e34033b2787126404105433a8dd86e5b93cb71ebdefb9471';
-const adm = { tab: 'bodegas', q: '', target: null, rm: null, ed: null, sf: false, no: new Set(), bsure: '', dup: false, dq: '', n: 80, tot: 0 };
+const adm = { tab: 'bodegas', q: '', target: null, rm: null, ed: null, sf: false, si: new Set(), bsure: '', dup: false, dq: '', n: 80, tot: 0 };
 const isAdm = () => store.get('vino.adm') === ADM_HASH;
 async function sha(t) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('') }
 $('#admbtn').addEventListener('click', () => { if (isAdm()) openAdm(); else { $('#loginf').reset(); $('#lerr').textContent = ''; $('#login').showModal(); setTimeout(() => $('#lu').focus(), 50) } });
@@ -113,13 +113,13 @@ function admBodGone(l) {
 function admSf() {
   const l = sinFoto(); if (!l.length) return '';
   if (!bgOK) return '<p class="ahelp">Cargando las fotos de las bodegas…</p>';
-  if (!adm.sf) return `<button type="button" class="aopt asf" data-act="sf"><b>Quitar las bodegas sin foto (${l.length})</b><small>Antes de quitar nada verás la lista y podrás salvar las que quieras</small></button>`;
-  const si = l.filter(o => !adm.no.has(o.b)), nv = si.reduce((a, o) => a + o.ws.length, 0);
-  return `<div class="armp asf"><p>Desmarca las que quieras conservar. García Carrión (Pata Negra y Mayor de Castilla) no está en la lista: se queda. Arriba salen las que tienen notas o botellas vuestras.</p>
-    <div class="sfl">${l.map(o => [o, bodHas(o)]).sort((a, b) => !!b[1] - !!a[1]).map(([o, h]) => { return `<label class="sfr"><input type="checkbox" data-sf="${esc(o.b)}"${adm.no.has(o.b) ? '' : ' checked'}><span><b>${esc(o.b)}</b><small>${o.ws.length} ${o.ws.length === 1 ? 'vino' : 'vinos'}${h ? ` · <em>${esc(h)}</em>` : ''}</small></span></label>` }).join('')}</div>
+  if (!adm.sf) return `<button type="button" class="aopt asf" data-act="sf"><b>Bodegas sin foto (${l.length})</b><small>Mira cuáles son. Solo se quitan las que marques tú</small></button>`;
+  const si = l.filter(o => adm.si.has(o.b)), nv = si.reduce((a, o) => a + o.ws.length, 0);
+  return `<div class="armp asf"><p>Si solo te falta ponerle la foto, no hagas nada: se queda. Marca únicamente las que quieras quitar. Arriba salen las que tienen notas o botellas vuestras.</p>
+    <div class="sfl">${l.map(o => [o, bodHas(o)]).sort((a, b) => !!b[1] - !!a[1]).map(([o, h]) => { return `<label class="sfr"><input type="checkbox" data-sf="${esc(o.b)}"${adm.si.has(o.b) ? ' checked' : ''}><span><b>${esc(o.b)}</b><small>${o.ws.length} ${o.ws.length === 1 ? 'vino' : 'vinos'}${h ? ` · <em>${esc(h)}</em>` : ''}</small></span></label>` }).join('')}</div>
     <button type="button" class="btn" data-act="sfyes"${si.length ? '' : ' disabled'}>${sfTxt(si.length, nv)}</button><button type="button" class="ghost" data-act="sfno">Cancelar</button></div>`;
 }
-const sfTxt = (n, v) => `Quitar ${n} ${n === 1 ? 'bodega' : 'bodegas'} (${v} ${v === 1 ? 'vino' : 'vinos'})`;
+const sfTxt = (n, v) => !n ? 'Marca las que quieras quitar' : `Quitar ${n} ${n === 1 ? 'bodega' : 'bodegas'} (${v} ${v === 1 ? 'vino' : 'vinos'})`;
 function admGone(id, to) {
   if (!fs || !me) { toast('Falta conectar la base de datos'); return }
   const w = admW(id); if (!w || (to && (to === id || !byId(to)))) return;
@@ -158,13 +158,15 @@ function admRender() {
   $('#admlist').innerHTML = h || '<p class="empty">No hay resultados.</p>';
   admAz();
 }
+// lo que llega de Firebase: muchos avisos seguidos, un solo repintado
+let admSt = 0; const admSoon = () => { if (!admSt) admSt = setTimeout(() => { admSt = 0; admRender() }, 60) };
 $('#admlist').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const ac = b.dataset.act;
   if (ac === 'rm') { document.activeElement?.blur(); adm.ed = null; adm.rm = adm.rm === b.dataset.v ? null : b.dataset.v; adm.dup = false; adm.dq = ''; admRender(); document.querySelector('.armp')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return }
-  if (ac === 'sf') { adm.sf = true; adm.no = new Set(); admRender(); return }
+  if (ac === 'sf') { adm.sf = true; adm.si = new Set(); admRender(); return }
   if (ac === 'sfno') { adm.sf = false; admRender(); return }
-  if (ac === 'sfyes') { if (bgOK) admBodGone(sinFoto().map(o => o.b).filter(x => !adm.no.has(x))); return }
+  if (ac === 'sfyes') { if (bgOK) admBodGone(sinFoto().map(o => o.b).filter(x => adm.si.has(x))); return }
   if (ac === 'bod') { if (adm.bsure === b.dataset.v) admBodGone([b.dataset.v]); else { adm.bsure = b.dataset.v; admRender() } return }
   if (ac === 'bback') { if (fs) { api.deleteDoc(api.doc(fs, 'wines', '~b~' + bslug(b.dataset.v))).catch(fail); toast('Bodega recuperada') } return }
   if (ac === 'ed') { document.activeElement?.blur(); adm.rm = null; adm.ed = adm.ed === b.dataset.v ? null : b.dataset.v; admRender(); const i = $('#ared'); if (i) { i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); i.closest('.armp').scrollIntoView({ block: 'nearest', behavior: 'smooth' }) } return }
@@ -183,8 +185,8 @@ $('#admlist').addEventListener('click', e => {
     admRender();
   }
 });
-$('#admlist').addEventListener('change', e => { const b = e.target.dataset?.sf; if (!b) return; if (e.target.checked) adm.no.delete(b); else adm.no.add(b);
-  const l = sinFoto().filter(o => !adm.no.has(o.b)), y = document.querySelector('[data-act=sfyes]'); if (y) { y.disabled = !l.length; y.textContent = sfTxt(l.length, l.reduce((a, o) => a + o.ws.length, 0)) } });
+$('#admlist').addEventListener('change', e => { const b = e.target.dataset?.sf; if (!b) return; if (e.target.checked) adm.si.add(b); else adm.si.delete(b);
+  const l = sinFoto().filter(o => adm.si.has(o.b)), y = document.querySelector('[data-act=sfyes]'); if (y) { y.disabled = !l.length; y.textContent = sfTxt(l.length, l.reduce((a, o) => a + o.ws.length, 0)) } });
 $('#admlist').addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'aredf') admName(adm.ed, $('#ared').value) });
 $('#admlist').addEventListener('input', e => { if (e.target.id !== 'armq') return; adm.dq = e.target.value; const w = byId(adm.rm); if (w) $('#armd').innerHTML = admDups(w) });
 $('#admf').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f && adm.target) adm.target(f) });
