@@ -25,7 +25,9 @@ const TABS = ['todos', 'bodegas', 'ribera', 'rioja', 'blancos', 'rosados', 'rank
 // vinos que se quitaron por estar repetidos: sus datos pasan al que se queda
 const ALIAS = { 'protos-protos-rosado': 'protos-protos-clarete', 'protos-protos-joven': 'protos-protos-roble', 'dehesa-de-los-canonigos-dehesa-de-los-canonigos-crianza-15-meses': 'dehesa-de-los-canonigos-dehesa-de-los-canonigos-crianza', 'dehesa-de-los-canonigos-solideo-reserva-24-meses': 'dehesa-de-los-canonigos-solideo',
   'dehesa-de-los-canonigos-dehesa-de-los-canonigos-reserva': 'dehesa-de-los-canonigos-solideo', 'emilio-moro-finca-resalso-roble': 'emilio-moro-finca-resalso', 'mauro-terreus-pago-de-cueva-baja': 'mauro-terreus',
-  'pesquera-pesquera-crianza': 'pesquera-tinto-pesquera-crianza', 'marques-de-murrieta-ygay-reserva': 'marques-de-murrieta-marques-de-murrieta-reserva' }, ali = id => { for (let i = 0; i < 6 && ALIAS[id]; i++) id = ALIAS[id]; return id };
+  'pesquera-pesquera-crianza': 'pesquera-tinto-pesquera-crianza', 'marques-de-murrieta-ygay-reserva': 'marques-de-murrieta-marques-de-murrieta-reserva',
+  'marques-de-murrieta-ygay-gran-reserva': 'marques-de-murrieta-castillo-ygay-gran-reserva-especial', 'la-rioja-alta-vina-arana-reserva': 'la-rioja-alta-vina-arana-gran-reserva',
+  'maurodos-maurodos': 'maurodos-prima', 'exopto-bozeto-de-exopto-blanco': 'exopto-bozeto-de-exopto' }, ali = id => { for (let i = 0; i < 6 && ALIAS[id]; i++) id = ALIAS[id]; return id };
 // Vinos quitados desde el Área personal: id -> { n, to } (to = con cuál se ha juntado, o vacío). Se guardan en «wines» con la zona «~quitado»;
 // los datos del vino no se borran, así que siempre se puede recuperar.
 const QUIT = '~quitado', FIJOS = new Set(Object.keys(ALIAS)); let GONE = new Map(), goneKey = '';
