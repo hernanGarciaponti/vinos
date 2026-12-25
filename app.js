@@ -3,7 +3,7 @@ const { firebaseConfig } = CFG;
 
 // La página (index.html) y este código tienen que ser de la misma versión. Si el móvil mezcla una vieja
 // con una nueva (pasa con mala cobertura justo después de actualizar), se recarga una vez para coger las dos nuevas.
-const APPV = 'v115';
+const APPV = 'v116';
 if (document.querySelector('meta[name=app-version]')?.content !== APPV) {
   let tried = false; try { tried = sessionStorage.getItem('vino.mix') === APPV; sessionStorage.setItem('vino.mix', APPV) } catch (e) { }
   if (!tried) {
@@ -557,9 +557,10 @@ function renderRank() {
     `<h3>Resumen</h3>`+`<div class="stats">${card('h', 'Hernán', H)}${card('b', 'Baron', B)}<div class="stat"><small>Probados por los dos</small><strong>${both.length}</strong><span>${agree == null ? 'Aún ninguno en común' : `Coincidís (±1 punto) en el ${agree}%`}</span></div></div>` +
     (dis.length ? `<h3>Donde no estáis de acuerdo</h3>` + dis.map(([w, d]) => `<button class="rk" data-id="${esc(w.id)}"><span class="n">${num(d)}</span>${pic(w, 'xs')}<span><span class="nm">${esc(w.n)}</span><span class="mt">${esc(w.b)} · ${num(d)} ${d === 1 ? 'punto' : 'puntos'} de diferencia</span></span><span class="pl">${pill(w.id, 'hernan')}${pill(w.id, 'baron')}</span></button>`).join('') : '') +
     `<h3>Media por zona</h3><div class="zone hd"><span>Zona</span><span>Hernán</span><span>Baron</span></div>` +
-    Object.keys(zones).sort((a, b) => zones[b].length - zones[a].length).map(z => `<div class="zone"><span>${esc(z)}</span><span class="h">${zavg(zones[z], 'hernan')}</span><span class="b">${zavg(zones[z], 'baron')}</span></div>`).join('');
+    Object.keys(zones).sort((a, b) => zones[b].length - zones[a].length).map(z => `<div class="zone"><span>${esc(z)}</span><span class="h">${zavg(zones[z], 'hernan')}</span><span class="b">${zavg(zones[z], 'baron')}</span></div>`).join('') + rkPie();
 }
 $('#rank').addEventListener('click', e => {
+  if (e.target.closest('[data-rkw]')) { rankSend(true); return }
   const k = e.target.closest('[data-rkt]'); if (k) { st.rkt = k.dataset.rkt; store.set('vino.rkt', st.rkt); renderRank(); return }
   const t = e.target.closest('[data-rk]'); if (t) { st.rk = t.dataset.rk; renderRank(); return }
   const d = e.target.closest('[data-bod]'); if (d) { openBod(d.dataset.bod); return }
@@ -570,16 +571,25 @@ $('#rank').addEventListener('click', e => {
 let rkT = 0;
 const rkTop = who => all().filter(w => who ? rt(w.id, who) : rt(w.id, 'hernan') && rt(w.id, 'baron')).map(w => ({ id: w.id, n: w.n, b: w.b, v: who ? rt(w.id, who).s : r2(avg(w.id)) }))
   .sort((a, b) => b.v - a.v || a.n.localeCompare(b.n, 'es')).slice(0, 10);
-function rankSync() { clearTimeout(rkT); rkT = setTimeout(rankSend, 4000) }
-async function rankSend() {
+function rankSync() { clearTimeout(rkT); rkT = setTimeout(() => rankSend(), 3000) }
+let rkSt = ''; // cómo fue el último envío; se ve al final de Ranking
+const rkPie = () => `<p class="rkhelp" id="rkw"><span>${esc(rkSt || (store.get('vino.rkw') ? 'Widget del iPhone: ranking enviado.' : 'Widget del iPhone: aún sin enviar.'))}</span> <button type="button" class="ghost sm" data-rkw>Enviar ahora</button></p>`;
+function rkDi(t) { rkSt = 'Widget del iPhone: ' + t; const e = $('#rkw span'); if (e) e.textContent = rkSt }
+async function rankSend(ya) {
+  if (!base.length) return rankSync(); // el catálogo aún se está bajando
+  if (!CFG.chatUrl) return;
+  if (!auth?.currentUser) return ya && rkDi('entra con tu cuenta para enviarlo.');
+  if (!Object.keys(R).length) return ya && rkDi('aún no han llegado las notas. Prueba en unos segundos.');
+  const d = { juntos: rkTop(), hernan: rkTop('hernan'), baron: rkTop('baron') }, k = JSON.stringify(d); if (!ya && store.get('vino.rkw') === k) return;
+  if (ya) rkDi('enviando…');
   try {
-    if (!base.length) return rankSync(); // el catálogo aún se está bajando
-    if (!CFG.chatUrl || !auth?.currentUser || !Object.keys(R).length) return;
-    const d = { juntos: rkTop(), hernan: rkTop('hernan'), baron: rkTop('baron') }, k = JSON.stringify(d); if (store.get('vino.rkw') === k) return;
     const r = await fetch(CFG.chatUrl.replace(/\/+$/, '') + '/ranking', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: await auth.currentUser.getIdToken(), ...d }) });
-    if (r.ok && (await r.json()).kv) store.set('vino.rkw', k); // con el sumiller antiguo no se apunta: se vuelve a probar al abrir
-  } catch (e) { console.warn('ranking', e) }
+    const x = await r.json().catch(() => ({}));
+    if (r.ok && x.kv) { store.set('vino.rkw', k); rkDi('ranking enviado a las ' + hora(Date.now()) + '. En el widget, toca la flecha redonda.') }
+    else rkDi(r.ok && x.kv === false ? 'falta conectar el almacén «AVISOS» en Cloudflare.' : r.status === 400 ? 'falta pegar el sumiller nuevo en Cloudflare.' : r.status === 403 ? 'el sumiller no ha aceptado tu sesión. Sal de tu cuenta y vuelve a entrar.' : 'el sumiller ha fallado (' + r.status + ').');
+  } catch (e) { console.warn('ranking', e); rkDi('no se ha podido enviar. Mira si tienes conexión.') }
 }
+addEventListener('visibilitychange', () => { if (!document.hidden && dbState === 'on') rankSync() }); // al volver a la app, si quedó algo sin enviar
 
 /* ---------- calidad-precio ----------
    Cuánto mejor (o peor) es la nota de lo que «tocaría» por lo que cuesta la botella.
